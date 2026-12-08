@@ -1,5 +1,6 @@
 import { a, defineData, type ClientSchema } from '@aws-amplify/backend';
 import { seedDemo } from '../functions/seed-demo/resource';
+import { exportFn } from '../functions/export/resource';
 
 // Lectura: admin y viewer. Escritura: solo admin. El rol de la función seed-demo se agrega a nivel de esquema.
 const readAll = (allow: Parameters<Parameters<ReturnType<typeof a.model>['authorization']>[0]>[0]) => [
@@ -131,8 +132,15 @@ export const schema = a
       })
       .secondaryIndexes((index) => [index('repo').sortKeys(['weekKey'])])
       .authorization(readAll),
+    // Devuelve JSON {url, expiresInSeconds, rows}; la URL prefirmada vence en 5 minutos.
+    exportCsv: a
+      .query()
+      .arguments({ filters: a.string() })
+      .returns(a.string())
+      .authorization((allow) => [allow.groups(['admin', 'viewer'])])
+      .handler(a.handler.function(exportFn)),
   })
-  .authorization((allow) => [allow.resource(seedDemo)]);
+  .authorization((allow) => [allow.resource(seedDemo), allow.resource(exportFn)]);
 
 export type Schema = ClientSchema<typeof schema>;
 

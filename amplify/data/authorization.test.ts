@@ -68,6 +68,13 @@ describe('autorización de Amplify Data', () => {
     expect(JSON.stringify(transformed.functionSchemaAccess)).toContain('seed-demo');
   });
 
+  it('exportCsv es una query solo para admin y viewer, con la función export', () => {
+    const block = graphql.match(/exportCsv[^\n]*\n?/)?.[0] ?? '';
+    expect(block).toContain('exportCsv');
+    expect(block).toContain('"admin"');
+    expect(block).toContain('"viewer"');
+    expect(JSON.stringify(transformed.functionSchemaAccess)).toContain('export');
+  });
   it('el MFA es obligatorio y está aislado en mfa-config.ts', () => {
     expect(MFA_MODE).toBe('REQUIRED');
   });
