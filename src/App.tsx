@@ -1,5 +1,6 @@
 import { AppShell } from './ui/AppShell';
 import { AuthGate } from './ui/AuthGate';
+import { Dashboard } from './ui/Dashboard';
 import { Explorer } from './ui/Explorer';
 import { useRoute } from './ui/router';
 import { ThreadDetail } from './ui/ThreadDetail';
@@ -13,7 +14,7 @@ export default function App() {
           {route.name === 'thread' ? (
             <ThreadDetail key={route.id} id={route.id} back={route.back} />
           ) : route.name === 'metrics' ? (
-            <p>Métricas próximamente.</p>
+            <Dashboard filters={route.filters} />
           ) : (
             <Explorer filters={route.filters} />
           )}
