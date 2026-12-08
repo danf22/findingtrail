@@ -1,0 +1,43 @@
+// Backend configuration for the new Amplify (amplifygen3).
+// Pending decision (judge access): whether the demo account keeps required MFA. See src/config/auth.ts
+// and the comment above private.can_read() in migrations/20260101000100_admins_and_read_gate.sql.
+{
+  "name": "aikido-review-tracker",
+  "deploy": {
+    "install": "npm install --no-audit --no-fund",
+    "build": "npm run build",
+    "output_directory": "dist"
+  },
+  "spa_fallback": "/index.html",
+  "env": {
+    "production": {},
+    "preview": {}
+  },
+  "backend": {
+    "database": {
+      "maxBackendCapacityUnits": 1,
+      "backupRetentionDays": 1
+    },
+    "auth": {
+      "appName": "Aikido PR Insights",
+      "emailAndPassword": {
+        "enabled": true,
+        "disableSignUp": true,
+        "requireEmailVerification": false,
+        "minPasswordLength": 12
+      },
+      "plugins": {
+        "twoFactor": {
+          "enabled": true
+        }
+      },
+      "trustedOrigins": [
+        "http://localhost:5173",
+        "https://aikido-review-tracker.amplify.app"
+      ],
+      "session": {
+        "expiresIn": 28800
+      }
+    }
+  }
+}
