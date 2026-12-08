@@ -14,7 +14,7 @@ interface ListArgs {
   limit?: number;
   nextToken?: string | null;
 }
-/** Subconjunto del cliente `generateClient<Schema>()` que usa la app; permite inyectar uno simulado. */
+/** Subset of the `generateClient<Schema>()` client used by the app; allows injecting a fake one. */
 export interface AmplifyClientLike {
   models: {
     Thread: { list(a?: ListArgs): Promise<ListResult<Rec>>; get(k: { id: string }): Promise<GetResult<Rec>> };
@@ -40,7 +40,7 @@ async function listAll(fn: (a: ListArgs) => Promise<ListResult<Rec>>): Promise<R
   let nextToken: string | null | undefined;
   do {
     const res = await fn({ limit: PAGE, nextToken });
-    if (res.errors?.length) throw new Error('No se pudieron cargar los datos.');
+    if (res.errors?.length) throw new Error('Could not load data.');
     out.push(...res.data);
     nextToken = res.nextToken;
   } while (nextToken);
@@ -60,16 +60,16 @@ function json<T>(v: unknown, fallback: T): T {
   return v === null || v === undefined ? fallback : (v as T);
 }
 export function mapThread(r: Rec): RowThread {
-  const resolved = r.resolvedState ? r.resolvedState === 'resuelto' : r.resolved === true;
+  const resolved = r.resolvedState ? r.resolvedState === 'resolved' : r.resolved === true;
   return {
     id: str(r.id),
     repo: str(r.repo),
     prNumber: Number(r.prNumber ?? 0),
-    kind: r.kind === 'conversacion' ? 'conversacion' : 'inline',
+    kind: r.kind === 'conversation' ? 'conversation' : 'inline',
     path: strOrNull(r.path),
     line: numOrNull(r.line),
-    findingType: str(r.findingType, 'desconocido'),
-    severity: str(r.severity, 'desconocido') as RowThread['severity'],
+    findingType: str(r.findingType, 'unknown'),
+    severity: str(r.severity, 'unknown') as RowThread['severity'],
     resolved,
     resolvedBy: strOrNull(r.resolvedBy),
     resolvedByKind: (strOrNull(r.resolvedByKind) as RowThread['resolvedByKind']) ?? null,
@@ -97,7 +97,7 @@ export function mapComment(r: Rec): RowComment {
   return {
     githubId: Number(r.githubId),
     author: str(r.author),
-    role: str(r.role, 'otro_bot') as RowComment['role'],
+    role: str(r.role, 'other_bot') as RowComment['role'],
     body: str(r.body),
     createdAt: str(r.createdAt),
     deleted: r.deleted === true,
@@ -119,7 +119,7 @@ export function mapSnapshot(r: Rec): MetricsSnapshot {
 }
 const byCreated = (a: RowComment, b: RowComment) => a.createdAt.localeCompare(b.createdAt) || a.githubId - b.githubId;
 const prKey = (repo: string, n: number) => `${repo}#${n}`;
-/** Origen respaldado por Amplify Data. No se ha probado contra un backend real (sin credenciales). */
+/** Source backed by Amplify Data. Not tested against a real backend (no credentials). */
 export function createAmplifySource(client: AmplifyClientLike): DataSource {
   const m = client.models;
   return createDataSource({
@@ -156,9 +156,9 @@ export function createAmplifySource(client: AmplifyClientLike): DataSource {
     },
     async exportCsv(filters) {
       const res = await client.queries.exportCsv({ filters: JSON.stringify(filters) });
-      if (res.errors?.length || !res.data) throw new Error('No se pudo generar la exportación.');
+      if (res.errors?.length || !res.data) throw new Error('Could not generate the export.');
       const parsed = JSON.parse(res.data) as { url?: unknown; expiresInSeconds?: unknown };
-      if (typeof parsed.url !== 'string') throw new Error('Respuesta de exportación inválida.');
+      if (typeof parsed.url !== 'string') throw new Error('Invalid export response.');
       return { kind: 'url', url: parsed.url, expiresInSeconds: Number(parsed.expiresInSeconds ?? 300) };
     },
     async loadThread(id) {

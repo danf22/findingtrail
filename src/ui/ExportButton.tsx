@@ -15,7 +15,7 @@ function downloadBlob(filename: string, csv: string) {
 
 type State = { status: 'idle' } | { status: 'loading' } | { status: 'error' } | { status: 'done'; minutes: number | null };
 
-/** Exporta con los filtros activos. Demo: descarga local. Amplify: abre la URL prefirmada (vence en 5 min). */
+/** Exports with the active filters. Demo: local download. Amplify: opens the presigned URL (expires in 5 min). */
 export function ExportButton({ filters }: { filters: ThreadFilters }) {
   const source = useDataSource();
   const [state, setState] = useState<State>({ status: 'idle' });
@@ -37,14 +37,14 @@ export function ExportButton({ filters }: { filters: ThreadFilters }) {
   return (
     <div className="export">
       <button type="button" onClick={run} disabled={state.status === 'loading'}>
-        {state.status === 'loading' ? 'Exportando…' : 'Exportar CSV'}
+        {state.status === 'loading' ? 'Exporting…' : 'Export CSV'}
       </button>
-      {state.status === 'error' && <p role="alert">No se pudo exportar. Inténtalo de nuevo.</p>}
+      {state.status === 'error' && <p role="alert">Could not export. Try again.</p>}
       {state.status === 'done' && (
         <p role="status">
           {state.minutes === null
-            ? 'Exportación descargada.'
-            : `Exportación lista. El enlace de descarga expira en ${state.minutes} minutos.`}
+            ? 'Export downloaded.'
+            : `Export ready. The download link expires in ${state.minutes} minutes.`}
         </p>
       )}
     </div>

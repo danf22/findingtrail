@@ -15,7 +15,7 @@ async function runAll(ops: Op[]) {
   }
 }
 
-/** Carga el dataset sintético y activa demoMode. Idempotente: ids deterministas. Nunca registra el texto de comentarios. */
+/** Loads the synthetic dataset and enables demoMode. Idempotent: deterministic ids. Never logs comment text. */
 export const handler = async () => {
   const { resourceConfig, libraryOptions } = await getAmplifyDataClientConfig(env);
   Amplify.configure(resourceConfig, libraryOptions);
@@ -46,7 +46,7 @@ export const handler = async () => {
     ds.threads.map((t) => () =>
       upsert(client.models.Thread as never, {
         ...t,
-        resolvedState: t.resolved ? 'resuelto' : 'abierto',
+        resolvedState: t.resolved ? 'resolved' : 'open',
       }),
     ),
   );

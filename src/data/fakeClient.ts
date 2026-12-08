@@ -1,13 +1,13 @@
 import type { DemoDataset } from '@aikido-insights/domain';
 import type { AmplifyClientLike } from './amplifySource';
 type Rec = Record<string, unknown>;
-/** Cliente Amplify simulado que sirve un dataset en el formato del esquema (resolvedState, githubId string). */
+/** Fake Amplify client serving a dataset in the schema format (resolvedState, githubId string). */
 export function fakeAmplifyClient(
   ds: DemoDataset,
   opts: { pageSize?: number; failList?: boolean; exportCsv?: AmplifyClientLike['queries']['exportCsv'] } = {},
 ): AmplifyClientLike {
   const pageSize = opts.pageSize ?? 7;
-  const threads: Rec[] = ds.threads.map((t) => ({ ...t, resolvedState: t.resolved ? 'resuelto' : 'abierto' }));
+  const threads: Rec[] = ds.threads.map((t) => ({ ...t, resolvedState: t.resolved ? 'resolved' : 'open' }));
   const prs: Rec[] = ds.pullRequests.map((p) => ({ ...p, id: `${p.repo}#${p.number}` }));
   const comments: Rec[] = ds.comments.map((c) => ({ ...c, id: String(c.githubId), githubId: String(c.githubId) }));
   const list = (items: Rec[]) => async (a?: { limit?: number; nextToken?: string | null }) => {

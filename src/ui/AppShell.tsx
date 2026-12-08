@@ -14,19 +14,19 @@ export function AppShell({
   return (
     <div className="shell">
       {mode === 'demo' ? (
-        <div className="banner" role="status">Modo demo local (datos sintéticos)</div>
+        <div className="banner" role="status">Local demo mode (synthetic data)</div>
       ) : null}
       <header className="topbar">
         <h1>Aikido PR Insights</h1>
-        <nav aria-label="Principal">
-          <a href={listHref()} aria-current={active === 'list' ? 'page' : undefined}>Hilos</a>
-          <a href={metricsHref()} aria-current={active === 'metrics' ? 'page' : undefined}>Métricas</a>
-          {signOut ? <button type="button" onClick={signOut}>Cerrar sesión</button> : null}
+        <nav aria-label="Main">
+          <a href={listHref()} aria-current={active === 'list' ? 'page' : undefined}>Threads</a>
+          <a href={metricsHref()} aria-current={active === 'metrics' ? 'page' : undefined}>Metrics</a>
+          {signOut ? <button type="button" onClick={signOut}>Sign out</button> : null}
         </nav>
       </header>
       <main>{children}</main>
       <footer>
-        Los comentarios pueden contener información sensible. Las credenciales conocidas se enmascaran como [REDACTED].
+        Comments may contain sensitive information. Known credentials are masked as [REDACTED].
       </footer>
     </div>
   );

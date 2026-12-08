@@ -18,11 +18,11 @@ function stubDownload() {
 afterEach(() => vi.restoreAllMocks());
 
 describe('ExportButton', () => {
-  it('modo demo: exporta con los filtros activos y el Blob empieza con BOM', async () => {
+  it('demo mode: exports with the active filters and the Blob starts with a BOM', async () => {
     stubDownload();
-    renderApp(createDemoSource(), '#/?severity=critica');
-    await userEvent.click(await screen.findByRole('button', { name: 'Exportar CSV' }));
-    expect(await screen.findByText('Exportación descargada.')).toBeInTheDocument();
+    renderApp(createDemoSource(), '#/?severity=critical');
+    await userEvent.click(await screen.findByRole('button', { name: 'Export CSV' }));
+    expect(await screen.findByText('Export downloaded.')).toBeInTheDocument();
     const text = await new Promise<Uint8Array>((resolve) => {
       const reader = new FileReader();
       reader.onload = () => resolve(new Uint8Array(reader.result as ArrayBuffer));
@@ -31,39 +31,39 @@ describe('ExportButton', () => {
     expect([...text.slice(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
     const csv = new TextDecoder().decode(text);
     const expected = demoRows
-      .filter((r) => r.thread.severity === 'critica')
+      .filter((r) => r.thread.severity === 'critical')
       .reduce((n, r) => n + r.comments.length, 0);
     expect(csv.split('\r\n').filter(Boolean)).toHaveLength(expected + 1);
   });
-  it('muestra el error cuando falla', async () => {
+  it('shows the error when it fails', async () => {
     const source = sourceFromRows(demoRows, { exportCsv: async () => { throw new Error('x'); } });
     renderApp(source);
-    await userEvent.click(await screen.findByRole('button', { name: 'Exportar CSV' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo exportar');
+    await userEvent.click(await screen.findByRole('button', { name: 'Export CSV' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not export');
   });
-  it('modo Amplify: abre la URL prefirmada y avisa de los 5 minutos', async () => {
+  it('Amplify mode: opens the presigned URL and mentions the 5 minutes', async () => {
     const open = vi.spyOn(window, 'open').mockImplementation(() => null);
     const source = sourceFromRows(demoRows, {
       exportCsv: async () => ({ kind: 'url', url: 'https://s3.example/x.csv', expiresInSeconds: 300 }),
     });
     renderApp(source);
-    await userEvent.click(await screen.findByRole('button', { name: 'Exportar CSV' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Export CSV' }));
     await waitFor(() => expect(open).toHaveBeenCalledWith('https://s3.example/x.csv', '_blank', 'noopener,noreferrer'));
-    expect(await screen.findByText(/expira en 5 minutos/)).toBeInTheDocument();
+    expect(await screen.findByText(/expires in 5 minutes/)).toBeInTheDocument();
   });
 });
 
 describe('amplifySource.exportCsv', () => {
-  it('invoca la query con los filtros serializados', async () => {
+  it('invokes the query with the serialized filters', async () => {
     const exportCsv = vi.fn(async (_a: { filters: string }) => ({
       data: JSON.stringify({ url: 'https://s3.example/y.csv', expiresInSeconds: 300, rows: 2 }),
     }));
     const source = createAmplifySource(fakeAmplifyClient(dataset, { exportCsv }));
-    const res = await source.exportCsv({ severity: 'alta', resolved: false });
-    expect(exportCsv).toHaveBeenCalledWith({ filters: '{"severity":"alta","resolved":false}' });
+    const res = await source.exportCsv({ severity: 'high', resolved: false });
+    expect(exportCsv).toHaveBeenCalledWith({ filters: '{"severity":"high","resolved":false}' });
     expect(res).toEqual({ kind: 'url', url: 'https://s3.example/y.csv', expiresInSeconds: 300 });
   });
-  it('lanza error si la query falla', async () => {
+  it('throws if the query fails', async () => {
     const source = createAmplifySource(fakeAmplifyClient(dataset, { exportCsv: async () => ({ data: null, errors: [{}] }) }));
     await expect(source.exportCsv({})).rejects.toThrow();
   });

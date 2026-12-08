@@ -8,25 +8,25 @@ import {
   type ThreadRow,
 } from '@aikido-insights/domain';
 import type { AppSettings, DataMode, DataSource, ExportResult, Page, PageRequest, ThreadDetail } from './types';
-/** Único punto que enmascara el texto que llega a la UI. */
+/** Single point that masks the text reaching the UI. */
 export function maskRow(row: ThreadRow): ThreadRow {
   return { ...row, comments: row.comments.map((c) => ({ ...c, body: maskSecrets(c.body) })) };
 }
 export function toThreadDetail(row: ThreadRow): ThreadDetail {
-  return { row: maskRow(row), approximate: row.thread.kind === 'conversacion' };
+  return { row: maskRow(row), approximate: row.thread.kind === 'conversation' };
 }
 export interface DataLoader {
   mode: DataMode;
   loadRows(): Promise<ThreadRow[]>;
-  /** Vacío si el origen no tiene snapshots calculados; entonces se derivan de las filas. */
+  /** Empty if the source has no computed snapshots; they are then derived from the rows. */
   loadSnapshots(): Promise<MetricsSnapshot[]>;
   loadAppConfig(): Promise<AppSettings>;
-  /** Carga directa de un hilo; si falta, se busca entre las filas. */
+  /** Direct load of a thread; if missing, it is looked up among the rows. */
   loadThread?(id: string): Promise<ThreadRow | null>;
-  /** Export remoto; si falta, el CSV se genera localmente con los filtros. */
+  /** Remote export; if missing, the CSV is generated locally with the filters. */
   exportCsv?(filters: ThreadFilters): Promise<ExportResult>;
 }
-/** Filtra y pagina en cliente (design §4); los orígenes solo aportan filas. */
+/** Filters and paginates on the client (design §4); sources only provide rows. */
 export function createDataSource(loader: DataLoader): DataSource {
   let cache: Promise<ThreadRow[]> | null = null;
   const rows = () => {
@@ -62,7 +62,7 @@ export function createDataSource(loader: DataLoader): DataSource {
     getAppConfig: () => loader.loadAppConfig(),
     async exportCsv(filters) {
       if (loader.exportCsv) return loader.exportCsv(filters);
-      return { kind: 'download', filename: 'aikido-hilos.csv', csv: buildCsv(await all(filters)) };
+      return { kind: 'download', filename: 'aikido-threads.csv', csv: buildCsv(await all(filters)) };
     },
   };
 }

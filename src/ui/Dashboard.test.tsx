@@ -9,56 +9,56 @@ import { formatDuration } from './Dashboard';
 setupUi();
 const agg = aggregateSnapshots(buildSnapshots(demoRows.map((r) => r.thread)), {});
 describe('Dashboard', () => {
-  it('muestra tarjetas, gráficas, backlog y mergeados con hallazgo abierto', async () => {
-    renderApp(createDemoSource(), '#/metricas');
-    expect(await screen.findByRole('link', { name: new RegExp(`^Hilos: ${agg.total.count}`) })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: new RegExp(`Con respuesta de dev: ${agg.withReply.pct} %`) })).toBeInTheDocument();
-    for (const t of ['Por tipo de hallazgo', 'Por severidad', 'Por repositorio', 'Tendencia semanal', 'Backlog sin respuesta', 'PRs mergeados con hallazgo abierto']) {
+  it('shows cards, charts, backlog and merged PRs with an open finding', async () => {
+    renderApp(createDemoSource(), '#/metrics');
+    expect(await screen.findByRole('link', { name: new RegExp(`^Threads: ${agg.total.count}`) })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: new RegExp(`With dev reply: ${agg.withReply.pct}%`) })).toBeInTheDocument();
+    for (const t of ['By finding type', 'By severity', 'By repository', 'Weekly trend', 'Backlog without reply', 'Merged PRs with open finding']) {
       expect(screen.getByRole('region', { name: t })).toBeInTheDocument();
     }
   });
-  it('clic en una barra navega al explorador con el mismo número de filas', async () => {
-    renderApp(createDemoSource(), '#/metricas');
-    const sev = await screen.findByRole('region', { name: 'Por severidad' });
+  it('clicking a bar navigates to the explorer with the same number of rows', async () => {
+    renderApp(createDemoSource(), '#/metrics');
+    const sev = await screen.findByRole('region', { name: 'By severity' });
     const top = agg.bySeverity[0];
     await userEvent.click(within(sev).getByRole('link', { name: new RegExp(`: ${top.count}$`) }));
     const expected = applyFilters(demoRows, top.drillDown).length;
     expect(expected).toBe(top.count);
-    expect(await screen.findByText(`${top.count} hilos`)).toBeInTheDocument();
+    expect(await screen.findByText(`${top.count} threads`)).toBeInTheDocument();
   });
-  it('clic en la tarjeta de resueltos coincide con el valor de la métrica', async () => {
-    renderApp(createDemoSource(), '#/metricas');
-    await userEvent.click(await screen.findByRole('link', { name: /^Resueltos:/ }));
-    expect(await screen.findByText(`${agg.resolved.count} hilos`)).toBeInTheDocument();
+  it('clicking the resolved card matches the metric value', async () => {
+    renderApp(createDemoSource(), '#/metrics');
+    await userEvent.click(await screen.findByRole('link', { name: /^Resolved:/ }));
+    expect(await screen.findByText(`${agg.resolved.count} threads`)).toBeInTheDocument();
   });
-  it('clic en mergeados con hallazgo abierto coincide con el número mostrado', async () => {
-    renderApp(createDemoSource(), '#/metricas');
-    const panel = await screen.findByRole('region', { name: 'PRs mergeados con hallazgo abierto' });
+  it('clicking merged with open finding matches the displayed number', async () => {
+    renderApp(createDemoSource(), '#/metrics');
+    const panel = await screen.findByRole('region', { name: 'Merged PRs with open finding' });
     const link = within(panel).getAllByRole('link')[0];
-    const n = Number(link.textContent!.match(/(\d+) hilos/)![1]);
+    const n = Number(link.textContent!.match(/(\d+) threads/)![1]);
     await userEvent.click(link);
-    expect(await screen.findByText(`${n} hilos`)).toBeInTheDocument();
+    expect(await screen.findByText(`${n} threads`)).toBeInTheDocument();
   });
-  it('filtra por repositorio y conserva el rango en el drill-down', async () => {
-    renderApp(createDemoSource(), '#/metricas');
+  it('filters by repository and keeps the range in the drill-down', async () => {
+    renderApp(createDemoSource(), '#/metrics');
     const repo = demoRows[0].thread.repo;
-    await userEvent.selectOptions(await screen.findByLabelText('Repositorio'), repo);
+    await userEvent.selectOptions(await screen.findByLabelText('Repository'), repo);
     const expected = demoRows.filter((r) => r.thread.repo === repo).length;
-    expect(await screen.findByRole('link', { name: new RegExp(`^Hilos: ${expected}`) })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: new RegExp(`^Threads: ${expected}`) })).toBeInTheDocument();
   });
-  it('estado vacío, carga y error con reintento', async () => {
-    const { unmount } = renderApp(sourceFromRows([]), '#/metricas');
-    expect(await screen.findByText('No hay datos para el rango seleccionado.')).toBeInTheDocument();
+  it('empty, loading and error states with retry', async () => {
+    const { unmount } = renderApp(sourceFromRows([]), '#/metrics');
+    expect(await screen.findByText('No data for the selected range.')).toBeInTheDocument();
     unmount();
-    const loading = renderApp(sourceFromRows([], { listAllThreadRows: () => new Promise(() => {}) }), '#/metricas');
-    expect(await screen.findByText('Cargando métricas…')).toBeInTheDocument();
+    const loading = renderApp(sourceFromRows([], { listAllThreadRows: () => new Promise(() => {}) }), '#/metrics');
+    expect(await screen.findByText('Loading metrics…')).toBeInTheDocument();
     loading.unmount();
     const real = sourceFromRows(demoRows);
     const fn = vi.fn().mockRejectedValueOnce(new Error('x')).mockImplementation(real.listAllThreadRows);
-    renderApp({ ...real, listAllThreadRows: fn }, '#/metricas');
-    expect(await screen.findByText('No se pudieron cargar las métricas.')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
-    expect(await screen.findByRole('region', { name: 'Por severidad' })).toBeInTheDocument();
+    renderApp({ ...real, listAllThreadRows: fn }, '#/metrics');
+    expect(await screen.findByText('Could not load metrics.')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(await screen.findByRole('region', { name: 'By severity' })).toBeInTheDocument();
   });
   it('formatDuration', () => {
     expect(formatDuration(null)).toBe('—');

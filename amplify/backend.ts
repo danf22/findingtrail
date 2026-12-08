@@ -7,6 +7,6 @@ import { storage } from './storage/resource';
 
 const backend = defineBackend({ auth, data, storage, seedDemo, exportFn });
 
-// Sin auto-registro: solo un administrador crea usuarios.
+// No self sign-up: only an administrator creates users.
 const { cfnUserPool } = backend.auth.resources.cfnResources;
 cfnUserPool.adminCreateUserConfig = { allowAdminCreateUserOnly: true };

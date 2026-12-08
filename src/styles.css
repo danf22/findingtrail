@@ -19,7 +19,7 @@ table.threads { width: 100%; border-collapse: collapse; background: #fff; }
 .threads th, .threads td { text-align: left; padding: 0.5rem; border-bottom: 1px solid #d8dee4; font-size: 0.9rem; }
 .muted { color: #57606a; }
 .sev { padding: 0.1rem 0.5rem; border-radius: 1rem; font-size: 0.8rem; background: #eaeef2; }
-.sev-critica { background: #ffd8d3; } .sev-alta { background: #ffe1c2; } .sev-media { background: #fff1b8; } .sev-baja { background: #d2f0d6; }
+.sev-critical { background: #ffd8d3; } .sev-high { background: #ffe1c2; } .sev-medium { background: #fff1b8; } .sev-low { background: #d2f0d6; }
 .pager { display: flex; gap: 1rem; align-items: center; justify-content: center; margin: 1rem 0; }
 .notice { background: #ddf4ff; padding: 0.6rem 0.8rem; border-radius: 6px; }
 .meta { display: grid; grid-template-columns: max-content 1fr; gap: 0.2rem 1rem; }

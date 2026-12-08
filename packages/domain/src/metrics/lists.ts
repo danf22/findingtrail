@@ -1,14 +1,14 @@
 import { applyFilters } from '../query/filters';
 import type { ThreadFilters, ThreadRow } from '../query/types';
 import type { Bucket } from './aggregate';
-const SEVERITY_RANK: Record<string, number> = { critica: 0, alta: 1, media: 2, baja: 3, desconocido: 4 };
+const SEVERITY_RANK: Record<string, number> = { critical: 0, high: 1, medium: 2, low: 3, unknown: 4 };
 export interface BacklogList {
   count: number;
   drillDown: ThreadFilters;
-  /** Más antiguos primero; a igual antigüedad, más severos primero. */
+  /** Oldest first; for equal age, most severe first. */
   items: ThreadRow[];
 }
-/** Hilos abiertos sin respuesta de un dev. */
+/** Open threads without a dev reply. */
 export function buildBacklog(rows: ThreadRow[], base: ThreadFilters = {}, limit = 10): BacklogList {
   const drillDown: ThreadFilters = { ...base, resolved: false, hasDevReply: false };
   const all = applyFilters(rows, drillDown).sort(
@@ -27,7 +27,7 @@ export interface MergedOpenPr {
   drillDown: ThreadFilters;
 }
 export interface MergedOpenList {
-  /** Hilos abiertos en PRs mergeados con hallazgo abierto. */
+  /** Open threads in merged PRs with an open finding. */
   count: number;
   drillDown: ThreadFilters;
   prs: MergedOpenPr[];
@@ -54,7 +54,7 @@ export function buildMergedWithOpenFinding(rows: ThreadRow[], base: ThreadFilter
   const prs = [...byPr.values()].sort((a, b) => b.openThreads - a.openThreads || a.number - b.number);
   return { count: matched.length, drillDown, prs };
 }
-/** Devs con más hilos en los que respondieron. */
+/** Devs with the most threads they replied in. */
 export function topDevs(rows: ThreadRow[], base: ThreadFilters = {}, limit = 5): Bucket[] {
   const counts = new Map<string, number>();
   for (const r of applyFilters(rows, base)) {
@@ -66,7 +66,7 @@ export function topDevs(rows: ThreadRow[], base: ThreadFilters = {}, limit = 5):
     .sort((a, b) => b.count - a.count || a.key.localeCompare(b.key))
     .slice(0, limit);
 }
-/** Repos con más hilos abiertos. */
+/** Repos with the most open threads. */
 export function topRepos(rows: ThreadRow[], base: ThreadFilters = {}, limit = 5): Bucket[] {
   const counts = new Map<string, number>();
   for (const r of applyFilters(rows, { ...base, resolved: false })) {

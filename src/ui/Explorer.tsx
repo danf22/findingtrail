@@ -26,8 +26,8 @@ export function Explorer({ filters }: { filters: ThreadFilters }) {
   const empty: FilterOptions = { repos: [], types: [], prAuthors: [], devs: [] };
   const opts = useMemo(() => (options.state.status === 'ready' ? options.state.data : empty), [options.state]);
   return (
-    <section aria-labelledby="titulo-explorador">
-      <h2 id="titulo-explorador">Explorador de hilos</h2>
+    <section aria-labelledby="explorer-title">
+      <h2 id="explorer-title">Thread explorer</h2>
       <FilterBar filters={filters} options={opts} onChange={(f) => navigate(listHref(f), true)} />
       <ExportButton filters={filters} />
       <ThreadList

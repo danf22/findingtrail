@@ -15,7 +15,7 @@ describe.each(makers)('contrato DataSource: %s', (_name, make) => {
   it('lista repos', async () => {
     expect(await make().listRepos()).toEqual(ds.repos.map((r) => r.fullName).sort());
   });
-  it('pagina de forma consistente', async () => {
+  it('paginates consistently', async () => {
     const s = make();
     const p0 = await s.listThreadRows({}, { page: 0, pageSize: 25 });
     expect(p0.total).toBe(ds.threads.length);
@@ -30,11 +30,11 @@ describe.each(makers)('contrato DataSource: %s', (_name, make) => {
   });
   it('filtra', async () => {
     const s = make();
-    const page = await s.listThreadRows({ severity: 'critica', resolved: false }, { page: 0, pageSize: 500 });
-    expect(page.total).toBe(ds.threads.filter((t) => t.severity === 'critica' && !t.resolved).length);
-    expect(page.items.every((r) => r.thread.severity === 'critica' && !r.thread.resolved)).toBe(true);
+    const page = await s.listThreadRows({ severity: 'critical', resolved: false }, { page: 0, pageSize: 500 });
+    expect(page.total).toBe(ds.threads.filter((t) => t.severity === 'critical' && !t.resolved).length);
+    expect(page.items.every((r) => r.thread.severity === 'critical' && !r.thread.resolved)).toBe(true);
   });
-  it('devuelve el detalle con comentarios en orden', async () => {
+  it('returns the detail with comments in order', async () => {
     const s = make();
     const id = ds.threads[3].id;
     const d = await s.getThread(id);
@@ -47,7 +47,7 @@ describe.each(makers)('contrato DataSource: %s', (_name, make) => {
     expect(d?.approximate).toBe(false);
     expect(await s.getThread('no-existe')).toBeNull();
   });
-  it('deriva snapshots y devuelve la configuración', async () => {
+  it('derives snapshots and returns the configuration', async () => {
     const s = make();
     const snaps = await s.getSnapshots({});
     expect(snaps.reduce((n, x) => n + x.threadsTotal, 0)).toBe(ds.threads.length);
@@ -55,9 +55,9 @@ describe.each(makers)('contrato DataSource: %s', (_name, make) => {
     expect((await s.getAppConfig()).demoMode).toBe(true);
   });
 });
-describe('enmascarado en la capa de datos', () => {
+describe('masking in the data layer', () => {
   const secret = 'AKIA' + 'ABCDEFGHIJKLMNOP';
-  const leaky = { ...ds, comments: ds.comments.map((c, i) => (i === 0 ? { ...c, body: `clave ${secret}` } : c)) };
+  const leaky = { ...ds, comments: ds.comments.map((c, i) => (i === 0 ? { ...c, body: `key ${secret}` } : c)) };
   const tid = ds.comments[0].threadId;
   const sources: [string, DataSource][] = [
     ['demo', createDataSource({
@@ -77,8 +77,8 @@ describe('enmascarado en la capa de datos', () => {
     expect(JSON.stringify(rows)).not.toContain(secret);
   });
 });
-describe('errores y modo', () => {
-  it('propaga el error de carga y permite reintentar', async () => {
+describe('errors and mode', () => {
+  it('propagates the load error and allows retrying', async () => {
     let fail = true;
     const s = createDataSource({
       mode: 'demo',
@@ -93,7 +93,7 @@ describe('errores y modo', () => {
     fail = false;
     expect(await s.listRepos()).toEqual([]);
   });
-  it('amplifySource falla con errores del cliente', async () => {
+  it('amplifySource fails on client errors', async () => {
     await expect(createAmplifySource(fakeAmplifyClient(ds, { failList: true })).listRepos()).rejects.toThrow();
   });
   it('detectMode', () => {

@@ -1,24 +1,24 @@
 import { describe, expect, it } from 'vitest';
 import { parseFinding } from './parser';
-import sin from '../tests/fixtures/sin-tipo-severidad.json';
-import inline from '../tests/fixtures/inline-con-respuestas.json';
+import noTypeSeverity from '../tests/fixtures/no-type-severity.json';
+import inline from '../tests/fixtures/inline-with-replies.json';
 
 describe('parseFinding', () => {
-  it('extrae tipo y severidad', () => {
-    expect(parseFinding(inline[0].body)).toEqual({ type: 'sast', severity: 'alta' });
+  it('extracts type and severity', () => {
+    expect(parseFinding(inline[0].body)).toEqual({ type: 'sast', severity: 'high' });
   });
-  it('devuelve desconocido sin lanzar', () => {
-    expect(parseFinding(sin[0].body)).toEqual({ type: 'desconocido', severity: 'desconocido' });
+  it('returns unknown without throwing', () => {
+    expect(parseFinding(noTypeSeverity[0].body)).toEqual({ type: 'unknown', severity: 'unknown' });
     expect(parseFinding(undefined as unknown as string)).toEqual({
-      type: 'desconocido',
-      severity: 'desconocido',
+      type: 'unknown',
+      severity: 'unknown',
     });
   });
-  it('usa reglas configurables e ignora regex inválidas', () => {
+  it('uses configurable rules and ignores invalid regexes', () => {
     const rules = {
       types: [{ value: 'x', pattern: '(' }, { value: 'custom', pattern: 'foo' }],
-      severities: [{ value: 'baja' as const, pattern: 'bar' }],
+      severities: [{ value: 'low' as const, pattern: 'bar' }],
     };
-    expect(parseFinding('FOO bar', rules)).toEqual({ type: 'custom', severity: 'baja' });
+    expect(parseFinding('FOO bar', rules)).toEqual({ type: 'custom', severity: 'low' });
   });
 });

@@ -7,9 +7,9 @@ export { createDataSource, toThreadDetail } from './createDataSource';
 export { createDemoSource } from './demoSource';
 export { createAmplifySource, type AmplifyClientLike };
 export { detectMode } from './mode';
-// El archivo está en .gitignore y puede no existir: glob no falla si falta.
+// The file is in .gitignore and may not exist: glob does not fail if it is missing.
 const outputs = import.meta.glob('../../amplify_outputs.json', { eager: true, import: 'default' });
-/** Elige el origen: Amplify con amplify_outputs.json, si no demo local. */
+/** Picks the source: Amplify with amplify_outputs.json, otherwise local demo. */
 export async function createDefaultSource(): Promise<DataSource> {
   const file = Object.values(outputs)[0];
   if (detectMode(!!file, import.meta.env.VITE_DATA_MODE) === 'demo') return createDemoSource();

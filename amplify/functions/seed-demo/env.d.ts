@@ -1,4 +1,4 @@
-// Respaldo de tipos: Amplify genera este módulo en `.amplify/generated` al ejecutar ampx.
+// Type fallback: Amplify generates this module in `.amplify/generated` when running ampx.
 declare module '$amplify/env/seed-demo' {
   export const env: {
     AMPLIFY_DATA_DEFAULT_NAME: string;

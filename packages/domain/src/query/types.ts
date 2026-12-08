@@ -1,17 +1,17 @@
 import type { Severity } from '../types';
-/** Hilo plano tal como lo sirve la capa de datos (sin comentarios). */
+/** Flat thread as served by the data layer (without comments). */
 export interface RowThread {
   id: string;
   repo: string;
   prNumber: number;
-  kind: 'inline' | 'conversacion';
+  kind: 'inline' | 'conversation';
   path: string | null;
   line: number | null;
   findingType: string;
   severity: Severity;
   resolved: boolean;
   resolvedBy: string | null;
-  resolvedByKind: 'aikido' | 'persona' | null;
+  resolvedByKind: 'aikido' | 'person' | null;
   outdated: boolean;
   firstDevReplyAt: string | null;
   resolvedAt: string | null;
@@ -32,13 +32,13 @@ export interface RowPullRequest {
 export interface RowComment {
   githubId: number;
   author: string;
-  role: 'aikido' | 'dev' | 'otro_bot';
+  role: 'aikido' | 'dev' | 'other_bot';
   body: string;
   createdAt: string;
   deleted: boolean;
   url: string;
 }
-/** Hilo + PR + comentarios: la unidad que muestran el explorador y el export. */
+/** Thread + PR + comments: the unit shown by the explorer and the export. */
 export interface ThreadRow {
   thread: RowThread;
   pr: RowPullRequest | null;
@@ -46,22 +46,22 @@ export interface ThreadRow {
 }
 export interface ThreadFilters {
   repo?: string;
-  /** Fecha inclusiva YYYY-MM-DD (UTC) sobre la creación del hilo. */
+  /** Inclusive date YYYY-MM-DD (UTC) on thread creation. */
   from?: string;
-  /** Fecha inclusiva YYYY-MM-DD (UTC). */
+  /** Inclusive date YYYY-MM-DD (UTC). */
   to?: string;
   type?: string;
   severity?: Severity;
   resolved?: boolean;
   hasDevReply?: boolean;
   prAuthor?: string;
-  /** Login de un dev que comentó en el hilo. */
+  /** Login of a dev who commented in the thread. */
   devResponder?: string;
   prState?: 'open' | 'merged' | 'closed';
-  /** Búsqueda de texto libre: todas las palabras deben aparecer. */
+  /** Free-text search: all words must appear. */
   text?: string;
-  /** Hilos abiertos de PRs mergeados con hallazgo abierto. */
+  /** Open threads of merged PRs with an open finding. */
   mergedWithOpenFinding?: boolean;
-  /** Número de PR (junto con repo). */
+  /** PR number (together with repo). */
   pr?: number;
 }

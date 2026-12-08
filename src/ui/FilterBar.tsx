@@ -7,8 +7,8 @@ export interface FilterOptions {
   prAuthors: string[];
   devs: string[];
 }
-const tri = (v: boolean | undefined) => (v === undefined ? '' : v ? 'si' : 'no');
-const fromTri = (v: string) => (v === '' ? undefined : v === 'si');
+const tri = (v: boolean | undefined) => (v === undefined ? '' : v ? 'yes' : 'no');
+const fromTri = (v: string) => (v === '' ? undefined : v === 'yes');
 export function FilterBar({
   filters,
   options,
@@ -32,93 +32,93 @@ export function FilterBar({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [text]);
   return (
-    <form className="filters" aria-label="Filtros" onSubmit={(e) => e.preventDefault()}>
+    <form className="filters" aria-label="Filters" onSubmit={(e) => e.preventDefault()}>
       <label>
-        Repositorio
+        Repository
         <select value={filters.repo ?? ''} onChange={(e) => set({ repo: e.target.value || undefined })}>
-          <option value="">Todos</option>
+          <option value="">All</option>
           {options.repos.map((r) => (
             <option key={r} value={r}>{r}</option>
           ))}
         </select>
       </label>
       <label>
-        Desde
+        From
         <input type="date" value={filters.from ?? ''} onChange={(e) => set({ from: e.target.value || undefined })} />
       </label>
       <label>
-        Hasta
+        To
         <input type="date" value={filters.to ?? ''} onChange={(e) => set({ to: e.target.value || undefined })} />
       </label>
       <label>
-        Tipo de hallazgo
+        Finding type
         <select value={filters.type ?? ''} onChange={(e) => set({ type: e.target.value || undefined })}>
-          <option value="">Todos</option>
+          <option value="">All</option>
           {options.types.map((t) => (
             <option key={t} value={t}>{typeLabel(t)}</option>
           ))}
         </select>
       </label>
       <label>
-        Severidad
+        Severity
         <select value={filters.severity ?? ''} onChange={(e) => set({ severity: (e.target.value || undefined) as Severity | undefined })}>
-          <option value="">Todas</option>
+          <option value="">All</option>
           {SEVERITIES.map((s) => (
             <option key={s} value={s}>{SEVERITY_LABEL[s]}</option>
           ))}
         </select>
       </label>
       <label>
-        Resolución
+        Resolution
         <select value={tri(filters.resolved)} onChange={(e) => set({ resolved: fromTri(e.target.value) })}>
-          <option value="">Todos</option>
-          <option value="si">Resueltos</option>
-          <option value="no">Abiertos</option>
+          <option value="">All</option>
+          <option value="yes">Resolved</option>
+          <option value="no">Open</option>
         </select>
       </label>
       <label>
-        Respuesta de dev
+        Dev reply
         <select value={tri(filters.hasDevReply)} onChange={(e) => set({ hasDevReply: fromTri(e.target.value) })}>
-          <option value="">Todos</option>
-          <option value="si">Con respuesta</option>
-          <option value="no">Sin respuesta</option>
+          <option value="">All</option>
+          <option value="yes">With reply</option>
+          <option value="no">No reply</option>
         </select>
       </label>
       <label>
-        Autor del PR
+        PR author
         <select value={filters.prAuthor ?? ''} onChange={(e) => set({ prAuthor: e.target.value || undefined })}>
-          <option value="">Todos</option>
+          <option value="">All</option>
           {options.prAuthors.map((a) => (
             <option key={a} value={a}>{a}</option>
           ))}
         </select>
       </label>
       <label>
-        Dev que respondió
+        Responding dev
         <select value={filters.devResponder ?? ''} onChange={(e) => set({ devResponder: e.target.value || undefined })}>
-          <option value="">Todos</option>
+          <option value="">All</option>
           {options.devs.map((a) => (
             <option key={a} value={a}>{a}</option>
           ))}
         </select>
       </label>
       <label>
-        Estado del PR
+        PR state
         <select
           value={filters.prState ?? ''}
           onChange={(e) => set({ prState: (e.target.value || undefined) as ThreadFilters['prState'] })}
         >
-          <option value="">Todos</option>
+          <option value="">All</option>
           {Object.entries(PR_STATE_LABEL).map(([k, v]) => (
             <option key={k} value={k}>{v}</option>
           ))}
         </select>
       </label>
       <label className="filters-text">
-        Buscar texto
-        <input type="search" value={text} onChange={(e) => setText(e.target.value)} placeholder="Buscar en comentarios, rutas y PR" />
+        Search text
+        <input type="search" value={text} onChange={(e) => setText(e.target.value)} placeholder="Search comments, paths and PRs" />
       </label>
-      <button type="button" onClick={() => onChange({})}>Limpiar filtros</button>
+      <button type="button" onClick={() => onChange({})}>Clear filters</button>
     </form>
   );
 }

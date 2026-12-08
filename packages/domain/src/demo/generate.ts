@@ -2,7 +2,7 @@ import { buildInlineThreads } from '../threads';
 import { parseFinding } from '../parser';
 import type { GithubComment, Severity } from '../types';
 
-/** Datos 100 % sintéticos: sin repos, personas ni textos reales. */
+/** 100% synthetic data: no real repos, people or text. */
 export interface DemoRepo {
   fullName: string;
   archived: boolean;
@@ -31,14 +31,14 @@ export interface DemoThread {
   id: string;
   repo: string;
   prNumber: number;
-  kind: 'inline' | 'conversacion';
+  kind: 'inline' | 'conversation';
   path: string | null;
   line: number | null;
   findingType: string;
   severity: Severity;
   resolved: boolean;
   resolvedBy: string | null;
-  resolvedByKind: 'aikido' | 'persona' | null;
+  resolvedByKind: 'aikido' | 'person' | null;
   outdated: boolean;
   firstDevReplyAt: string | null;
   resolvedAt: string | null;
@@ -49,7 +49,7 @@ export interface DemoComment {
   githubId: number;
   threadId: string;
   author: string;
-  role: 'aikido' | 'dev' | 'otro_bot';
+  role: 'aikido' | 'dev' | 'other_bot';
   body: string;
   createdAt: string;
   updatedAt: string;
@@ -76,7 +76,7 @@ export interface DemoDataset {
 
 export interface DemoOptions {
   seed?: number;
-  /** Fecha de referencia ISO; fija para que el resultado sea determinista. */
+  /** Reference ISO date; fixed so the result is deterministic. */
   now?: string;
   prCount?: number;
 }
@@ -92,16 +92,16 @@ const REPO_NAMES = [
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 
-const SEVERITY_WORD: Record<Exclude<Severity, 'desconocido'>, string> = {
-  critica: 'Critical',
-  alta: 'High',
-  media: 'Medium',
-  baja: 'Low',
+const SEVERITY_WORD: Record<Exclude<Severity, 'unknown'>, string> = {
+  critical: 'Critical',
+  high: 'High',
+  medium: 'Medium',
+  low: 'Low',
 };
 
-/** Plantillas por tipo; cada una debe ser reconocida por DEFAULT_PARSER_RULES. */
+/** Templates per type; each one must be recognized by DEFAULT_PARSER_RULES. */
 const TYPE_TEMPLATES: Record<string, { text: string; path: string }[]> = {
-  secretos: [
+  secrets: [
     { text: 'Hardcoded credential detected in configuration', path: 'src/config/settings.ts' },
     { text: 'Secret token committed in source file', path: 'src/client/api.ts' },
   ],
@@ -109,7 +109,7 @@ const TYPE_TEMPLATES: Record<string, { text: string; path: string }[]> = {
     { text: 'SQL injection risk in query construction', path: 'src/db/queries.ts' },
     { text: 'XSS: unsanitized input rendered in template', path: 'src/ui/render.tsx' },
   ],
-  dependencias: [
+  dependencies: [
     { text: 'Outdated dependency with CVE-2024-0001', path: 'package.json' },
     { text: 'Outdated dependency lodash, upgrade recommended', path: 'package-lock.json' },
   ],
@@ -117,22 +117,22 @@ const TYPE_TEMPLATES: Record<string, { text: string; path: string }[]> = {
     { text: 'Terraform resource allows public access', path: 'infra/main.tf' },
     { text: 'Dockerfile runs container as root', path: 'Dockerfile' },
   ],
-  licencias: [{ text: 'License GPL-3.0 incompatible with project policy', path: 'package.json' }],
+  licenses: [{ text: 'License GPL-3.0 incompatible with project policy', path: 'package.json' }],
 };
 const TYPES = Object.keys(TYPE_TEMPLATES);
-const SEVERITIES = ['critica', 'alta', 'media', 'baja'] as const;
+const SEVERITIES = ['critical', 'high', 'medium', 'low'] as const;
 const PR_TOPICS = [
-  'Agregar validación de entrada',
-  'Actualizar dependencias',
-  'Refactor del módulo de pagos',
-  'Corregir error de sesión',
-  'Nueva pantalla de reportes',
-  'Mejorar logs de auditoría',
-  'Migrar configuración a variables',
-  'Ajustes de rendimiento',
+  'Add input validation',
+  'Update dependencies',
+  'Refactor payments module',
+  'Fix session bug',
+  'New reports screen',
+  'Improve audit logs',
+  'Move configuration to variables',
+  'Performance tweaks',
 ];
 
-/** PRNG determinista (mulberry32). */
+/** Deterministic PRNG (mulberry32). */
 function createRng(seed: number) {
   let a = seed >>> 0;
   const next = () => {
@@ -167,7 +167,7 @@ export function generateDemoDataset(options: DemoOptions = {}): DemoDataset {
   }));
 
   const rawComments: GithubComment[] = [];
-  const meta = new Map<string, { resolved: boolean; kind: 'aikido' | 'persona'; by: string; at: string; outdated: boolean }>();
+  const meta = new Map<string, { resolved: boolean; kind: 'aikido' | 'person'; by: string; at: string; outdated: boolean }>();
   const prs: DemoPullRequest[] = [];
   let commentId = 1000;
   const prNumbers = new Map<string, number>();
@@ -218,7 +218,7 @@ export function generateDemoDataset(options: DemoOptions = {}): DemoDataset {
           prNumber: number,
           author: r % 2 === 0 ? author : rng.pick(DEV_LOGINS),
           authorType: 'User',
-          body: rng.pick(['Revisado, lo corrijo.', 'Falso positivo en este caso.', 'Lo vemos en otro PR.']),
+          body: rng.pick(['Reviewed, I will fix it.', 'False positive in this case.', 'We will handle it in another PR.']),
           createdAt: iso(lastMs),
           updatedAt: iso(lastMs),
           inReplyToId: rootId,
@@ -231,7 +231,7 @@ export function generateDemoDataset(options: DemoOptions = {}): DemoDataset {
       const byAikido = rng.chance(0.4);
       meta.set(`${repo}#${number}:inline:${rootId}`, {
         resolved,
-        kind: byAikido ? 'aikido' : 'persona',
+        kind: byAikido ? 'aikido' : 'person',
         by: byAikido ? DEMO_AIKIDO_LOGIN : author,
         at: iso(Math.min(lastMs + rng.int(1, 48) * HOUR, nowMs)),
         outdated: rng.chance(0.1),
@@ -252,7 +252,7 @@ export function generateDemoDataset(options: DemoOptions = {}): DemoDataset {
     });
   }
 
-  // El dominio arma los hilos y el parser clasifica; el generador solo añade la resolución.
+  // The domain builds the threads and the parser classifies them; the generator only adds the resolution.
   const built = buildInlineThreads(rawComments, 'aikido');
   const threads: DemoThread[] = [];
   const comments: DemoComment[] = [];

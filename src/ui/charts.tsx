@@ -6,7 +6,7 @@ export function BarList({ title, buckets, label = (k: string) => k }: { title: s
     <section className="panel" aria-label={title}>
       <h3>{title}</h3>
       {buckets.length === 0 ? (
-        <p className="muted">Sin datos.</p>
+        <p className="muted">No data.</p>
       ) : (
         <ul className="bars">
           {buckets.map((b) => (
@@ -29,11 +29,11 @@ export function TrendBars({ title, buckets }: { title: string; buckets: Bucket[]
     <section className="panel" aria-label={title}>
       <h3>{title}</h3>
       {buckets.length === 0 ? (
-        <p className="muted">Sin datos.</p>
+        <p className="muted">No data.</p>
       ) : (
         <div className="trend">
           {buckets.map((b) => (
-            <a key={b.key} href={listHref(b.drillDown)} aria-label={`Semana ${b.key}: ${b.count}`}>
+            <a key={b.key} href={listHref(b.drillDown)} aria-label={`Week ${b.key}: ${b.count}`}>
               {b.count}
               <span style={{ height: `${(b.count / max) * 100}px` }} />
               {b.key.slice(-3)}

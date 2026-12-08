@@ -1,7 +1,7 @@
 import { defineStorage } from '@aws-amplify/backend';
 import { exportFn } from '../functions/export/resource';
 
-// Solo la función export accede al bucket; los usuarios descargan con URL prefirmada de 5 minutos.
+// Only the export function accesses the bucket; users download through a 5-minute presigned URL.
 export const storage = defineStorage({
   name: 'exportsBucket',
   access: (allow) => ({

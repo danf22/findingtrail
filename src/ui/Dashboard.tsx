@@ -49,32 +49,32 @@ export function Dashboard({ filters }: { filters: ThreadFilters }) {
     navigate(metricsHref(next), true);
   };
   return (
-    <section aria-labelledby="titulo-metricas">
-      <h2 id="titulo-metricas">Métricas</h2>
-      <form className="filters" aria-label="Filtros de métricas" onSubmit={(e) => e.preventDefault()}>
+    <section aria-labelledby="metrics-title">
+      <h2 id="metrics-title">Metrics</h2>
+      <form className="filters" aria-label="Metrics filters" onSubmit={(e) => e.preventDefault()}>
         <label>
-          Repositorio
+          Repository
           <select value={filters.repo ?? ''} onChange={(e) => set({ repo: e.target.value || undefined })}>
-            <option value="">Todos</option>
+            <option value="">All</option>
             {(state.status === 'ready' ? state.data.repos : filters.repo ? [filters.repo] : []).map((r) => (
               <option key={r} value={r}>{r}</option>
             ))}
           </select>
         </label>
         <label>
-          Desde
+          From
           <input type="date" value={filters.from ?? ''} onChange={(e) => set({ from: e.target.value || undefined })} />
         </label>
         <label>
-          Hasta
+          To
           <input type="date" value={filters.to ?? ''} onChange={(e) => set({ to: e.target.value || undefined })} />
         </label>
       </form>
-      {state.status === 'loading' ? <p role="status">Cargando métricas…</p> : null}
+      {state.status === 'loading' ? <p role="status">Loading metrics…</p> : null}
       {state.status === 'error' ? (
         <div role="alert">
-          <p>No se pudieron cargar las métricas.</p>
-          <button type="button" onClick={retry}>Reintentar</button>
+          <p>Could not load metrics.</p>
+          <button type="button" onClick={retry}>Retry</button>
         </div>
       ) : null}
       {state.status === 'ready' ? <Body data={state.data} /> : null}
@@ -83,29 +83,29 @@ export function Dashboard({ filters }: { filters: ThreadFilters }) {
 }
 function Body({ data }: { data: DashboardData }) {
   const { agg, backlog, merged, devs, repoTop } = data;
-  if (agg.total.count === 0) return <p role="status">No hay datos para el rango seleccionado.</p>;
+  if (agg.total.count === 0) return <p role="status">No data for the selected range.</p>;
   return (
     <>
       <div className="cards">
-        <MetricCard label="Hilos" value={String(agg.total.count)} href={listHref(agg.total.drillDown)} />
-        <MetricCard label="Con respuesta de dev" value={`${agg.withReply.pct} %`} detail={`${agg.withReply.count} hilos`} href={listHref(agg.withReply.drillDown)} />
-        <MetricCard label="Resueltos" value={`${agg.resolved.pct} %`} detail={`${agg.resolved.count} hilos`} href={listHref(agg.resolved.drillDown)} />
-        <MetricCard label="Mediana a primera respuesta" value={formatDuration(agg.medianReply.medianMs)} detail={`${agg.medianReply.count} hilos`} href={listHref(agg.medianReply.drillDown)} />
-        <MetricCard label="Mediana a resolución" value={formatDuration(agg.medianResolution.medianMs)} detail={`${agg.medianResolution.count} hilos`} href={listHref(agg.medianResolution.drillDown)} />
+        <MetricCard label="Threads" value={String(agg.total.count)} href={listHref(agg.total.drillDown)} />
+        <MetricCard label="With dev reply" value={`${agg.withReply.pct}%`} detail={`${agg.withReply.count} threads`} href={listHref(agg.withReply.drillDown)} />
+        <MetricCard label="Resolved" value={`${agg.resolved.pct}%`} detail={`${agg.resolved.count} threads`} href={listHref(agg.resolved.drillDown)} />
+        <MetricCard label="Median time to first reply" value={formatDuration(agg.medianReply.medianMs)} detail={`${agg.medianReply.count} threads`} href={listHref(agg.medianReply.drillDown)} />
+        <MetricCard label="Median time to resolution" value={formatDuration(agg.medianResolution.medianMs)} detail={`${agg.medianResolution.count} threads`} href={listHref(agg.medianResolution.drillDown)} />
       </div>
       <div className="panels">
-        <BarList title="Por tipo de hallazgo" buckets={agg.byType} label={typeLabel} />
-        <BarList title="Por severidad" buckets={agg.bySeverity} label={(k) => SEVERITY_LABEL[k as keyof typeof SEVERITY_LABEL] ?? k} />
-        <BarList title="Por repositorio" buckets={agg.byRepo} />
-        <TrendBars title="Tendencia semanal" buckets={agg.trend} />
-        <BarList title="Top devs (hilos en los que respondieron)" buckets={devs} />
-        <BarList title="Top repositorios (hilos abiertos)" buckets={repoTop} />
-        <section className="panel" aria-label="Backlog sin respuesta">
+        <BarList title="By finding type" buckets={agg.byType} label={typeLabel} />
+        <BarList title="By severity" buckets={agg.bySeverity} label={(k) => SEVERITY_LABEL[k as keyof typeof SEVERITY_LABEL] ?? k} />
+        <BarList title="By repository" buckets={agg.byRepo} />
+        <TrendBars title="Weekly trend" buckets={agg.trend} />
+        <BarList title="Top devs (threads they replied in)" buckets={devs} />
+        <BarList title="Top repositories (open threads)" buckets={repoTop} />
+        <section className="panel" aria-label="Backlog without reply">
           <h3>
-            Backlog sin respuesta: <a href={listHref(backlog.drillDown)}>{backlog.count} hilos</a>
+            Backlog without reply: <a href={listHref(backlog.drillDown)}>{backlog.count} threads</a>
           </h3>
           {backlog.items.length === 0 ? (
-            <p className="muted">Sin hilos pendientes.</p>
+            <p className="muted">No pending threads.</p>
           ) : (
             <ol>
               {backlog.items.map((r) => (
@@ -119,12 +119,12 @@ function Body({ data }: { data: DashboardData }) {
             </ol>
           )}
         </section>
-        <section className="panel" aria-label="PRs mergeados con hallazgo abierto">
+        <section className="panel" aria-label="Merged PRs with open finding">
           <h3>
-            PRs mergeados con hallazgo abierto: <a href={listHref(merged.drillDown)}>{merged.count} hilos</a>
+            Merged PRs with open finding: <a href={listHref(merged.drillDown)}>{merged.count} threads</a>
           </h3>
           {merged.prs.length === 0 ? (
-            <p className="muted">Ninguno.</p>
+            <p className="muted">None.</p>
           ) : (
             <ul>
               {merged.prs.map((p) => (
@@ -132,7 +132,7 @@ function Body({ data }: { data: DashboardData }) {
                   <a href={listHref(p.drillDown)}>
                     {p.repo} #{p.number}
                   </a>{' '}
-                  · {p.openThreads} abiertos
+                  · {p.openThreads} open
                 </li>
               ))}
             </ul>

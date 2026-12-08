@@ -2,9 +2,9 @@ import type { Severity } from '../types';
 import type { ThreadFilters } from './types';
 const STRING_KEYS = ['repo', 'from', 'to', 'type', 'prAuthor', 'devResponder', 'text'] as const;
 const BOOL_KEYS = ['resolved', 'hasDevReply', 'mergedWithOpenFinding'] as const;
-const SEVERITIES: Severity[] = ['critica', 'alta', 'media', 'baja', 'desconocido'];
+const SEVERITIES: Severity[] = ['critical', 'high', 'medium', 'low', 'unknown'];
 const PR_STATES = ['open', 'merged', 'closed'] as const;
-/** Serializa filtros a query string (sin '?') para que un drill-down sea un enlace. */
+/** Serializes filters to a query string (without the leading ?) so a drill-down is a link. */
 export function filtersToSearch(f: ThreadFilters): string {
   const p = new URLSearchParams();
   for (const k of STRING_KEYS) if (f[k]) p.set(k, f[k]!);

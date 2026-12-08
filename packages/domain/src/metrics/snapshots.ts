@@ -8,12 +8,12 @@ export interface MetricsSnapshot {
   threadsTotal: number;
   threadsWithReply: number;
   threadsResolved: number;
-  /** Milisegundos desde el primer comentario hasta la primera respuesta de un dev. */
+  /** Milliseconds from the first comment to the first dev reply. */
   replyDurations: number[];
-  /** Milisegundos desde el primer comentario hasta la resolución. */
+  /** Milliseconds from the first comment to resolution. */
   resolutionDurations: number[];
 }
-/** Un snapshot por repo y semana ISO de creación del hilo. `prs` queda para futuras métricas por PR. */
+/** One snapshot per repo and ISO week of thread creation. `prs` is reserved for future per-PR metrics. */
 export function buildSnapshots(threads: RowThread[], _prs: RowPullRequest[] = []): MetricsSnapshot[] {
   const map = new Map<string, MetricsSnapshot>();
   for (const t of threads) {

@@ -8,7 +8,7 @@ export interface Bucket {
   drillDown: ThreadFilters;
 }
 export interface RatioMetric {
-  /** 0 a 100; 0 si no hay hilos. */
+  /** 0 to 100; 0 if there are no threads. */
   pct: number;
   count: number;
   total: number;
@@ -20,7 +20,7 @@ export interface MedianMetric {
   drillDown: ThreadFilters;
 }
 export interface Aggregate {
-  /** Filtros efectivos: el rango se expande a semanas completas porque los snapshots son semanales. */
+  /** Effective filters: the range expands to whole weeks because snapshots are weekly. */
   filters: ThreadFilters;
   total: Bucket;
   withReply: RatioMetric;

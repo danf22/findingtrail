@@ -9,7 +9,7 @@ import type { Schema } from '../../data/resource';
 import { createAmplifySource } from '../../../src/data/amplifySource';
 import { runExport, type ExportEvent } from './handler-core';
 
-/** Genera el CSV, lo guarda en S3 y devuelve una URL prefirmada de 5 minutos. No registra texto de comentarios. */
+/** Generates the CSV, stores it in S3 and returns a 5-minute presigned URL. Does not log comment text. */
 export const handler = async (event: ExportEvent) => {
   const { resourceConfig, libraryOptions } = await getAmplifyDataClientConfig(env);
   Amplify.configure(resourceConfig, libraryOptions);
@@ -25,7 +25,7 @@ export const handler = async (event: ExportEvent) => {
     presign: (Key, expiresIn) => getSignedUrl(s3, new GetObjectCommand({ Bucket, Key }), { expiresIn }),
     writeAudit: async (entry) => {
       const res = await client.models.AuditLog.create(entry);
-      if (res.errors?.length) throw new Error('No se pudo registrar la auditoría.');
+      if (res.errors?.length) throw new Error('Could not record the audit entry.');
     },
     now: () => new Date(),
     randomId: randomUUID,

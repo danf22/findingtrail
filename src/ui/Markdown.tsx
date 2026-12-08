@@ -1,6 +1,6 @@
 import ReactMarkdown from 'react-markdown';
 import rehypeSanitize from 'rehype-sanitize';
-/** Markdown sin HTML crudo; además se sanitiza el resultado (sin script, on*, javascript:). */
+/** Markdown without raw HTML; the result is also sanitized (no script, on*, javascript:). */
 export function Markdown({ children }: { children: string }) {
   return (
     <div className="markdown">

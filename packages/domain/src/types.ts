@@ -1,17 +1,17 @@
-export type AuthorRole = 'aikido' | 'dev' | 'otro_bot';
-export type Severity = 'critica' | 'alta' | 'media' | 'baja' | 'desconocido';
-/** Tipo de hallazgo: valor configurable por reglas, o 'desconocido'. */
+export type AuthorRole = 'aikido' | 'dev' | 'other_bot';
+export type Severity = 'critical' | 'high' | 'medium' | 'low' | 'unknown';
+/** Finding type: a value configurable through rules, or 'unknown'. */
 export type FindingType = string;
-export type ThreadKind = 'inline' | 'conversacion';
+export type ThreadKind = 'inline' | 'conversation';
 
 export interface GithubComment {
   id: number;
   kind: ThreadKind;
   repo: string;
   prNumber: number;
-  /** login de GitHub */
+  /** GitHub login */
   author: string;
-  /** user.type de GitHub: 'User' | 'Bot' | ... */
+  /** GitHub user.type: 'User' | 'Bot' | ... */
   authorType: string;
   body: string;
   createdAt: string;
@@ -35,21 +35,21 @@ export interface Thread {
   path: string | null;
   line: number | null;
   comments: ThreadComment[];
-  /** Primera respuesta de un dev (no borrada); null si no hay. */
+  /** First reply from a dev (not deleted); null if there is none. */
   firstDevReplyAt: string | null;
-  /** true en hilos de conversación: la asociación es aproximada. */
+  /** true for conversation threads: the association is approximate. */
   approximate: boolean;
 }
 
 export interface FindingRule<T extends string> {
   value: T;
-  /** Expresión regular (sin distinguir mayúsculas). */
+  /** Regular expression (case-insensitive). */
   pattern: string;
 }
 
 export interface ParserRules {
   types: FindingRule<string>[];
-  severities: FindingRule<Exclude<Severity, 'desconocido'>>[];
+  severities: FindingRule<Exclude<Severity, 'unknown'>>[];
 }
 
 export interface ParsedFinding {

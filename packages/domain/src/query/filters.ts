@@ -1,6 +1,6 @@
 import { maskSecrets } from '../masking';
 import type { ThreadFilters, ThreadRow } from './types';
-/** Busca sobre el cuerpo ya enmascarado, la ruta, el tipo y el título del PR. */
+/** Searches the already-masked body, the path, the type and the PR title. */
 export function searchText(row: ThreadRow, text: string): boolean {
   const terms = text.toLowerCase().split(/\s+/).filter(Boolean);
   if (terms.length === 0) return true;

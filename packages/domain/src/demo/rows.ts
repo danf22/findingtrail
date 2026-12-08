@@ -1,6 +1,6 @@
 import type { ThreadRow } from '../query/types';
 import type { DemoDataset } from './generate';
-/** Une hilos, PRs y comentarios del dataset demo en filas, más recientes primero. */
+/** Joins threads, PRs and comments of the demo dataset into rows, most recent first. */
 export function datasetToRows(ds: DemoDataset): ThreadRow[] {
   const prs = new Map(ds.pullRequests.map((p) => [`${p.repo}#${p.number}`, p]));
   const comments = new Map<string, ThreadRow['comments']>();

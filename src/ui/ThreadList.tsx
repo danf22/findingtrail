@@ -14,40 +14,40 @@ export function ThreadList({
   filters: ThreadFilters;
   onPage: (page: number) => void;
 }) {
-  if (state.status === 'loading') return <p role="status">Cargando hilos…</p>;
+  if (state.status === 'loading') return <p role="status">Loading threads…</p>;
   if (state.status === 'error') {
     return (
       <div role="alert">
-        <p>No se pudieron cargar los hilos.</p>
-        <button type="button" onClick={retry}>Reintentar</button>
+        <p>Could not load threads.</p>
+        <button type="button" onClick={retry}>Retry</button>
       </div>
     );
   }
   const { items, total, page, pageCount } = state.data;
-  if (total === 0) return <p role="status">No hay hilos que coincidan con los filtros.</p>;
+  if (total === 0) return <p role="status">No threads match the filters.</p>;
   return (
     <>
-      <p className="count" aria-live="polite">{total} hilos</p>
+      <p className="count" aria-live="polite">{total} threads</p>
       <table className="threads">
         <thead>
           <tr>
-            <th>Repositorio</th><th>PR</th><th>Tipo</th><th>Severidad</th><th>Estado</th><th>Respuesta</th><th>Archivo</th><th>Fecha</th>
+            <th>Repository</th><th>PR</th><th>Type</th><th>Severity</th><th>Status</th><th>Reply</th><th>File</th><th>Date</th>
           </tr>
         </thead>
         <tbody>
           {items.map(({ thread: t, pr }) => (
             <tr key={t.id}>
-              <td data-label="Repositorio">{t.repo}</td>
+              <td data-label="Repository">{t.repo}</td>
               <td data-label="PR">
                 #{t.prNumber} {pr ? <span className="muted">({PR_STATE_LABEL[pr.state]})</span> : null}
               </td>
-              <td data-label="Tipo">{typeLabel(t.findingType)}</td>
-              <td data-label="Severidad"><span className={`sev sev-${t.severity}`}>{SEVERITY_LABEL[t.severity]}</span></td>
-              <td data-label="Estado">{t.resolved ? 'Resuelto' : 'Abierto'}</td>
-              <td data-label="Respuesta">{t.firstDevReplyAt ? 'Con respuesta' : 'Sin respuesta'}</td>
-              <td data-label="Archivo">{t.path ? `${t.path}${t.line ? `:${t.line}` : ''}` : '—'}</td>
-              <td data-label="Fecha">
-                <a href={threadHref(t.id, filters)} aria-label={`Abrir hilo ${t.repo} PR ${t.prNumber} del ${formatDate(t.createdAt)}`}>
+              <td data-label="Type">{typeLabel(t.findingType)}</td>
+              <td data-label="Severity"><span className={`sev sev-${t.severity}`}>{SEVERITY_LABEL[t.severity]}</span></td>
+              <td data-label="Status">{t.resolved ? 'Resolved' : 'Open'}</td>
+              <td data-label="Reply">{t.firstDevReplyAt ? 'With reply' : 'No reply'}</td>
+              <td data-label="File">{t.path ? `${t.path}${t.line ? `:${t.line}` : ''}` : '—'}</td>
+              <td data-label="Date">
+                <a href={threadHref(t.id, filters)} aria-label={`Open thread ${t.repo} PR ${t.prNumber} from ${formatDate(t.createdAt)}`}>
                   {formatDate(t.createdAt)}
                 </a>
               </td>
@@ -55,10 +55,10 @@ export function ThreadList({
           ))}
         </tbody>
       </table>
-      <nav className="pager" aria-label="Paginación">
-        <button type="button" disabled={page === 0} onClick={() => onPage(page - 1)}>Anterior</button>
-        <span>Página {page + 1} de {pageCount}</span>
-        <button type="button" disabled={page >= pageCount - 1} onClick={() => onPage(page + 1)}>Siguiente</button>
+      <nav className="pager" aria-label="Pagination">
+        <button type="button" disabled={page === 0} onClick={() => onPage(page - 1)}>Previous</button>
+        <span>Page {page + 1} of {pageCount}</span>
+        <button type="button" disabled={page >= pageCount - 1} onClick={() => onPage(page + 1)}>Next</button>
       </nav>
     </>
   );

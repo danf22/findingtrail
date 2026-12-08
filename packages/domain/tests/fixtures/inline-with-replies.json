@@ -1,0 +1,6 @@
+[
+  {"id":1,"kind":"inline","repo":"org/api","prNumber":10,"author":"aikido-security[bot]","authorType":"Bot","body":"**High** severity SAST: possible injection in query","createdAt":"2025-01-01T10:00:00Z","path":"src/db.ts","line":42,"url":"https://github.com/org/api/pull/10#discussion_r1"},
+  {"id":2,"kind":"inline","repo":"org/api","prNumber":10,"author":"dev-ana","authorType":"User","body":"Fixed in the next commit","createdAt":"2025-01-01T12:00:00Z","inReplyToId":1,"path":"src/db.ts","line":42},
+  {"id":3,"kind":"inline","repo":"org/api","prNumber":10,"author":"dev-luis","authorType":"User","body":"Thanks","createdAt":"2025-01-01T13:00:00Z","inReplyToId":1},
+  {"id":4,"kind":"inline","repo":"org/api","prNumber":10,"author":"dev-ana","authorType":"User","body":"unrelated comment","createdAt":"2025-01-01T11:00:00Z","path":"src/other.ts","line":1}
+]

@@ -4,10 +4,10 @@ import type { DataSource } from './types';
 const Ctx = createContext<DataSource | null>(null);
 export function useDataSource(): DataSource {
   const s = useContext(Ctx);
-  if (!s) throw new Error('useDataSource requiere DataProvider');
+  if (!s) throw new Error('useDataSource requires DataProvider');
   return s;
 }
-/** Con `source` (pruebas) es síncrono; sin él resuelve el origen por defecto. */
+/** With `source` (tests) it is synchronous; without it, it resolves the default source. */
 export function DataProvider({ source, children }: { source?: DataSource; children: ReactNode }) {
   const [resolved, setResolved] = useState<DataSource | null>(source ?? null);
   const [error, setError] = useState(false);
@@ -22,7 +22,7 @@ export function DataProvider({ source, children }: { source?: DataSource; childr
       alive = false;
     };
   }, [source]);
-  if (error) return <p role="alert">No se pudo iniciar la conexión con los datos.</p>;
-  if (!resolved) return <p role="status">Cargando…</p>;
+  if (error) return <p role="alert">Could not connect to the data source.</p>;
+  if (!resolved) return <p role="status">Loading…</p>;
   return <Ctx.Provider value={resolved}>{children}</Ctx.Provider>;
 }

@@ -14,6 +14,6 @@ export function classifyAuthor(
     isAikido = login.toLowerCase().includes(pattern.toLowerCase());
   }
   if (isAikido) return 'aikido';
-  if (type === 'Bot' || login.toLowerCase().endsWith('[bot]')) return 'otro_bot';
+  if (type === 'Bot' || login.toLowerCase().endsWith('[bot]')) return 'other_bot';
   return 'dev';
 }

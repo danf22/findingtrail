@@ -2,7 +2,7 @@ import { a, defineData, type ClientSchema } from '@aws-amplify/backend';
 import { seedDemo } from '../functions/seed-demo/resource';
 import { exportFn } from '../functions/export/resource';
 
-// Lectura: admin y viewer. Escritura: solo admin. El rol de la función seed-demo se agrega a nivel de esquema.
+// Read: admin and viewer. Write: admin only. The seed-demo function role is added at the schema level.
 const readAll = (allow: Parameters<Parameters<ReturnType<typeof a.model>['authorization']>[0]>[0]) => [
   allow.groups(['admin', 'viewer']).to(['read']),
   allow.group('admin'),
@@ -50,7 +50,7 @@ export const schema = a
         findingType: a.string(),
         severity: a.string(),
         resolved: a.boolean().default(false),
-        // 'abierto' | 'resuelto': DynamoDB no admite booleanos como clave, por eso el índice usa este campo.
+        // 'open' | 'resolved': DynamoDB does not support booleans as keys, so the index uses this field.
         resolvedState: a.string(),
         resolvedBy: a.string(),
         resolvedByKind: a.string(),
@@ -95,7 +95,7 @@ export const schema = a
       .secondaryIndexes((index) => [index('repo').sortKeys(['startedAt'])])
       .authorization(readAll),
 
-    // Solo admin lee y escribe.
+    // Only admin reads and writes.
     AuditLog: a
       .model({
         user: a.string().required(),

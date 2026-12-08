@@ -13,7 +13,7 @@ function firstDevReply(comments: ThreadComment[]): string | null {
   return dev ? dev.createdAt : null;
 }
 
-/** Un hilo por comentario raíz de Aikido, con los comentarios cuyo in_reply_to_id apunta a esa raíz. */
+/** One thread per Aikido root comment, with the comments whose in_reply_to_id points to that root. */
 export function buildInlineThreads(comments: GithubComment[], botPattern?: string): Thread[] {
   const inline = comments.filter((c) => c.kind === 'inline');
   const roots = inline.filter(
@@ -36,10 +36,10 @@ export function buildInlineThreads(comments: GithubComment[], botPattern?: strin
   });
 }
 
-/** Un hilo por PR: comentarios de Aikido y de devs posteriores al primer comentario de Aikido. */
+/** One thread per PR: Aikido comments and dev comments posted after the first Aikido comment. */
 export function buildConversationThreads(comments: GithubComment[], botPattern?: string): Thread[] {
   const groups = new Map<string, GithubComment[]>();
-  for (const c of comments.filter((x) => x.kind === 'conversacion')) {
+  for (const c of comments.filter((x) => x.kind === 'conversation')) {
     const key = `${c.repo}#${c.prNumber}`;
     groups.set(key, [...(groups.get(key) ?? []), c]);
   }
@@ -52,10 +52,10 @@ export function buildConversationThreads(comments: GithubComment[], botPattern?:
       .map((c) => withRole(c, botPattern))
       .filter((c) => c.role === 'aikido' || byDate(first, c) <= 0);
     threads.push({
-      id: `${key}:conversacion`,
+      id: `${key}:conversation`,
       repo: first.repo,
       prNumber: first.prNumber,
-      kind: 'conversacion',
+      kind: 'conversation',
       path: null,
       line: null,
       comments: included,

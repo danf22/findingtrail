@@ -1,5 +1,5 @@
 const DAY = 86_400_000;
-/** Clave de semana ISO (UTC), p. ej. 2025-W02. */
+/** ISO week key (UTC), e.g. 2025-W02. */
 export function isoWeekKey(iso: string): string {
   const d = new Date(Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10)));
   const dow = d.getUTCDay() || 7;
@@ -9,7 +9,7 @@ export function isoWeekKey(iso: string): string {
   return `${d.getUTCFullYear()}-W${String(week).padStart(2, '0')}`;
 }
 const ymd = (ms: number) => new Date(ms).toISOString().slice(0, 10);
-/** Lunes y domingo (YYYY-MM-DD) de una clave de semana ISO. */
+/** Monday and Sunday (YYYY-MM-DD) of an ISO week key. */
 export function weekRange(weekKey: string): { from: string; to: string } {
   const [y, w] = weekKey.split('-W').map(Number);
   const jan4 = Date.UTC(y, 0, 4);

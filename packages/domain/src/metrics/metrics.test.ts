@@ -12,8 +12,8 @@ const ds = generateDemoDataset();
 const rows = datasetToRows(ds);
 const snapshots = buildSnapshots(rows.map((r) => r.thread));
 const count = (f: ThreadFilters) => applyFilters(rows, f).length;
-describe('semanas ISO', () => {
-  it('calcula clave y rango', () => {
+describe('ISO weeks', () => {
+  it('computes key and range', () => {
     expect(isoWeekKey('2025-01-06T12:00:00Z')).toBe('2025-W02');
     expect(isoWeekKey('2024-12-30T00:00:00Z')).toBe('2025-W01');
     expect(isoWeekKey('2021-01-03T00:00:00Z')).toBe('2020-W53');
@@ -22,7 +22,7 @@ describe('semanas ISO', () => {
   });
 });
 describe('median', () => {
-  it('casos conocidos', () => {
+  it('known cases', () => {
     expect(median([])).toBeNull();
     expect(median([5])).toBe(5);
     expect(median([3, 1, 2])).toBe(2);
@@ -38,7 +38,7 @@ describe('buildSnapshots', () => {
     path: null,
     line: null,
     findingType: 'sast',
-    severity: 'alta',
+    severity: 'high',
     resolved: false,
     resolvedBy: null,
     resolvedByKind: null,
@@ -48,7 +48,7 @@ describe('buildSnapshots', () => {
     createdAt,
     ...extra,
   });
-  it('agrupa por repo y semana con duraciones conocidas', () => {
+  it('groups by repo and week with known durations', () => {
     const t0 = '2025-01-06T10:00:00.000Z';
     const s = buildSnapshots([
       mk('a', t0, { firstDevReplyAt: new Date(Date.parse(t0) + 2 * HOUR).toISOString() }),
@@ -76,16 +76,16 @@ describe('buildSnapshots', () => {
     expect(agg.withReply.pct).toBe(66.7);
     expect(agg.resolved.pct).toBe(33.3);
   });
-  it('un total vacío da 0 % y mediana nula', () => {
+  it('an empty total gives 0% and a null median', () => {
     const agg = aggregateSnapshots([], {});
     expect(agg.total.count).toBe(0);
     expect(agg.withReply.pct).toBe(0);
     expect(agg.medianReply.medianMs).toBeNull();
   });
 });
-describe('el drill-down coincide con el número mostrado', () => {
+describe('the drill-down matches the displayed number', () => {
   for (const range of [{}, { repo: ds.repos[0].fullName }, { from: '2024-12-02', to: '2025-01-05' }, { repo: ds.repos[1].fullName, from: '2024-12-10', to: '2025-01-02' }]) {
-    it(`agregados ${JSON.stringify(range)}`, () => {
+    it(`aggregates ${JSON.stringify(range)}`, () => {
       const agg = aggregateSnapshots(snapshots, range);
       expect(agg.filters).toEqual(effectiveFilters(range));
       expect(count(agg.total.drillDown)).toBe(agg.total.count);
@@ -98,7 +98,7 @@ describe('el drill-down coincide con el número mostrado', () => {
       }
     });
   }
-  it('backlog, mergeados con hallazgo abierto, top devs y top repos', () => {
+  it('backlog, merged with open finding, top devs and top repos', () => {
     const base = { repo: ds.repos[0].fullName };
     const backlog = buildBacklog(rows, base, 1000);
     expect(count(backlog.drillDown)).toBe(backlog.count);
@@ -111,7 +111,7 @@ describe('el drill-down coincide con el número mostrado', () => {
   });
 });
 describe('buildBacklog', () => {
-  it('ordena por antigüedad y luego severidad, solo abiertos sin respuesta', () => {
+  it('sorts by age then severity, open threads without a reply only', () => {
     const backlog = buildBacklog(rows, {}, 1000);
     expect(backlog.items.every((r) => !r.thread.resolved && r.thread.firstDevReplyAt === null)).toBe(true);
     const dates = backlog.items.map((r: ThreadRow) => r.thread.createdAt);

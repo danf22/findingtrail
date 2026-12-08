@@ -3,7 +3,7 @@ export type AsyncState<T> =
   | { status: 'loading' }
   | { status: 'error' }
   | { status: 'ready'; data: T };
-/** Ejecuta `fn` al cambiar `key`; `retry` vuelve a ejecutarla. Los errores no se detallan en la UI. */
+/** Runs `fn` when `key` changes; `retry` runs it again. Errors are not detailed in the UI. */
 export function useAsync<T>(fn: () => Promise<T>, key: string): { state: AsyncState<T>; retry: () => void } {
   const [state, setState] = useState<AsyncState<T>>({ status: 'loading' });
   const [attempt, setAttempt] = useState(0);

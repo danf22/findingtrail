@@ -5,35 +5,35 @@ export const CSV_COLUMNS = [
   'repo',
   'pr',
   'pr_url',
-  'tipo_hilo',
-  'rol',
-  'autor',
-  'fecha',
-  'archivo',
-  'linea',
-  'hilo_id',
-  'tipo_hallazgo',
-  'severidad',
-  'resuelto',
-  'comentario_url',
-  'texto',
+  'thread_kind',
+  'role',
+  'author',
+  'date',
+  'file',
+  'line',
+  'thread_id',
+  'finding_type',
+  'severity',
+  'resolved',
+  'comment_url',
+  'text',
 ] as const;
 
 const BOM = '\uFEFF';
 
-/** Neutraliza fórmulas de hoja de cálculo (CSV injection) con un apóstrofo inicial. */
+/** Neutralizes spreadsheet formulas (CSV injection) with a leading apostrophe. */
 export function neutralizeCell(value: string): string {
-  // Tab/CR iniciales, o un disparador (= + - @) tras espacios/caracteres de control.
+  // Leading tab/CR, or a trigger (= + - @) after spaces/control characters.
   return /^[\t\r]|^[\s\u0000-\u001f]*[=+\-@]/.test(value) ? `'${value}` : value;
 }
 
-/** Escapa una celda según RFC 4180. */
+/** Escapes a cell according to RFC 4180. */
 export function csvCell(value: string): string {
   const safe = neutralizeCell(value);
   return /[",\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
 }
 
-/** Una fila por comentario; UTF-8 con BOM; texto enmascarado. */
+/** One row per comment; UTF-8 with BOM; masked text. */
 export function buildCsv(rows: ThreadRow[]): string {
   const lines: string[] = [CSV_COLUMNS.join(',')];
   for (const { thread, pr, comments } of rows) {
@@ -51,7 +51,7 @@ export function buildCsv(rows: ThreadRow[]): string {
         thread.id,
         thread.findingType,
         thread.severity,
-        thread.resolved ? 'si' : 'no',
+        thread.resolved ? 'yes' : 'no',
         c.url,
         maskSecrets(c.body),
       ];

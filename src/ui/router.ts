@@ -7,18 +7,18 @@ export type Route =
 export function parseHash(hash: string): Route {
   const raw = hash.replace(/^#/, '') || '/';
   const [path, search = ''] = raw.split('?');
-  if (path.startsWith('/hilo/')) {
-    return { name: 'thread', id: decodeURIComponent(path.slice('/hilo/'.length)), back: search };
+  if (path.startsWith('/thread/')) {
+    return { name: 'thread', id: decodeURIComponent(path.slice('/thread/'.length)), back: search };
   }
-  if (path === '/metricas') return { name: 'metrics', filters: filtersFromSearch(search) };
+  if (path === '/metrics') return { name: 'metrics', filters: filtersFromSearch(search) };
   return { name: 'list', filters: filtersFromSearch(search) };
 }
 const withSearch = (path: string, search: string) => `#${path}${search ? `?${search}` : ''}`;
 export const listHref = (f: ThreadFilters = {}) => withSearch('/', filtersToSearch(f));
-export const metricsHref = (f: ThreadFilters = {}) => withSearch('/metricas', filtersToSearch(f));
-/** `back` conserva los filtros del explorador para volver a la misma lista. */
+export const metricsHref = (f: ThreadFilters = {}) => withSearch('/metrics', filtersToSearch(f));
+/** `back` keeps the explorer filters so you can return to the same list. */
 export const threadHref = (id: string, back: ThreadFilters = {}) =>
-  withSearch(`/hilo/${encodeURIComponent(id)}`, filtersToSearch(back));
+  withSearch(`/thread/${encodeURIComponent(id)}`, filtersToSearch(back));
 export function navigate(href: string, replace = false) {
   if (replace) window.history.replaceState(null, '', href);
   else window.location.hash = href;

@@ -5,7 +5,7 @@ import { applyFilters, searchText } from './filters';
 import { filtersFromSearch, filtersToSearch } from './serialize';
 const rows = datasetToRows(generateDemoDataset());
 describe('applyFilters', () => {
-  it('sin filtros devuelve todo', () => {
+  it('no filters returns everything', () => {
     expect(applyFilters(rows, {})).toHaveLength(rows.length);
   });
   it('repo', () => {
@@ -14,21 +14,21 @@ describe('applyFilters', () => {
     expect(out.length).toBeGreaterThan(0);
     expect(out.every((r) => r.thread.repo === repo)).toBe(true);
   });
-  it('fechas inclusivas', () => {
+  it('inclusive dates', () => {
     const day = rows[5].thread.createdAt.slice(0, 10);
     const out = applyFilters(rows, { from: day, to: day });
     expect(out.length).toBeGreaterThan(0);
     expect(out.every((r) => r.thread.createdAt.startsWith(day))).toBe(true);
     expect(applyFilters(rows, { from: '2999-01-01' })).toHaveLength(0);
   });
-  it('tipo y severidad', () => {
+  it('type and severity', () => {
     const t = rows[0].thread;
     expect(applyFilters(rows, { type: t.findingType }).every((r) => r.thread.findingType === t.findingType)).toBe(true);
-    const sev = applyFilters(rows, { severity: 'critica' });
+    const sev = applyFilters(rows, { severity: 'critical' });
     expect(sev.length).toBeGreaterThan(0);
-    expect(sev.every((r) => r.thread.severity === 'critica')).toBe(true);
+    expect(sev.every((r) => r.thread.severity === 'critical')).toBe(true);
   });
-  it('resuelto y respuesta de dev', () => {
+  it('resolved and dev reply', () => {
     const open = applyFilters(rows, { resolved: false });
     const done = applyFilters(rows, { resolved: true });
     expect(open.length + done.length).toBe(rows.length);
@@ -37,7 +37,7 @@ describe('applyFilters', () => {
     expect(replied.length + noReply.length).toBe(rows.length);
     expect(replied.every((r) => r.thread.firstDevReplyAt !== null)).toBe(true);
   });
-  it('autor del PR, estado del PR y dev que respondió', () => {
+  it('PR author, PR state and responding dev', () => {
     const author = rows[0].pr!.author;
     expect(applyFilters(rows, { prAuthor: author }).every((r) => r.pr?.author === author)).toBe(true);
     expect(applyFilters(rows, { prState: 'merged' }).every((r) => r.pr?.state === 'merged')).toBe(true);
@@ -46,33 +46,33 @@ describe('applyFilters', () => {
     expect(out.length).toBeGreaterThan(0);
     expect(out.every((r) => r.comments.some((c) => c.role === 'dev' && c.author === dev))).toBe(true);
   });
-  it('mergeado con hallazgo abierto solo cuenta hilos abiertos', () => {
+  it('merged with open finding only counts open threads', () => {
     const out = applyFilters(rows, { mergedWithOpenFinding: true });
     expect(out.every((r) => r.pr?.state === 'merged' && !r.thread.resolved)).toBe(true);
   });
-  it('texto libre exige todas las palabras y es insensible a mayúsculas', () => {
+  it('free text requires all words and is case-insensitive', () => {
     expect(applyFilters(rows, { text: 'SQL injection' }).length).toBeGreaterThan(0);
-    expect(applyFilters(rows, { text: 'sql zzzzinexistente' })).toHaveLength(0);
+    expect(applyFilters(rows, { text: 'sql zzzznonexistent' })).toHaveLength(0);
   });
-  it('la búsqueda se hace sobre el texto enmascarado', () => {
+  it('search runs over the masked text', () => {
     const row = {
       ...rows[0],
-      comments: [{ ...rows[0].comments[0], body: 'clave AKIAABCDEFGHIJKLMNOP aquí' }],
+      comments: [{ ...rows[0].comments[0], body: 'key AKIAABCDEFGHIJKLMNOP here' }],
     };
     expect(searchText(row, 'AKIAABCDEFGHIJKLMNOP')).toBe(false);
     expect(searchText(row, 'redacted')).toBe(true);
   });
-  it('combina filtros', () => {
-    const out = applyFilters(rows, { severity: 'alta', resolved: false });
-    expect(out.every((r) => r.thread.severity === 'alta' && !r.thread.resolved)).toBe(true);
+  it('combines filters', () => {
+    const out = applyFilters(rows, { severity: 'high', resolved: false });
+    expect(out.every((r) => r.thread.severity === 'high' && !r.thread.resolved)).toBe(true);
   });
 });
-describe('serialización de filtros', () => {
-  it('ida y vuelta', () => {
-    const f = { repo: 'a/b', severity: 'alta' as const, resolved: false, hasDevReply: true, pr: 7, text: 'x y', prState: 'merged' as const };
+describe('filter serialization', () => {
+  it('round trip', () => {
+    const f = { repo: 'a/b', severity: 'high' as const, resolved: false, hasDevReply: true, pr: 7, text: 'x y', prState: 'merged' as const };
     expect(filtersFromSearch(filtersToSearch(f))).toEqual(f);
   });
-  it('ignora valores inválidos', () => {
+  it('ignores invalid values', () => {
     expect(filtersFromSearch('severity=zzz&prState=zzz&pr=abc&resolved=2')).toEqual({});
   });
 });
