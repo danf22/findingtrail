@@ -7,7 +7,7 @@ import {
   type ThreadFilters,
   type ThreadRow,
 } from '@aikido-insights/domain';
-import type { AppSettings, DataMode, DataSource, ExportResult, Page, PageRequest, ThreadDetail } from './types';
+import type { AdminApi, AppSettings, DataMode, DataSource, Page, PageRequest, ThreadDetail } from './types';
 /** Single point that masks the text reaching the UI. */
 export function maskRow(row: ThreadRow): ThreadRow {
   return { ...row, comments: row.comments.map((c) => ({ ...c, body: maskSecrets(c.body) })) };
@@ -25,20 +25,65 @@ export interface DataLoader {
   loadThread?(id: string): Promise<ThreadRow | null>;
   /** Records the export before the CSV is produced; if it throws, no file is generated. */
   auditExport?(filters: ThreadFilters): Promise<void>;
+  /** Repos with their origin; with it, rows of `source='demo'` repos are hidden while demo mode is off. */
+  loadRepoSources?(): Promise<{ fullName: string; source: string }[]>;
+  admin?: AdminApi;
 }
 /** Filters and paginates on the client (design §4); sources only provide rows. */
 export function createDataSource(loader: DataLoader): DataSource {
   let cache: Promise<ThreadRow[]> | null = null;
-  const rows = () => {
-    cache ??= loader.loadRows().catch((e) => {
-      cache = null;
+  let hiddenCache: Promise<Set<string>> | null = null;
+  const reset = () => {
+    cache = null;
+    hiddenCache = null;
+  };
+  /** Repos whose data is hidden: demo-sourced repos while "Show demo data" is off. */
+  const hidden = () => {
+    hiddenCache ??= (async () => {
+      if (!loader.loadRepoSources) return new Set<string>();
+      const [config, repos] = await Promise.all([loader.loadAppConfig(), loader.loadRepoSources()]);
+      return config.demoMode ? new Set<string>() : new Set(repos.filter((r) => r.source === 'demo').map((r) => r.fullName));
+    })().catch((e) => {
+      hiddenCache = null;
       throw e;
     });
+    return hiddenCache;
+  };
+  const rows = () => {
+    cache ??= Promise.all([loader.loadRows(), hidden()])
+      .then(([all, hide]) => (hide.size ? all.filter((r) => !hide.has(r.thread.repo)) : all))
+      .catch((e) => {
+        cache = null;
+        throw e;
+      });
     return cache;
+  };
+  // A change of included repos or demo mode alters what the rows are, so cached rows are dropped.
+  const admin: AdminApi | undefined = loader.admin && {
+    ...loader.admin,
+    async setRepoIncluded(fullName, included) {
+      await loader.admin!.setRepoIncluded(fullName, included);
+      reset();
+    },
+    async setDemoMode(on) {
+      await loader.admin!.setDemoMode(on);
+      reset();
+    },
+    async syncRepos() {
+      const r = await loader.admin!.syncRepos();
+      reset();
+      return r;
+    },
+    async startBackfill(repos) {
+      const r = await loader.admin!.startBackfill(repos);
+      reset();
+      return r;
+    },
   };
   const all = async (filters: ThreadFilters = {}) => applyFilters(await rows(), filters).map(maskRow);
   return {
     mode: loader.mode,
+    admin,
     async listRepos() {
       return [...new Set((await rows()).map((r) => r.thread.repo))].sort();
     },
@@ -50,12 +95,15 @@ export function createDataSource(loader: DataLoader): DataSource {
     },
     listAllThreadRows: all,
     async getThread(id) {
-      const direct = loader.loadThread ? await loader.loadThread(id) : null;
+      const hide = await hidden();
+      const loaded = loader.loadThread ? await loader.loadThread(id) : null;
+      const direct = loaded && !hide.has(loaded.thread.repo) ? loaded : null;
       const row = direct ?? (await rows()).find((r) => r.thread.id === id) ?? null;
       return row ? toThreadDetail(row) : null;
     },
     async getSnapshots(filters) {
-      const stored = await loader.loadSnapshots();
+      const hide = await hidden();
+      const stored = (await loader.loadSnapshots()).filter((s) => !hide.has(s.repo));
       const snapshots = stored.length > 0 ? stored : buildSnapshots((await rows()).map((r) => r.thread));
       return filters.repo ? snapshots.filter((s) => s.repo === filters.repo) : snapshots;
     },

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { generateDemoDataset } from '@aikido-insights/domain';
 import { createDataSource } from './createDataSource';
 import { createDemoSource } from './demoSource';
@@ -159,5 +159,81 @@ describe('backend source: export audit', () => {
     const fake = fakeBackendClient(ds, { failRpc: true });
     await expect(createBackendSource(fake.client).exportCsv({})).rejects.toThrow('No file was generated');
     expect(fake.calls).toEqual(['rpc:log_export']);
+  });
+});
+
+describe('demo data coexistence', () => {
+  it('hides rows of demo repos only when demo_mode is false', async () => {
+    const shown = fakeBackendClient(ds);
+    expect(await createBackendSource(shown.client).listAllThreadRows()).toHaveLength(ds.threads.length);
+    const hidden = fakeBackendClient(ds);
+    hidden.tables.app_config[0].demo_mode = false;
+    const s = createBackendSource(hidden.client);
+    expect(await s.listAllThreadRows()).toHaveLength(0);
+    expect(await s.listRepos()).toEqual([]);
+    expect(await s.getThread(ds.threads[0].id)).toBeNull();
+    expect(await s.getSnapshots({})).toEqual([]);
+  });
+  it('keeps rows of synced github repos when demo_mode is false', async () => {
+    const fake = fakeBackendClient(ds);
+    fake.tables.app_config[0].demo_mode = false;
+    const repo = ds.threads[0].repo;
+    fake.tables.repos.find((r) => r.full_name === repo)!.source = 'github';
+    const rows = await createBackendSource(fake.client).listAllThreadRows();
+    expect(rows.length).toBe(ds.threads.filter((t) => t.repo === repo).length);
+    expect(rows.every((r) => r.thread.repo === repo)).toBe(true);
+  });
+  it('shows demo rows again after the admin turns demo data on', async () => {
+    const fake = fakeBackendClient(ds);
+    fake.tables.app_config[0].demo_mode = false;
+    const s = createBackendSource(fake.client);
+    expect(await s.listAllThreadRows()).toHaveLength(0);
+    await s.admin!.setDemoMode(true);
+    expect(await s.listAllThreadRows()).toHaveLength(ds.threads.length);
+  });
+});
+describe('admin API (backend source)', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  it('setRepoIncluded issues one update with only `included`', async () => {
+    const fake = fakeBackendClient(ds);
+    const name = ds.repos[0].fullName;
+    await createBackendSource(fake.client).admin!.setRepoIncluded(name, false);
+    expect(fake.updates).toEqual([{ table: 'repos', values: { included: false }, eqs: [['full_name', name]] }]);
+  });
+  it('surfaces a generic message when the update fails', async () => {
+    const fake = fakeBackendClient(ds, { failUpdate: true });
+    await expect(createBackendSource(fake.client).admin!.setRepoIncluded('x/y', true)).rejects.toThrow('Could not save the change.');
+  });
+  it('lists repo settings with source and access state', async () => {
+    const list = await createBackendSource(fakeBackendClient(ds).client).admin!.listRepoSettings();
+    expect(list).toHaveLength(ds.repos.length);
+    expect(list[0]).toMatchObject({ source: 'demo', accessState: 'ok' });
+  });
+  it('calls the Lambda with the bearer token and returns the install URL', async () => {
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ url: 'https://github.com/apps/x/installations/new?state=s' })));
+    vi.stubGlobal('fetch', fetchMock);
+    const s = createBackendSource(fakeBackendClient(ds).client, { url: 'https://fn.example/', getToken: async () => 'tok' });
+    expect(await s.admin!.startGithubConnect()).toBe('https://github.com/apps/x/installations/new?state=s');
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe('https://fn.example/connect/start');
+    expect((init.headers as Record<string, string>).authorization).toBe('Bearer tok');
+  });
+  it('makes no Lambda call without a token or without a configured URL', async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    const noToken = createBackendSource(fakeBackendClient(ds).client, { url: 'https://fn.example', getToken: async () => null });
+    await expect(noToken.admin!.syncRepos()).rejects.toThrow('GitHub request failed');
+    const noUrl = createBackendSource(fakeBackendClient(ds).client);
+    await expect(noUrl.admin!.syncRepos()).rejects.toThrow('not configured');
+    expect(await noUrl.admin!.getGithubStatus()).toEqual({ configured: false, connected: false, installations: [] });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+  it('never exposes the response body in errors', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('secret-detail ghs_TOKEN', { status: 500 })));
+    const s = createBackendSource(fakeBackendClient(ds).client, { url: 'https://fn.example', getToken: async () => 'tok' });
+    const err = await s.admin!.syncRepos().catch((e: Error) => e);
+    expect((err as Error).message).toBe('GitHub request failed. Try again.');
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('{"error":"forbidden"}', { status: 403 })));
+    await expect(s.admin!.startBackfill()).rejects.toThrow('Only admins can do this.');
   });
 });

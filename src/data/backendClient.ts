@@ -13,6 +13,10 @@ export function backendConfig(): BackendConfig | null {
   const key = typeof __BACKEND_KEY__ === 'string' ? __BACKEND_KEY__ : '';
   return url && key ? { url, key } : null;
 }
+/** Build-time github-sync Lambda URL (`VITE_GITHUB_SYNC_URL`), or '' when none was deployed. */
+export function githubSyncUrl(): string {
+  return typeof __GITHUB_SYNC_URL__ === 'string' ? __GITHUB_SYNC_URL__ : '';
+}
 let shared: Promise<BackendClient> | null = null;
 
 /** The single SDK client: sign-in and data requests share its session. Imported lazily so demo mode never loads the SDK. */

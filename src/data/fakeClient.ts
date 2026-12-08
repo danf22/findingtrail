@@ -6,20 +6,33 @@ export interface FakeBackend {
   /** Ordered log of data-API calls: `from:<table>` and `rpc:<name>`. */
   calls: string[];
   rpcArgs: { fn: string; args?: Rec }[];
+  /** Every `update` call: table, values and the `eq` filters. */
+  updates: { table: string; values: Rec; eqs: [string, unknown][] }[];
+  tables: Record<string, Rec[]>;
   /** Largest `to - from + 1` requested by any query. */
   maxBlock: () => number;
 }
 /** Fake backend client serving a dataset in the database format (snake_case columns). Caps responses at `cap` rows like PostgREST. */
 export function fakeBackendClient(
   ds: DemoDataset,
-  opts: { cap?: number; failList?: boolean; failRpc?: boolean; extraComments?: Rec[] } = {},
+  opts: { cap?: number; failList?: boolean; failRpc?: boolean; failUpdate?: boolean; extraComments?: Rec[] } = {},
 ): FakeBackend {
   const cap = opts.cap ?? 1000;
   const calls: string[] = [];
   const rpcArgs: FakeBackend['rpcArgs'] = [];
+  const updates: FakeBackend['updates'] = [];
   let maxBlock = 0;
   const tables: Record<string, Rec[]> = {
-    repos: [],
+    repos: ds.repos.map((r) => ({
+      full_name: r.fullName,
+      source: 'demo',
+      archived: r.archived,
+      included: r.included,
+      access_state: r.accessState,
+      sync_state: 'done',
+      last_sync_ok_at: r.lastSyncOkAt,
+    })),
+    sync_runs: [],
     threads: ds.threads.map((t) => ({
       id: t.id,
       repo: t.repo,
@@ -66,14 +79,20 @@ export function fakeBackendClient(
       ...(opts.extraComments ?? []),
     ],
     metrics_snapshots: [],
-    app_config: [{ id: 'singleton', demo_mode: true }],
+    app_config: [{ id: 'singleton', demo_mode: true, bot_pattern: 'aikido' }],
   };
   const cmp = (a: unknown, b: unknown) => (a! < b! ? -1 : a! > b! ? 1 : 0);
-  function query(table: string): QueryLike {
+  function query(table: string, patch?: Rec): QueryLike {
     const eqs: [string, unknown][] = [];
     const orders: string[] = [];
     let window: [number, number] | null = null;
     const run = async () => {
+      if (patch) {
+        updates.push({ table, values: patch, eqs: [...eqs] });
+        if (opts.failUpdate) return { data: null, error: { message: 'denied' } };
+        for (const r of tables[table] ?? []) if (eqs.every(([c, v]) => r[c] === v)) Object.assign(r, patch);
+        return { data: null, error: null };
+      }
       if (opts.failList) return { data: null, error: { message: 'boom' } };
       let rows = (tables[table] ?? []).filter((r) => eqs.every(([c, v]) => r[c] === v));
       rows = [...rows].sort((a, b) => orders.reduce((d, c) => d || cmp(a[c], b[c]), 0));
@@ -95,6 +114,10 @@ export function fakeBackendClient(
         calls.push(`from:${table}`);
         return query(table);
       },
+      update: (values) => {
+        calls.push(`update:${table}`);
+        return query(table, values);
+      },
     }),
     rpc: async (fn, args) => {
       calls.push(`rpc:${fn}`);
@@ -102,5 +125,5 @@ export function fakeBackendClient(
       return opts.failRpc ? { data: null, error: { message: 'denied' } } : { data: null, error: null };
     },
   };
-  return { client, calls, rpcArgs, maxBlock: () => maxBlock };
+  return { client, calls, rpcArgs, updates, tables, maxBlock: () => maxBlock };
 }

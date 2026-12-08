@@ -1,4 +1,4 @@
-import { backendConfig, getBackendClient } from './backendClient';
+import { backendConfig, getBackendClient, githubSyncUrl } from './backendClient';
 import { createBackendSource, type BackendClientLike } from './postgrestSource';
 import { createDemoSource } from './demoSource';
 import { detectMode } from './mode';
@@ -12,5 +12,12 @@ export { detectMode } from './mode';
 export async function createDefaultSource(): Promise<DataSource> {
   const config = backendConfig();
   if (!config || detectMode(true, import.meta.env.VITE_DATA_MODE) === 'demo') return createDemoSource();
-  return createBackendSource(await getBackendClient(config));
+  const client = await getBackendClient(config);
+  return createBackendSource(client, {
+    url: githubSyncUrl(),
+    async getToken() {
+      const { data } = await client.auth.getSession();
+      return (data?.session as { access_token?: string } | null | undefined)?.access_token ?? null;
+    },
+  });
 }

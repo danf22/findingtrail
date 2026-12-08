@@ -7,5 +7,7 @@ export default defineConfig({
   define: {
     __BACKEND_URL__: JSON.stringify(process.env.AMPLIFY_BACKEND_URL ?? ''),
     __BACKEND_KEY__: JSON.stringify(process.env.AMPLIFY_BACKEND_PUBLISHABLE_KEY ?? ''),
+    // Function URL of the github-sync Lambda; empty until it is deployed (admin Connect is then disabled).
+    __GITHUB_SYNC_URL__: JSON.stringify(process.env.VITE_GITHUB_SYNC_URL ?? ''),
   },
 });

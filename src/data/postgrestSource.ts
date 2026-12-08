@@ -1,7 +1,7 @@
 import type { MetricsSnapshot, RowComment, RowPullRequest, RowThread, ThreadRow } from '@aikido-insights/domain';
 import { createDataSource } from './createDataSource';
 import { isExpiredSessionError, notifySessionExpired } from './sessionExpired';
-import type { DataSource } from './types';
+import type { AdminApi, DataSource, RepoSetting, SyncRunInfo } from './types';
 type Rec = Record<string, unknown>;
 interface Result<T> {
   data: T | null;
@@ -15,8 +15,15 @@ export interface QueryLike extends PromiseLike<Result<Rec[]>> {
 }
 /** Subset of the `createClient()` client from @aws-amplifygen3/backend-client-js used by the app; allows injecting a fake. */
 export interface BackendClientLike {
-  from(table: string): { select(columns: string): QueryLike };
+  from(table: string): { select(columns: string): QueryLike; update(values: Rec): QueryLike };
   rpc(fn: string, args?: Rec): PromiseLike<Result<unknown>>;
+}
+/** Where the admin UI reaches the github-sync Lambda. */
+export interface SyncEndpoint {
+  /** Function URL (build-time `VITE_GITHUB_SYNC_URL`); empty when none was deployed. */
+  url: string;
+  /** The signed-in user's access token, or null without a session. */
+  getToken(): Promise<string | null>;
 }
 const PAGE = 1000;
 const LOAD_ERROR = 'Could not load data.';
@@ -114,12 +121,127 @@ export function mapSnapshot(r: Rec): MetricsSnapshot {
     resolutionDurations: json(r.resolution_durations, []),
   };
 }
+export function mapRepoSetting(r: Rec): RepoSetting {
+  return {
+    fullName: str(r.full_name),
+    source: r.source === 'demo' ? 'demo' : 'github',
+    archived: r.archived === true,
+    included: r.included === true,
+    accessState: r.access_state === 'no_access' ? 'no_access' : 'ok',
+    lastSyncAt: strOrNull(r.last_sync_at) ?? strOrNull(r.last_sync_ok_at),
+    syncState: (strOrNull(r.sync_state) as RepoSetting['syncState']) ?? null,
+    lastError: strOrNull(r.last_error),
+  };
+}
 const byCreated = (a: RowComment, b: RowComment) => a.createdAt.localeCompare(b.createdAt) || a.githubId - b.githubId;
 const prKey = (repo: string, n: number) => `${repo}#${n}`;
+const SAVE_ERROR = 'Could not save the change.';
+const SYNC_ERROR = 'GitHub request failed. Try again.';
+const NOT_CONFIGURED = 'GitHub sync is not configured for this deployment.';
+
+async function updateRow(client: BackendClientLike, table: string, values: Rec, column: string, key: string) {
+  const { error } = await client.from(table).update(values).eq(column, key);
+  if (isExpiredSessionError(error)) notifySessionExpired();
+  if (error) throw new Error(SAVE_ERROR);
+}
+
+/** Admin actions: reads and updates over PostgREST (RLS enforces admin), GitHub operations over the Lambda. */
+function createAdminApi(client: BackendClientLike, sync: SyncEndpoint): AdminApi {
+  /** Never reads or surfaces the response body: only a generic message leaves this function. */
+  async function call<T>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
+    if (!sync.url) throw new Error(NOT_CONFIGURED);
+    const token = await sync.getToken();
+    if (!token) {
+      notifySessionExpired();
+      throw new Error(SYNC_ERROR);
+    }
+    let res: Response;
+    try {
+      res = await fetch(`${sync.url.replace(/\/$/, '')}${path}`, {
+        method,
+        headers: { authorization: `Bearer ${token}`, ...(body === undefined ? {} : { 'content-type': 'application/json' }) },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      });
+    } catch {
+      throw new Error(SYNC_ERROR);
+    }
+    if (res.status === 401) notifySessionExpired();
+    if (res.status === 403) throw new Error('Only admins can do this.');
+    if (!res.ok) throw new Error(SYNC_ERROR);
+    try {
+      return (await res.json()) as T;
+    } catch {
+      throw new Error(SYNC_ERROR);
+    }
+  }
+  const config = async () => {
+    const { data, error } = await client.from('app_config').select('*').eq('id', 'singleton').range(0, 0);
+    if (error || !data) loadFailed(error);
+    return data[0] ?? {};
+  };
+  return {
+    async listRepoSettings() {
+      return (await listAll(client, 'repos', ['full_name'])).map(mapRepoSetting);
+    },
+    setRepoIncluded: (fullName, included) => updateRow(client, 'repos', { included }, 'full_name', fullName),
+    async getGithubStatus() {
+      if (!sync.url) return { configured: false, connected: false, installations: [] };
+      const r = await call<{ connected?: boolean; installations?: Rec[] }>('GET', '/connect/status');
+      return {
+        configured: true,
+        connected: r.connected === true,
+        installations: (r.installations ?? []).map((i) => ({
+          installationId: Number(i.installationId),
+          account: strOrNull(i.account),
+          repositorySelection: strOrNull(i.repositorySelection),
+          suspended: i.suspended === true,
+        })),
+      };
+    },
+    async startGithubConnect() {
+      const { url } = await call<{ url?: unknown }>('POST', '/connect/start', {});
+      if (typeof url !== 'string' || !url.startsWith('https://github.com/')) throw new Error(SYNC_ERROR);
+      return url;
+    },
+    async completeGithubConnect(installationId, state) {
+      const r = await call<{ account?: unknown; repositories?: unknown }>('POST', '/connect/complete', { installationId, state });
+      return { account: strOrNull(r.account), repositories: Number(r.repositories ?? 0) };
+    },
+    async syncRepos() {
+      const r = await call<{ accessible?: number; added?: number; lost?: number }>('POST', '/repos/sync', {});
+      return { accessible: Number(r.accessible ?? 0), added: Number(r.added ?? 0), lost: Number(r.lost ?? 0) };
+    },
+    async startBackfill(repos) {
+      const r = await call<{ status?: string; remaining?: unknown }>('POST', '/sync/backfill', repos ? { repos } : {});
+      return {
+        status: r.status === 'partial' ? 'partial' : 'ok',
+        remaining: Array.isArray(r.remaining) ? r.remaining.filter((x): x is string => typeof x === 'string') : [],
+      };
+    },
+    async getAdminSettings() {
+      const c = await config();
+      return { botPattern: str(c.bot_pattern, ''), demoMode: c.demo_mode === true };
+    },
+    setBotPattern: (pattern) => updateRow(client, 'app_config', { bot_pattern: pattern }, 'id', 'singleton'),
+    setDemoMode: (on) => updateRow(client, 'app_config', { demo_mode: on }, 'id', 'singleton'),
+    async listSyncRuns() {
+      const { data, error } = await client.from('sync_runs').select('*').order('started_at', { ascending: false }).range(0, 49);
+      if (error || !data) loadFailed(error);
+      return data.map(
+        (r): SyncRunInfo => ({ id: str(r.id), type: str(r.type), repo: str(r.repo), startedAt: str(r.started_at), status: strOrNull(r.status) }),
+      );
+    },
+  };
+}
+
 /** Source backed by the Amplify backend data API (PostgREST). Not tested against a deployed backend. */
-export function createBackendSource(client: BackendClientLike): DataSource {
+export function createBackendSource(client: BackendClientLike, sync?: SyncEndpoint): DataSource {
   return createDataSource({
     mode: 'amplify',
+    admin: createAdminApi(client, sync ?? { url: '', getToken: async () => null }),
+    async loadRepoSources() {
+      return (await listAll(client, 'repos', ['full_name'])).map((r) => ({ fullName: str(r.full_name), source: str(r.source, 'github') }));
+    },
     async loadRows() {
       const [threads, prs, comments] = await Promise.all([
         listAll(client, 'threads', ['id']),
