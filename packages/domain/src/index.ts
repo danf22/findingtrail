@@ -7,3 +7,4 @@ export * from './demo/generate';
 export * from './query';
 export * from './metrics';
 export * from './demo/rows';
+export * from './export/csv';
