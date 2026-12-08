@@ -10,6 +10,7 @@ export interface Call {
   method: string;
   url: string;
   auth: string | undefined;
+  body?: string;
 }
 type Handler = (call: Call, n: number) => Response | Promise<Response>;
 
@@ -21,7 +22,7 @@ export function fakeFetch(routes: Record<string, Handler>) {
     const url = String(input);
     const method = init?.method ?? 'GET';
     const headers = (init?.headers ?? {}) as Record<string, string>;
-    const call = { method, url, auth: headers.authorization };
+    const call = { method, url, auth: headers.authorization, body: typeof init?.body === 'string' ? init.body : undefined };
     calls.push(call);
     const path = url.replace('https://api.github.com', '');
     const key = Object.keys(routes).find((k) => `${method} ${path}`.startsWith(k));

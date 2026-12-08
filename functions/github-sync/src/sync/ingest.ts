@@ -1,0 +1,152 @@
+import {
+  buildConversationThreads,
+  buildInlineThreads,
+  parseFinding,
+  type GithubComment,
+  type Thread,
+} from '@aikido-insights/domain';
+import type { Ctx } from '../context';
+import { GithubError } from '../github/client';
+import type { SyncEnv } from './config';
+import { ok, upsertBatches } from './db';
+import {
+  conversationThreadId,
+  inlineThreadId,
+  mapInline,
+  mapIssue,
+  prRow,
+  type ApiInlineComment,
+  type ApiIssueComment,
+  type ApiPull,
+} from './map';
+type Rec = Record<string, unknown>;
+export interface IngestInput {
+  inline: ApiInlineComment[];
+  issue: ApiIssueComment[];
+  /** PR payloads already in hand (webhooks); other PRs are fetched once. */
+  pulls?: Map<number, ApiPull>;
+}
+export interface IngestResult {
+  comments: number;
+  threads: number;
+  /** PRs that now have at least one Aikido thread, with their metadata row. */
+  prs: Map<number, Rec>;
+  /** Latest `updated_at` in the delta (for the incremental cursor). */
+  maxUpdated: string | null;
+}
+const rootOf = (c: GithubComment) => c.inReplyToId ?? c.id;
+/** Rebuilds a comment from the stored row. The author type is only needed to tell bots apart. */
+function fromRow(row: Rec, repo: string, pr: number, kind: 'inline' | 'conversation', rootId: number | null, root: Rec | undefined): GithubComment {
+  const id = Number(row.github_id);
+  const isRoot = kind === 'inline' && id === rootId;
+  return {
+    id,
+    kind,
+    repo,
+    prNumber: pr,
+    author: String(row.author ?? ''),
+    authorType: row.role === 'other_bot' ? 'Bot' : 'User',
+    body: String(row.body ?? ''),
+    createdAt: String(row.created_at ?? ''),
+    updatedAt: String(row.updated_at ?? row.created_at ?? ''),
+    deleted: row.deleted === true,
+    url: typeof row.url === 'string' ? row.url : undefined,
+    inReplyToId: kind === 'inline' && !isRoot ? rootId : null,
+    path: isRoot ? ((root?.path as string | null | undefined) ?? null) : null,
+    line: isRoot ? ((root?.line as number | null | undefined) ?? null) : null,
+  };
+}
+const NEW_THREAD_DEFAULTS = { resolved: false, resolved_state: 'open', resolved_by: null, resolved_by_kind: null, outdated: false, resolved_at: null, classification: null };
+function threadRow(t: Thread, existing: Rec | undefined, env: SyncEnv): Rec {
+  const first = t.comments.find((c) => c.role === 'aikido') ?? t.comments[0]!;
+  const finding = parseFinding(first.body, env.rules);
+  return {
+    ...NEW_THREAD_DEFAULTS,
+    ...existing,
+    id: t.id,
+    repo: t.repo,
+    pr_number: t.prNumber,
+    kind: t.kind,
+    path: t.path,
+    line: t.line,
+    finding_type: finding.type,
+    severity: finding.severity,
+    first_dev_reply_at: t.firstDevReplyAt,
+    created_at: first.createdAt,
+  };
+}
+/**
+ * Turns a delta of GitHub comments into thread, comment and PR rows (idempotent upserts).
+ * A touched thread is rebuilt from its stored comments plus the delta, so partial deltas never shrink a thread.
+ */
+export async function ingestComments(ctx: Ctx, repo: string, input: IngestInput, env: SyncEnv): Promise<IngestResult> {
+  const delta = [
+    ...input.inline.map((c) => mapInline(repo, c)),
+    ...input.issue.map((c) => mapIssue(repo, c)),
+  ].filter((c): c is GithubComment => c !== null);
+  let maxUpdated: string | null = null;
+  for (const c of [...input.inline, ...input.issue]) {
+    const u = c.updated_at ?? c.created_at;
+    if (!maxUpdated || u > maxUpdated) maxUpdated = u;
+  }
+  const byPr = new Map<number, GithubComment[]>();
+  for (const c of delta) byPr.set(c.prNumber, [...(byPr.get(c.prNumber) ?? []), c]);
+  const result: IngestResult = { comments: 0, threads: 0, prs: new Map(), maxUpdated };
+  for (const [pr, list] of byPr) {
+    env.guard();
+    const storedThreads = (await ok(ctx.service.from('threads').select('*').eq('repo', repo).eq('pr_number', pr))) ?? [];
+    const threadById = new Map(storedThreads.map((t) => [String(t.id), t]));
+    const rootIds = new Set(list.filter((c) => c.kind === 'inline').map(rootOf));
+    const hasConversation = list.some((c) => c.kind === 'conversation');
+    const touched = new Set<string>();
+    const merged = new Map<number, GithubComment>();
+    const load = async (tid: string, kind: 'inline' | 'conversation', rootId: number | null) => {
+      touched.add(tid);
+      const rows = (await ok(ctx.service.from('comments').select('*').eq('thread_id', tid))) ?? [];
+      for (const row of rows) {
+        const c = fromRow(row, repo, pr, kind, rootId, threadById.get(tid));
+        merged.set(c.id, c);
+      }
+    };
+    for (const rootId of rootIds) await load(inlineThreadId(repo, pr, rootId), 'inline', rootId);
+    if (hasConversation) await load(conversationThreadId(repo, pr), 'conversation', null);
+    for (const c of list) merged.set(c.id, c);
+    for (const rootId of rootIds) {
+      if (merged.has(rootId)) continue;
+      // The root is older than the delta and not stored: fetch it, or drop its replies if it is gone.
+      try {
+        const raw = await env.gh.request<ApiInlineComment>('GET', `/repos/${repo}/pulls/comments/${rootId}`);
+        const c = mapInline(repo, raw);
+        if (c) merged.set(c.id, c);
+      } catch (e) {
+        if (!(e instanceof GithubError && e.status === 404)) throw e;
+      }
+    }
+    const all = [...merged.values()];
+    const threads = [
+      ...buildInlineThreads(all, env.botPattern).filter((t) => t.prNumber === pr),
+      ...buildConversationThreads(all, env.botPattern).filter((t) => t.prNumber === pr),
+    ].filter((t) => touched.has(t.id));
+    if (!threads.length) continue;
+    await upsertBatches(ctx.service, 'threads', threads.map((t) => threadRow(t, threadById.get(t.id), env)), 'id');
+    const commentRows = threads.flatMap((t) =>
+      t.comments.map((c) => ({
+        github_id: c.id,
+        thread_id: t.id,
+        author: c.author,
+        role: c.role,
+        body: c.body,
+        created_at: c.createdAt,
+        updated_at: c.updatedAt ?? c.createdAt,
+        deleted: c.deleted === true,
+        url: c.url ?? null,
+      })),
+    );
+    await upsertBatches(ctx.service, 'comments', commentRows, 'github_id');
+    result.threads += threads.length;
+    result.comments += commentRows.length;
+    const pull = input.pulls?.get(pr) ?? (await env.gh.request<ApiPull>('GET', `/repos/${repo}/pulls/${pr}`));
+    result.prs.set(pr, prRow(repo, pull));
+  }
+  return result;
+}

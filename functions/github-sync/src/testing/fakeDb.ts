@@ -1,7 +1,8 @@
 import type { Db, DbQuery, DbResult } from '../db';
 
 type Rec = Record<string, unknown>;
-const PK: Record<string, string> = { repos: 'full_name', github_installations: 'installation_id' };
+const PK: Record<string, string> = { repos: 'full_name', github_installations: 'installation_id', webhook_deliveries: 'delivery_id' };
+const same = (a: Rec, b: Rec, cols: string) => cols.split(',').every((c) => a[c] === b[c]);
 
 /** In-memory backend with PostgREST-like insert/upsert (merge) semantics for the tables the Lambda writes. */
 export function fakeDb(seed: Record<string, Rec[]> = {}, opts: { whoami?: unknown } = {}) {
@@ -41,7 +42,7 @@ export function fakeDb(seed: Record<string, Rec[]> = {}, opts: { whoami?: unknow
           query<null>(() => {
             writes.push(`upsert:${table}`);
             for (const r of arr(input)) {
-              const hit = rows(table).find((x) => x[o.onConflict] === r[o.onConflict]);
+              const hit = rows(table).find((x) => same(x, r, o.onConflict));
               if (hit) Object.assign(hit, r);
               else rows(table).push({ ...r });
             }
