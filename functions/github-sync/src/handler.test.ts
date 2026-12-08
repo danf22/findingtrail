@@ -154,12 +154,13 @@ describe('repos sync', () => {
 });
 
 describe('webhook', () => {
+  let seq = 0;
   const sign = (b: string) => 'sha256=' + createHmac('sha256', SECRET).update(b).digest('hex');
   const hook = (h: ReturnType<typeof setup>['handler'], event: string, payload: unknown, sig?: string, b64 = false) => {
     const raw = JSON.stringify(payload);
     return h({
       requestContext: { http: { method: 'POST', path: '/webhook' } },
-      headers: { 'X-Hub-Signature-256': sig ?? sign(raw), 'X-GitHub-Event': event },
+      headers: { 'X-Hub-Signature-256': sig ?? sign(raw), 'X-GitHub-Event': event, 'X-GitHub-Delivery': `d${++seq}` },
       body: b64 ? Buffer.from(raw).toString('base64') : raw,
       isBase64Encoded: b64,
     });
@@ -170,7 +171,8 @@ describe('webhook', () => {
     expect((await hook(s.handler, 'installation_repositories', { installation: { id: 42 } }, 'sha256=' + '0'.repeat(64))).statusCode).toBe(401);
     const noSig = await s.handler({ requestContext: { http: { method: 'POST', path: '/webhook' } }, headers: {}, body: '{}' });
     expect(noSig.statusCode).toBe(401);
-    expect(s.backend.writes).toHaveLength(0);
+    // Only the audit row of the rejection is written.
+    expect(s.backend.writes).toEqual(['insert:sync_runs', 'insert:sync_runs']);
   });
   it('syncs repos on installation_repositories (plain and base64 bodies)', async () => {
     const s = setup({ seed });
@@ -187,7 +189,7 @@ describe('webhook', () => {
     const s = setup({ seed });
     expect((await hook(s.handler, 'ping', { zen: 'x' })).statusCode).toBe(202);
     expect((await hook(s.handler, 'installation_repositories', { installation: { id: 999 } })).statusCode).toBe(202);
-    expect(s.backend.writes).toHaveLength(0);
+    expect(s.backend.writes.every((w) => w === 'insert:webhook_deliveries')).toBe(true);
   });
 });
 

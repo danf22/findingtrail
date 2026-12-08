@@ -6,6 +6,8 @@ import { createAppJwt, createInstallationTokens } from './github/auth';
 import { createGithubClient } from './github/client';
 import { connectComplete, connectStart, connectStatus } from './routes/connect';
 import { listInstallationIds, reposSync, syncInstallationRepos } from './routes/repos';
+import { syncBackfill, syncReconcile } from './routes/sync';
+import { handleWebhook } from './routes/webhook';
 import { verifySignature } from './signature';
 
 export interface FunctionUrlEvent {
@@ -16,6 +18,11 @@ export interface FunctionUrlEvent {
   source?: string;
 }
 
+/** Subset of the Lambda context used for the time budget. */
+export interface LambdaContext {
+  getRemainingTimeInMillis(): number;
+}
+const DEFAULT_TIMEOUT_MS = 300_000;
 export interface Deps {
   secrets(): Promise<AppSecrets>;
   service(): Promise<Db>;
@@ -43,6 +50,14 @@ function tokenSubject(token: string): string | null {
   }
 }
 
+function parseBody(raw: Buffer): Record<string, unknown> | null {
+  try {
+    const v = JSON.parse(raw.toString('utf8') || '{}') as unknown;
+    return typeof v === 'object' && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
+  } catch {
+    return null;
+  }
+}
 function buildCtx(deps: Deps, secrets: AppSecrets, service: Db): Ctx {
   const apps = () =>
     createGithubClient({ fetch: deps.fetch, now: deps.now, token: async () => createAppJwt(secrets.appId, secrets.privateKey, deps.now()) });
@@ -59,11 +74,12 @@ function buildCtx(deps: Deps, secrets: AppSecrets, service: Db): Ctx {
 }
 
 export function createHandler(deps: Deps) {
-  return async (event: FunctionUrlEvent) => {
+  return async (event: FunctionUrlEvent, context?: LambdaContext) => {
     const correlationId = event.requestContext?.requestId ?? randomUUID();
     const log = (entry: Record<string, unknown>) => deps.log({ correlationId, ...entry });
     try {
-      return json(await route(event, { ...deps, log }));
+      const deadline = deps.now() + (context?.getRemainingTimeInMillis() ?? DEFAULT_TIMEOUT_MS);
+      return json(await route(event, { ...deps, log }, deadline));
     } catch (e) {
       // Only the error name/code is logged: messages could echo upstream data.
       log({ event: 'error', code: e instanceof Error ? e.message.split(' ')[0] : 'unknown' });
@@ -72,11 +88,11 @@ export function createHandler(deps: Deps) {
   };
 }
 
-async function route(event: FunctionUrlEvent, deps: Deps): Promise<Reply> {
+async function route(event: FunctionUrlEvent, deps: Deps, deadline: number): Promise<Reply> {
   if (event.source === 'aws.scheduler') {
     const ctx = buildCtx(deps, await deps.secrets(), await deps.service());
     for (const id of await listInstallationIds(ctx)) await syncInstallationRepos(ctx, id);
-    return reply(200, { reconciled: true });
+    return syncReconcile(ctx, deadline);
   }
   const method = event.requestContext?.http?.method ?? '';
   const path = event.requestContext?.http?.path ?? '';
@@ -87,12 +103,19 @@ async function route(event: FunctionUrlEvent, deps: Deps): Promise<Reply> {
     const secrets = await deps.secrets();
     if (!verifySignature(raw, headers['x-hub-signature-256'], secrets.webhookSecret)) {
       deps.log({ event: 'webhook_rejected' });
+      // Audit row without any request data. Best effort: the 401 must not depend on it.
+      const at = new Date(deps.now()).toISOString();
+      try {
+        await (await deps.service()).from('sync_runs').insert({ type: 'webhook_rejected', repo: '-', started_at: at, finished_at: at, status: 'rejected', result: 'rejected' });
+      } catch {
+        // ignored
+      }
       return reply(401, { error: 'invalid_signature' });
     }
-    return webhook(buildCtx(deps, secrets, await deps.service()), headers['x-github-event'], raw);
+    return handleWebhook(buildCtx(deps, secrets, await deps.service()), headers['x-github-event'], headers['x-github-delivery'], raw);
   }
 
-  const known = ['/connect/start', '/connect/complete', '/connect/status', '/repos/sync'];
+  const known = ['/connect/start', '/connect/complete', '/connect/status', '/repos/sync', '/sync/backfill'];
   if (!known.includes(path)) return reply(404, { error: 'not_found' });
   const expected = path === '/connect/status' ? 'GET' : 'POST';
   if (method !== expected) return reply(405, { error: 'method_not_allowed' });
@@ -113,43 +136,20 @@ async function route(event: FunctionUrlEvent, deps: Deps): Promise<Reply> {
       return connectStatus(ctx);
     case '/repos/sync':
       return reposSync(ctx);
+    case '/sync/backfill': {
+      const input = parseBody(raw);
+      return input ? syncBackfill(ctx, input, deadline) : reply(400, { error: 'invalid_request' });
+    }
     default: {
-      let input: { installationId?: unknown; state?: unknown };
-      try {
-        input = JSON.parse(raw.toString('utf8') || '{}') as typeof input;
-      } catch {
-        return reply(400, { error: 'invalid_request' });
-      }
-      return connectComplete(ctx, userId, input);
+      const input = parseBody(raw);
+      return input ? connectComplete(ctx, userId, input) : reply(400, { error: 'invalid_request' });
     }
   }
 }
 
-/** Signature already verified. Installation events refresh the repo list; other events are accepted and ignored for now. */
-async function webhook(ctx: Ctx, event: string | undefined, raw: Buffer): Promise<Reply> {
-  if (event !== 'installation' && event !== 'installation_repositories') return reply(202, { ignored: true });
-  let payload: { installation?: { id?: unknown }; action?: unknown };
-  try {
-    payload = JSON.parse(raw.toString('utf8')) as typeof payload;
-  } catch {
-    return reply(400, { error: 'invalid_request' });
-  }
-  const id = Number(payload.installation?.id);
-  if (!Number.isSafeInteger(id)) return reply(400, { error: 'invalid_request' });
-  if (payload.action === 'deleted') {
-    const { error } = await ctx.service.from('repos').update({ access_state: 'no_access' }).eq('installation_id', id);
-    if (error) throw new Error('db_error');
-    return reply(202, { handled: true });
-  }
-  const installed = await listInstallationIds(ctx);
-  if (!installed.includes(id)) return reply(202, { ignored: true });
-  await syncInstallationRepos(ctx, id);
-  return reply(202, { handled: true });
-}
-
 let shared: ReturnType<typeof createHandler> | undefined;
 /** Lambda entry point. Configuration comes from the environment and SSM, read lazily on the first call. */
-export const handler = (event: FunctionUrlEvent) => (shared ??= createHandler(defaultDeps()))(event);
+export const handler = (event: FunctionUrlEvent, context?: LambdaContext) => (shared ??= createHandler(defaultDeps()))(event, context);
 
 function defaultDeps(): Deps {
   const env = process.env;
