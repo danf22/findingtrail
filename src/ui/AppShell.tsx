@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { useDataSource } from '../data/DataProvider';
 import { BrandMark } from './BrandMark';
-import { listHref, metricsHref } from './router';
+import { adminHref, listHref, metricsHref } from './router';
 import { ThemeToggle } from './theme/ThemeToggle';
 export function AppShell({
   active,
@@ -9,7 +9,7 @@ export function AppShell({
   role,
   children,
 }: {
-  active: 'list' | 'metrics';
+  active: 'list' | 'metrics' | 'admin';
   signOut?: () => void;
   role?: 'admin' | 'viewer';
   children: ReactNode;
@@ -28,6 +28,9 @@ export function AppShell({
         <nav aria-label="Main">
           <a href={listHref()} aria-current={active === 'list' ? 'page' : undefined}>Threads</a>
           <a href={metricsHref()} aria-current={active === 'metrics' ? 'page' : undefined}>Metrics</a>
+          {role === 'admin' ? (
+            <a href={adminHref()} aria-current={active === 'admin' ? 'page' : undefined}>Admin</a>
+          ) : null}
         </nav>
         <div className="topbar-actions">
           <ThemeToggle />

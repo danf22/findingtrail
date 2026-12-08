@@ -1,0 +1,197 @@
+// @vitest-environment jsdom
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import '../test/setup';
+import { DataProvider } from '../data/DataProvider';
+import type { AdminApi, DataSource, RepoSetting } from '../data/types';
+import { Admin } from './Admin';
+import { AppShell } from './AppShell';
+import { parseHash } from './router';
+import { demoRows, sourceFromRows } from './testUtils';
+
+const repo = (over: Partial<RepoSetting> = {}): RepoSetting => ({
+  fullName: 'acme/api',
+  source: 'github',
+  archived: false,
+  included: false,
+  accessState: 'ok',
+  lastSyncAt: null,
+  syncState: null,
+  lastError: null,
+  ...over,
+});
+
+function fakeAdmin(repos: RepoSetting[], over: Partial<AdminApi> = {}) {
+  const state = repos.map((r) => ({ ...r }));
+  const api: AdminApi = {
+    listRepoSettings: vi.fn(async () => state.map((r) => ({ ...r }))),
+    setRepoIncluded: vi.fn(async (name: string, included: boolean) => {
+      const r = state.find((x) => x.fullName === name);
+      if (r) r.included = included;
+    }),
+    getGithubStatus: vi.fn(async () => ({ configured: true, connected: false, installations: [] })),
+    startGithubConnect: vi.fn(async () => 'https://github.com/apps/x/installations/new?state=s'),
+    completeGithubConnect: vi.fn(async () => ({ account: 'acme', repositories: 7 })),
+    syncRepos: vi.fn(async () => ({ accessible: 2, added: 1, lost: 0 })),
+    startBackfill: vi.fn(async () => ({ status: 'ok' as const, remaining: [] })),
+    getAdminSettings: vi.fn(async () => ({ botPattern: 'aikido', demoMode: true })),
+    setBotPattern: vi.fn(async () => {}),
+    setDemoMode: vi.fn(async () => {}),
+    listSyncRuns: vi.fn(async () => []),
+    ...over,
+  };
+  return api;
+}
+
+function renderAdmin(api: AdminApi, role: 'admin' | 'viewer' | undefined = 'admin') {
+  const source: DataSource = sourceFromRows(demoRows, { admin: api });
+  return render(
+    <DataProvider source={source}>
+      <Admin role={role} />
+    </DataProvider>,
+  );
+}
+
+beforeEach(() => window.history.replaceState(null, '', '/#/admin'));
+afterEach(() => cleanup());
+
+describe('Admin access', () => {
+  it('shows "Admins only" to viewers and makes no calls', () => {
+    const api = fakeAdmin([repo()]);
+    renderAdmin(api, 'viewer');
+    expect(screen.getByRole('alert')).toHaveTextContent('Admins only');
+    for (const fn of Object.values(api)) expect(fn).not.toHaveBeenCalled();
+  });
+  it('shows the Admin nav link only to admins', () => {
+    const shell = (role: 'admin' | 'viewer' | undefined) => (
+      <DataProvider source={sourceFromRows(demoRows)}>
+        <AppShell active="list" role={role}>x</AppShell>
+      </DataProvider>
+    );
+    const { rerender } = render(shell('viewer'));
+    expect(screen.queryByRole('link', { name: 'Admin' })).toBeNull();
+    rerender(shell('admin'));
+    expect(screen.getByRole('link', { name: 'Admin' })).toHaveAttribute('href', '#/admin');
+  });
+  it('routes #/admin', () => {
+    expect(parseHash('#/admin')).toEqual({ name: 'admin' });
+  });
+});
+
+describe('Admin repositories', () => {
+  it('toggles include and shows the saved state', async () => {
+    const api = fakeAdmin([repo()]);
+    renderAdmin(api);
+    const box = await screen.findByRole('checkbox', { name: 'Include acme/api' });
+    expect(box).not.toBeChecked();
+    await userEvent.click(box);
+    expect(api.setRepoIncluded).toHaveBeenCalledWith('acme/api', true);
+    expect(await screen.findByText('Saved: acme/api is included.')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('checkbox', { name: 'Include acme/api' })).toBeChecked());
+  });
+  it('rolls back and shows an error when saving fails', async () => {
+    const api = fakeAdmin([repo()], { setRepoIncluded: vi.fn(async () => { throw new Error('Could not save the change.'); }) });
+    renderAdmin(api);
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'Include acme/api' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not save the change.');
+    expect(screen.getByRole('checkbox', { name: 'Include acme/api' })).not.toBeChecked();
+  });
+  it('disables the checkbox of a repo without access', async () => {
+    renderAdmin(fakeAdmin([repo({ accessState: 'no_access' })]));
+    expect(await screen.findByRole('checkbox', { name: 'Include acme/api' })).toBeDisabled();
+    expect(screen.getByText('No access')).toBeInTheDocument();
+  });
+  it('runs "Sync repository list"', async () => {
+    const api = fakeAdmin([repo()]);
+    renderAdmin(api);
+    await userEvent.click(await screen.findByRole('button', { name: 'Sync repository list' }));
+    expect(await screen.findByText(/2 accessible, 1 new, 0 without access/)).toBeInTheDocument();
+  });
+  it('shows an error state when the list cannot be loaded', async () => {
+    renderAdmin(fakeAdmin([], { listRepoSettings: vi.fn(async () => { throw new Error('x'); }) }));
+    expect(await screen.findByText('Could not load repositories.')).toBeInTheDocument();
+  });
+});
+
+describe('Admin connection', () => {
+  it('Connect GitHub redirects to the install URL', async () => {
+    const assign = vi.fn();
+    vi.spyOn(window, 'location', 'get').mockReturnValue({ ...window.location, assign } as unknown as Location);
+    const api = fakeAdmin([]);
+    renderAdmin(api);
+    await userEvent.click(await screen.findByRole('button', { name: 'Connect GitHub' }));
+    await waitFor(() => expect(assign).toHaveBeenCalledWith('https://github.com/apps/x/installations/new?state=s'));
+    vi.restoreAllMocks();
+  });
+  it('is disabled with an explanation when sync is not configured', async () => {
+    renderAdmin(fakeAdmin([], { getGithubStatus: vi.fn(async () => ({ configured: false, connected: false, installations: [] })) }));
+    expect(await screen.findByRole('button', { name: 'Connect GitHub' })).toBeDisabled();
+    expect(screen.getByText(/not set up for this deployment/)).toBeInTheDocument();
+  });
+  it('completes the install return once, strips the query and shows the count', async () => {
+    window.history.replaceState(null, '', '/?installation_id=42&state=abc#/admin');
+    const api = fakeAdmin([]);
+    renderAdmin(api);
+    expect(await screen.findByText('Connected to acme. 7 repositories accessible.')).toBeInTheDocument();
+    expect(api.completeGithubConnect).toHaveBeenCalledTimes(1);
+    expect(api.completeGithubConnect).toHaveBeenCalledWith(42, 'abc');
+    expect(window.location.search).toBe('');
+    expect(window.location.hash).toBe('#/admin');
+  });
+  it('shows an error when completing the connection fails', async () => {
+    window.history.replaceState(null, '', '/?installation_id=42&state=bad#/admin');
+    renderAdmin(fakeAdmin([], { completeGithubConnect: vi.fn(async () => { throw new Error('x'); }) }));
+    expect(await screen.findByText(/Could not complete the GitHub connection/)).toBeInTheDocument();
+  });
+});
+
+describe('Admin sync and settings', () => {
+  it('runs backfill only for included GitHub repos with access', async () => {
+    const api = fakeAdmin([repo({ included: true }), repo({ fullName: 'acme/web' }), repo({ fullName: 'demo/x', source: 'demo', included: true })]);
+    renderAdmin(api);
+    await userEvent.click(await screen.findByRole('button', { name: 'Run backfill' }));
+    expect(api.startBackfill).toHaveBeenCalledWith(['acme/api']);
+    expect(await screen.findByText('Backfill finished.')).toBeInTheDocument();
+  });
+  it('disables backfill when nothing is included and shows per-repo errors', async () => {
+    renderAdmin(fakeAdmin([repo()]));
+    expect(await screen.findByRole('button', { name: 'Run backfill' })).toBeDisabled();
+    cleanup();
+    renderAdmin(fakeAdmin([repo({ included: true, syncState: 'error', lastError: 'rate_limited' })]));
+    expect(await screen.findByText('rate_limited')).toBeInTheDocument();
+  });
+  it('validates the bot pattern and saves a valid one', async () => {
+    const api = fakeAdmin([]);
+    renderAdmin(api);
+    const input = await screen.findByLabelText('Bot login pattern');
+    await userEvent.clear(input);
+    await userEvent.type(input, '(');
+    expect(screen.getByRole('alert')).toHaveTextContent('valid regular expression');
+    expect(screen.getByRole('button', { name: 'Save pattern' })).toBeDisabled();
+    await userEvent.clear(input);
+    await userEvent.type(input, 'aikido|snyk');
+    await userEvent.click(screen.getByRole('button', { name: 'Save pattern' }));
+    expect(api.setBotPattern).toHaveBeenCalledWith('aikido|snyk');
+  });
+  it('toggles Show demo data', async () => {
+    const api = fakeAdmin([]);
+    renderAdmin(api);
+    await userEvent.click(await screen.findByRole('switch', { name: 'Show demo data' }));
+    expect(api.setDemoMode).toHaveBeenCalledWith(false);
+  });
+});
+
+describe('Install return at startup', () => {
+  it('moves the app to #/admin when GitHub redirects to the site root', async () => {
+    const { default: App } = await import('../App');
+    window.history.replaceState(null, '', '/?installation_id=42&state=abc#/');
+    render(
+      <DataProvider source={sourceFromRows(demoRows)}>
+        <App />
+      </DataProvider>,
+    );
+    await waitFor(() => expect(window.location.hash).toBe('#/admin'));
+    expect(window.location.search).toContain('installation_id=42');
+  });
+});

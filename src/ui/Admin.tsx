@@ -1,0 +1,319 @@
+import { useEffect, useState, type ReactNode } from 'react';
+import type { Role } from '../auth/authClient';
+import { useDataSource } from '../data/DataProvider';
+import type { AdminApi, RepoSetting } from '../data/types';
+import { hasInstallReturn } from './router';
+import { EmptyState, ErrorState, Loading } from './states';
+import { useAsync } from './useAsync';
+
+const message = (e: unknown) => (e instanceof Error ? e.message : 'Something went wrong. Try again.');
+const formatDate = (iso: string | null) => (iso ? new Date(iso).toLocaleString() : 'Never');
+
+interface Completion {
+  account: string | null;
+  repositories: number;
+}
+
+/**
+ * Reads the install return (`installation_id`, `state`) from the query string, removes it from the URL and
+ * completes the connection. Stripping the query first makes a repeated effect run (React StrictMode) a no-op,
+ * so the backend is called once.
+ */
+function completeInstallReturn(api: AdminApi): Promise<Completion> | null {
+  if (!hasInstallReturn(window.location.search)) return null;
+  const params = new URLSearchParams(window.location.search);
+  const state = params.get('state') ?? '';
+  const id = Number(params.get('installation_id'));
+  window.history.replaceState(null, '', `${window.location.pathname}${window.location.hash}`);
+  return Number.isSafeInteger(id) && id > 0 ? api.completeGithubConnect(id, state) : Promise.reject(new Error('invalid'));
+}
+
+export function Admin({ role }: { role?: Role }) {
+  const source = useDataSource();
+  if (role !== 'admin') return <p role="alert">Admins only.</p>;
+  if (!source.admin) return <p role="status">Admin tools are not available for this data source.</p>;
+  return <AdminPanel api={source.admin} />;
+}
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="panel admin-section" aria-label={title}>
+      <h3>{title}</h3>
+      {children}
+    </section>
+  );
+}
+
+function AdminPanel({ api }: { api: AdminApi }) {
+  const [version, setVersion] = useState(0);
+  const reload = () => setVersion((v) => v + 1);
+  const repos = useAsync(() => api.listRepoSettings(), `repos:${version}`);
+  return (
+    <div className="admin">
+      <h2>Admin</h2>
+      <ConnectionCard api={api} onChanged={reload} />
+      <Section title="Repositories">
+        <RepositoriesTable api={api} state={repos.state} retry={repos.retry} onChanged={reload} />
+      </Section>
+      <Section title="Sync">
+        <SyncPanel api={api} repos={repos.state.status === 'ready' ? repos.state.data : []} onChanged={reload} version={version} />
+      </Section>
+      <Section title="Settings">
+        <SettingsPanel api={api} onChanged={reload} />
+      </Section>
+    </div>
+  );
+}
+
+function ConnectionCard({ api, onChanged }: { api: AdminApi; onChanged: () => void }) {
+  const [version, setVersion] = useState(0);
+  const status = useAsync(() => api.getGithubStatus(), `status:${version}`);
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<{ ok: true; text: string } | { ok: false; text: string } | null>(null);
+  useEffect(() => {
+    const pending = completeInstallReturn(api);
+    if (!pending) return;
+    setBusy(true);
+    pending.then(
+      (r) => {
+        setResult({ ok: true, text: `Connected${r.account ? ` to ${r.account}` : ''}. ${r.repositories} repositories accessible.` });
+        setVersion((v) => v + 1);
+        onChanged();
+      },
+      () => setResult({ ok: false, text: 'Could not complete the GitHub connection. Start again with Connect GitHub.' }),
+    ).finally(() => setBusy(false));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  async function connect() {
+    setBusy(true);
+    setResult(null);
+    try {
+      window.location.assign(await api.startGithubConnect());
+    } catch (e) {
+      setResult({ ok: false, text: message(e) });
+      setBusy(false);
+    }
+  }
+  return (
+    <Section title="GitHub connection">
+      {status.state.status === 'loading' ? <Loading label="Loading connection status" rows={1} /> : null}
+      {status.state.status === 'error' ? <ErrorState message="Could not load the connection status." retry={status.retry} /> : null}
+      {status.state.status === 'ready' ? (
+        <>
+          {!status.state.data.configured ? (
+            <p className="panel-note">GitHub sync is not set up for this deployment, so Connect GitHub is unavailable. Demo data keeps working.</p>
+          ) : status.state.data.connected ? (
+            <ul className="admin-list">
+              {status.state.data.installations.map((i) => (
+                <li key={i.installationId}>
+                  <strong>{i.account ?? 'Unknown account'}</strong>
+                  {i.repositorySelection ? ` (${i.repositorySelection} repositories)` : ''}
+                  {i.suspended ? ' - suspended' : ''}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="panel-note">Not connected. Install the read-only GitHub App to choose which repositories to track.</p>
+          )}
+          <button type="button" className="btn-primary" onClick={connect} disabled={busy || !status.state.data.configured}>
+            {busy ? 'Working…' : 'Connect GitHub'}
+          </button>
+        </>
+      ) : null}
+      {result ? (
+        <p role={result.ok ? 'status' : 'alert'} className={result.ok ? 'status-ok' : 'status-error'}>{result.text}</p>
+      ) : null}
+    </Section>
+  );
+}
+
+function RepositoriesTable({
+  api,
+  state,
+  retry,
+  onChanged,
+}: {
+  api: AdminApi;
+  state: ReturnType<typeof useAsync<RepoSetting[]>>['state'];
+  retry: () => void;
+  onChanged: () => void;
+}) {
+  const [overrides, setOverrides] = useState<Record<string, boolean>>({});
+  const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
+  const [syncing, setSyncing] = useState(false);
+  async function toggle(repo: RepoSetting, included: boolean) {
+    setOverrides((o) => ({ ...o, [repo.fullName]: included }));
+    setNotice(null);
+    try {
+      await api.setRepoIncluded(repo.fullName, included);
+      setNotice({ ok: true, text: `Saved: ${repo.fullName} is ${included ? 'included' : 'excluded'}.` });
+      onChanged();
+    } catch (e) {
+      setOverrides((o) => {
+        const { [repo.fullName]: _drop, ...rest } = o;
+        return rest;
+      });
+      setNotice({ ok: false, text: message(e) });
+    }
+  }
+  async function syncList() {
+    setSyncing(true);
+    setNotice(null);
+    try {
+      const r = await api.syncRepos();
+      setNotice({ ok: true, text: `Repository list updated: ${r.accessible} accessible, ${r.added} new, ${r.lost} without access.` });
+      onChanged();
+    } catch (e) {
+      setNotice({ ok: false, text: message(e) });
+    } finally {
+      setSyncing(false);
+    }
+  }
+  return (
+    <>
+      <p>
+        <button type="button" onClick={syncList} disabled={syncing}>{syncing ? 'Syncing…' : 'Sync repository list'}</button>
+      </p>
+      {notice ? <p role={notice.ok ? 'status' : 'alert'} className={notice.ok ? 'status-ok' : 'status-error'}>{notice.text}</p> : null}
+      {state.status === 'loading' ? <Loading label="Loading repositories" rows={3} /> : null}
+      {state.status === 'error' ? <ErrorState message="Could not load repositories." retry={retry} /> : null}
+      {state.status === 'ready' && state.data.length === 0 ? <EmptyState message="No repositories yet. Connect GitHub first." /> : null}
+      {state.status === 'ready' && state.data.length > 0 ? (
+        <div className="table-wrap">
+          <table className="threads admin-table">
+            <thead>
+              <tr><th>Repository</th><th>Access</th><th>Last sync</th><th>Include</th></tr>
+            </thead>
+            <tbody>
+              {state.data.map((r) => (
+                <tr key={r.fullName}>
+                  <td data-label="Repository">
+                    <span className="repo-pr">{r.fullName}</span>{' '}
+                    {r.archived ? <span className="pill pill-muted">Archived</span> : null}{' '}
+                    {r.source === 'demo' ? <span className="pill pill-muted">Demo</span> : null}
+                  </td>
+                  <td data-label="Access">
+                    <span className={`pill ${r.accessState === 'ok' ? 'pill-ok' : 'pill-open'}`}>{r.accessState === 'ok' ? 'OK' : 'No access'}</span>
+                  </td>
+                  <td data-label="Last sync">{formatDate(r.lastSyncAt)}</td>
+                  <td data-label="Include">
+                    <input
+                      type="checkbox"
+                      aria-label={`Include ${r.fullName}`}
+                      checked={overrides[r.fullName] ?? r.included}
+                      disabled={r.accessState === 'no_access'}
+                      onChange={(e) => void toggle(r, e.target.checked)}
+                    />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : null}
+    </>
+  );
+}
+
+function SyncPanel({ api, repos, onChanged, version }: { api: AdminApi; repos: RepoSetting[]; onChanged: () => void; version: number }) {
+  const eligible = repos.filter((r) => r.source === 'github' && r.included && r.accessState === 'ok');
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
+  const runs = useAsync(() => api.listSyncRuns(), `runs:${version}`);
+  async function run() {
+    setBusy(true);
+    setNotice(null);
+    try {
+      const r = await api.startBackfill(eligible.map((x) => x.fullName));
+      setNotice({
+        ok: true,
+        text: r.status === 'partial' ? `Backfill paused with ${r.remaining.length} repositories left. Run it again to continue.` : 'Backfill finished.',
+      });
+    } catch (e) {
+      setNotice({ ok: false, text: message(e) });
+    } finally {
+      setBusy(false);
+      onChanged();
+    }
+  }
+  return (
+    <>
+      <p className="panel-note">Backfill reads the pull request comments of included repositories. Nothing is read from a repository until you include it.</p>
+      <p>
+        <button type="button" onClick={run} disabled={busy || eligible.length === 0}>{busy ? 'Running…' : 'Run backfill'}</button>
+      </p>
+      {notice ? <p role={notice.ok ? 'status' : 'alert'} className={notice.ok ? 'status-ok' : 'status-error'}>{notice.text}</p> : null}
+      {eligible.length === 0 ? <p className="panel-note">No GitHub repositories are included yet.</p> : (
+        <table className="mini-table" aria-label="Sync state">
+          <thead><tr><th>Repository</th><th>State</th><th>Last error</th></tr></thead>
+          <tbody>
+            {eligible.map((r) => (
+              <tr key={r.fullName}>
+                <td>{r.fullName}</td>
+                <td>{r.syncState ?? 'pending'}</td>
+                <td>{r.lastError ?? '-'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      {runs.state.status === 'ready' && runs.state.data.length > 0 ? (
+        <p className="panel-note">Last run: {runs.state.data[0].type} on {runs.state.data[0].repo} at {formatDate(runs.state.data[0].startedAt)} ({runs.state.data[0].status ?? 'unknown'}).</p>
+      ) : null}
+    </>
+  );
+}
+
+function SettingsPanel({ api, onChanged }: { api: AdminApi; onChanged: () => void }) {
+  const settings = useAsync(() => api.getAdminSettings(), 'settings');
+  const [pattern, setPattern] = useState<string | null>(null);
+  const [demo, setDemo] = useState<boolean | null>(null);
+  const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
+  if (settings.state.status === 'loading') return <Loading label="Loading settings" rows={2} />;
+  if (settings.state.status === 'error') return <ErrorState message="Could not load settings." retry={settings.retry} />;
+  const loaded = settings.state.data;
+  const botPattern = pattern ?? (loaded.botPattern || 'aikido');
+  const demoMode = demo ?? loaded.demoMode;
+  let invalid = false;
+  try {
+    new RegExp(botPattern, 'i');
+  } catch {
+    invalid = true;
+  }
+  async function savePattern() {
+    setNotice(null);
+    try {
+      await api.setBotPattern(botPattern);
+      setNotice({ ok: true, text: 'Bot pattern saved.' });
+    } catch (e) {
+      setNotice({ ok: false, text: message(e) });
+    }
+  }
+  async function toggleDemo(on: boolean) {
+    setDemo(on);
+    setNotice(null);
+    try {
+      await api.setDemoMode(on);
+      setNotice({ ok: true, text: on ? 'Demo data is shown.' : 'Demo data is hidden.' });
+      onChanged();
+    } catch (e) {
+      setDemo(null);
+      setNotice({ ok: false, text: message(e) });
+    }
+  }
+  return (
+    <>
+      <div className="admin-field">
+        <label htmlFor="bot-pattern">Bot login pattern</label>
+        <input id="bot-pattern" type="text" value={botPattern} onChange={(e) => setPattern(e.target.value)} aria-invalid={invalid} />
+        <button type="button" onClick={savePattern} disabled={invalid || botPattern.trim() === ''}>Save pattern</button>
+        {invalid ? <p role="alert" className="status-error">Enter a valid regular expression.</p> : null}
+      </div>
+      <label className="admin-switch">
+        <input type="checkbox" role="switch" checked={demoMode} onChange={(e) => void toggleDemo(e.target.checked)} />
+        Show demo data
+      </label>
+      {notice ? <p role={notice.ok ? 'status' : 'alert'} className={notice.ok ? 'status-ok' : 'status-error'}>{notice.text}</p> : null}
+    </>
+  );
+}
