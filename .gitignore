@@ -1,0 +1,8 @@
+node_modules
+dist
+.env*
+amplify_outputs.json
+.amplify
+*.tsbuildinfo
+.DS_Store
+.agents
