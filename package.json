@@ -11,7 +11,8 @@
     "build": "tsc --noEmit -p tsconfig.json && vite build",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run --passWithNoTests",
-    "perf": "tsx scripts/perf/listing.perf.ts"
+    "perf": "tsx scripts/perf/listing.perf.ts",
+    "build:function": "tsx scripts/build-function.ts"
   },
   "devDependencies": {
     "@aws-sdk/client-ssm": "^3.1187.0",

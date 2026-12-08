@@ -1,0 +1,77 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: GitHub App connection, repository selection and comment sync for Aikido PR Insights.
+
+Parameters:
+  BackendUrl:
+    Type: String
+    Description: Backend URL of the Amplify branch (aws amplifygen3 backend info).
+  PublishableKey:
+    Type: String
+    Description: Publishable key of the branch (not a secret; used to call whoami as the signed-in user).
+  BranchArn:
+    Type: String
+    Description: Branch ARN; the function is allowed amplifygen3:Connect on it to write as service_role.
+  AppOrigin:
+    Type: String
+    Default: https://aikido-review-tracker.amplify.app
+    Description: Origin of the deployed SPA, allowed by CORS.
+  GithubAppSlug:
+    Type: String
+    Description: URL slug of the GitHub App (github.com/apps/<slug>). Not a secret.
+  SsmPrefix:
+    Type: String
+    Default: /aikido-pr-insights/production/github
+    Description: SSM path holding the SecureString parameters app-id, private-key and webhook-secret.
+
+Resources:
+  GithubSyncFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: github-sync/dist/
+      Handler: index.handler
+      Runtime: nodejs22.x
+      Architectures: [arm64]
+      Timeout: 300
+      MemorySize: 512
+      Environment:
+        Variables:
+          AMPLIFY_BACKEND_URL: !Ref BackendUrl
+          AMPLIFY_BACKEND_PUBLISHABLE_KEY: !Ref PublishableKey
+          GITHUB_APP_SLUG: !Ref GithubAppSlug
+          SSM_PREFIX: !Ref SsmPrefix
+      Policies:
+        - Version: '2012-10-17'
+          Statement:
+            - Effect: Allow
+              Action: amplifygen3:Connect
+              Resource: !Ref BranchArn
+            - Effect: Allow
+              Action: ssm:GetParameter
+              Resource:
+                - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${SsmPrefix}/app-id
+                - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${SsmPrefix}/private-key
+                - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${SsmPrefix}/webhook-secret
+      FunctionUrlConfig:
+        # GitHub cannot send a user token: /webhook is authenticated by X-Hub-Signature-256 inside the function,
+        # every other route by the user's bearer token plus the admin check.
+        AuthType: NONE
+        Cors:
+          AllowOrigins:
+            - !Ref AppOrigin
+            - http://localhost:5173
+          AllowHeaders: [authorization, content-type]
+          AllowMethods: [GET, POST]
+      Events:
+        Reconcile:
+          Type: ScheduleV2
+          Properties:
+            ScheduleExpression: rate(6 hours)
+            Input: '{"source":"aws.scheduler"}'
+
+Outputs:
+  FunctionUrl:
+    Description: Function URL. Webhook URL is this value plus "webhook"; set VITE_GITHUB_SYNC_URL to it.
+    Value: !GetAtt GithubSyncFunctionUrl.FunctionUrl
+  FunctionName:
+    Value: !Ref GithubSyncFunction
