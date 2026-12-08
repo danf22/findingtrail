@@ -57,7 +57,7 @@ describe('Dashboard', () => {
     const fn = vi.fn().mockRejectedValueOnce(new Error('x')).mockImplementation(real.listAllThreadRows);
     renderApp({ ...real, listAllThreadRows: fn }, '#/metrics');
     expect(await screen.findByText('Could not load metrics.')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByRole('region', { name: 'By severity' })).toBeInTheDocument();
   });
   it('formatDuration', () => {

@@ -11,9 +11,10 @@ import {
   type ThreadFilters,
 } from '@aikido-insights/domain';
 import { useDataSource } from '../data/DataProvider';
-import { BarList, TrendBars } from './charts';
+import { BarList, TrendChart } from './charts';
 import { formatDate, SEVERITY_LABEL, typeLabel } from './labels';
 import { listHref, metricsHref, navigate, threadHref } from './router';
+import { EmptyState, ErrorState, Loading } from './states';
 import { useAsync } from './useAsync';
 export function formatDuration(ms: number | null): string {
   if (ms === null) return '—';
@@ -51,6 +52,7 @@ export function Dashboard({ filters }: { filters: ThreadFilters }) {
   return (
     <section aria-labelledby="metrics-title">
       <h2 id="metrics-title">Metrics</h2>
+      <div className="filters-card">
       <form className="filters" aria-label="Metrics filters" onSubmit={(e) => e.preventDefault()}>
         <label>
           Repository
@@ -70,20 +72,16 @@ export function Dashboard({ filters }: { filters: ThreadFilters }) {
           <input type="date" value={filters.to ?? ''} onChange={(e) => set({ to: e.target.value || undefined })} />
         </label>
       </form>
-      {state.status === 'loading' ? <p role="status">Loading metrics…</p> : null}
-      {state.status === 'error' ? (
-        <div role="alert">
-          <p>Could not load metrics.</p>
-          <button type="button" onClick={retry}>Retry</button>
-        </div>
-      ) : null}
+      </div>
+      {state.status === 'loading' ? <Loading label="Loading metrics…" cards={5} rows={0} /> : null}
+      {state.status === 'error' ? <ErrorState message="Could not load metrics." retry={retry} /> : null}
       {state.status === 'ready' ? <Body data={state.data} /> : null}
     </section>
   );
 }
 function Body({ data }: { data: DashboardData }) {
   const { agg, backlog, merged, devs, repoTop } = data;
-  if (agg.total.count === 0) return <p role="status">No data for the selected range.</p>;
+  if (agg.total.count === 0) return <EmptyState message="No data for the selected range." />;
   return (
     <>
       <div className="cards">
@@ -95,9 +93,14 @@ function Body({ data }: { data: DashboardData }) {
       </div>
       <div className="panels">
         <BarList title="By finding type" buckets={agg.byType} label={typeLabel} />
-        <BarList title="By severity" buckets={agg.bySeverity} label={(k) => SEVERITY_LABEL[k as keyof typeof SEVERITY_LABEL] ?? k} />
+        <BarList
+          title="By severity"
+          buckets={agg.bySeverity}
+          label={(k) => SEVERITY_LABEL[k as keyof typeof SEVERITY_LABEL] ?? k}
+          color={(k) => `var(--sev-${k in SEVERITY_LABEL ? k : 'unknown'})`}
+        />
         <BarList title="By repository" buckets={agg.byRepo} />
-        <TrendBars title="Weekly trend" buckets={agg.trend} />
+        <TrendChart title="Weekly trend" buckets={agg.trend} />
         <BarList title="Top devs (threads they replied in)" buckets={devs} />
         <BarList title="Top repositories (open threads)" buckets={repoTop} />
         <section className="panel" aria-label="Backlog without reply">
@@ -105,18 +108,26 @@ function Body({ data }: { data: DashboardData }) {
             Backlog without reply: <a href={listHref(backlog.drillDown)}>{backlog.count} threads</a>
           </h3>
           {backlog.items.length === 0 ? (
-            <p className="muted">No pending threads.</p>
+            <p className="panel-note">No pending threads.</p>
           ) : (
-            <ol>
-              {backlog.items.map((r) => (
-                <li key={r.thread.id}>
-                  <a href={threadHref(r.thread.id, backlog.drillDown)}>
-                    {r.thread.repo} PR #{r.thread.prNumber}
-                  </a>{' '}
-                  · {SEVERITY_LABEL[r.thread.severity]} · {formatDate(r.thread.createdAt)}
-                </li>
-              ))}
-            </ol>
+            <table className="mini-table">
+              <thead>
+                <tr><th>Pull request</th><th>Severity</th><th>Created</th></tr>
+              </thead>
+              <tbody>
+                {backlog.items.map((r) => (
+                  <tr key={r.thread.id}>
+                    <td>
+                      <a href={threadHref(r.thread.id, backlog.drillDown)}>
+                        {r.thread.repo} PR #{r.thread.prNumber}
+                      </a>
+                    </td>
+                    <td><span className={`sev sev-${r.thread.severity}`}>{SEVERITY_LABEL[r.thread.severity]}</span></td>
+                    <td className="num">{formatDate(r.thread.createdAt)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           )}
         </section>
         <section className="panel" aria-label="Merged PRs with open finding">
@@ -124,18 +135,25 @@ function Body({ data }: { data: DashboardData }) {
             Merged PRs with open finding: <a href={listHref(merged.drillDown)}>{merged.count} threads</a>
           </h3>
           {merged.prs.length === 0 ? (
-            <p className="muted">None.</p>
+            <p className="panel-note">None.</p>
           ) : (
-            <ul>
-              {merged.prs.map((p) => (
-                <li key={`${p.repo}#${p.number}`}>
-                  <a href={listHref(p.drillDown)}>
-                    {p.repo} #{p.number}
-                  </a>{' '}
-                  · {p.openThreads} open
-                </li>
-              ))}
-            </ul>
+            <table className="mini-table">
+              <thead>
+                <tr><th>Pull request</th><th>Open threads</th></tr>
+              </thead>
+              <tbody>
+                {merged.prs.map((p) => (
+                  <tr key={`${p.repo}#${p.number}`}>
+                    <td>
+                      <a href={listHref(p.drillDown)}>
+                        {p.repo} #{p.number}
+                      </a>
+                    </td>
+                    <td className="num">{p.openThreads} open</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           )}
         </section>
       </div>

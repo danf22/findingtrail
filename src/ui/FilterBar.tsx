@@ -9,6 +9,22 @@ export interface FilterOptions {
 }
 const tri = (v: boolean | undefined) => (v === undefined ? '' : v ? 'yes' : 'no');
 const fromTri = (v: string) => (v === '' ? undefined : v === 'yes');
+const yesNo = (v: boolean | undefined, yes: string, no: string) => (v ? yes : no);
+function activeChips(f: ThreadFilters): { key: keyof ThreadFilters; label: string }[] {
+  const chips: { key: keyof ThreadFilters; label: string }[] = [];
+  if (f.repo) chips.push({ key: 'repo', label: `Repository: ${f.repo}` });
+  if (f.from) chips.push({ key: 'from', label: `From: ${f.from}` });
+  if (f.to) chips.push({ key: 'to', label: `To: ${f.to}` });
+  if (f.type) chips.push({ key: 'type', label: `Type: ${typeLabel(f.type)}` });
+  if (f.severity) chips.push({ key: 'severity', label: `Severity: ${SEVERITY_LABEL[f.severity] ?? f.severity}` });
+  if (f.resolved !== undefined) chips.push({ key: 'resolved', label: `Resolution: ${yesNo(f.resolved, 'Resolved', 'Open')}` });
+  if (f.hasDevReply !== undefined) chips.push({ key: 'hasDevReply', label: `Dev reply: ${yesNo(f.hasDevReply, 'With reply', 'No reply')}` });
+  if (f.prAuthor) chips.push({ key: 'prAuthor', label: `PR author: ${f.prAuthor}` });
+  if (f.devResponder) chips.push({ key: 'devResponder', label: `Responding dev: ${f.devResponder}` });
+  if (f.prState) chips.push({ key: 'prState', label: `PR state: ${PR_STATE_LABEL[f.prState]}` });
+  if (f.text) chips.push({ key: 'text', label: `Search: ${f.text}` });
+  return chips;
+}
 export function FilterBar({
   filters,
   options,
@@ -31,7 +47,9 @@ export function FilterBar({
     return () => clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [text]);
+  const chips = activeChips(filters);
   return (
+    <div className="filters-card">
     <form className="filters" aria-label="Filters" onSubmit={(e) => e.preventDefault()}>
       <label>
         Repository
@@ -118,7 +136,18 @@ export function FilterBar({
         Search text
         <input type="search" value={text} onChange={(e) => setText(e.target.value)} placeholder="Search comments, paths and PRs" />
       </label>
-      <button type="button" onClick={() => onChange({})}>Clear filters</button>
     </form>
+    {chips.length > 0 ? (
+      <div className="chips" role="group" aria-label="Active filters">
+        {chips.map((c) => (
+          <span key={c.key} className="chip">
+            {c.label}
+            <button type="button" aria-label={`Remove filter ${c.label}`} onClick={() => set({ [c.key]: undefined })}>×</button>
+          </span>
+        ))}
+        <button type="button" className="link-button" onClick={() => onChange({})}>Clear all</button>
+      </div>
+    ) : null}
+    </div>
   );
 }

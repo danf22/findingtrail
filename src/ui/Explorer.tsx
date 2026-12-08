@@ -27,12 +27,15 @@ export function Explorer({ filters }: { filters: ThreadFilters }) {
   const opts = useMemo(() => (options.state.status === 'ready' ? options.state.data : empty), [options.state]);
   return (
     <section aria-labelledby="explorer-title">
-      <h2 id="explorer-title">Thread explorer</h2>
+      <div className="page-head">
+        <h2 id="explorer-title">Thread explorer</h2>
+        <ExportButton filters={filters} />
+      </div>
       <FilterBar filters={filters} options={opts} onChange={(f) => navigate(listHref(f), true)} />
-      <ExportButton filters={filters} />
       <ThreadList
         state={list.state}
         retry={list.retry}
+        onClear={() => navigate(listHref({}), true)}
         filters={filters}
         onPage={(p) => setPageState({ key, page: p })}
       />

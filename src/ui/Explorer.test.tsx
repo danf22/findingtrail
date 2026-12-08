@@ -11,7 +11,7 @@ describe('Explorer', () => {
   it('shows the demo mode banner, the paginated list and the total', async () => {
     renderApp(createDemoSource());
     expect(await screen.findByText(`${demoRows.length} threads`)).toBeInTheDocument();
-    expect(screen.getByText('Local demo mode (synthetic data)')).toBeInTheDocument();
+    expect(screen.getByText('Demo mode: synthetic data')).toBeInTheDocument();
     expect(bodyRows()).toHaveLength(25);
     await userEvent.click(screen.getByRole('button', { name: 'Next' }));
     expect(await screen.findByText(/Page 2 of/)).toBeInTheDocument();
@@ -48,7 +48,7 @@ describe('Explorer', () => {
     const fn = vi.fn().mockRejectedValueOnce(new Error('x')).mockImplementation(real.listThreadRows);
     renderApp({ ...real, listThreadRows: fn });
     expect(await screen.findByText('Could not load threads.')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByText(`${demoRows.length} threads`)).toBeInTheDocument();
   });
   it('opens the detail from the list and returns with the filters', async () => {

@@ -17,7 +17,7 @@ describe('end-to-end smoke in demo mode (no credentials)', () => {
     renderApp(createDemoSource());
     // List
     expect(await screen.findByText(`${demoRows.length} threads`)).toBeInTheDocument();
-    expect(screen.getByText('Local demo mode (synthetic data)')).toBeInTheDocument();
+    expect(screen.getByText('Demo mode: synthetic data')).toBeInTheDocument();
 
     // Filter
     await userEvent.selectOptions(screen.getByLabelText('Severity'), 'critical');

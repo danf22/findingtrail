@@ -28,3 +28,17 @@ export const formatDateTime = (iso: string) =>
 
 /** Only http(s): avoids javascript: links in external data. */
 export const safeUrl = (u: string | undefined | null): string | null => (u && /^https?:\/\//i.test(u) ? u : null);
+/** "3 days ago" style text for a past ISO date; falls back to the absolute date for older values. */
+export function relativeTime(iso: string, now: number = Date.now()): string {
+  if (!iso) return '';
+  const diff = now - new Date(iso).getTime();
+  if (Number.isNaN(diff) || diff < 0) return '';
+  const minutes = Math.floor(diff / 60_000);
+  if (minutes < 1) return 'just now';
+  if (minutes < 60) return `${minutes} min ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours} h ago`;
+  const days = Math.floor(hours / 24);
+  if (days < 60) return `${days} d ago`;
+  return formatDate(iso);
+}

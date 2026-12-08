@@ -31,11 +31,11 @@ export function ExportButton({ filters }: { filters: ThreadFilters }) {
   }
   return (
     <div className="export">
-      <button type="button" onClick={run} disabled={state.status === 'loading'}>
+      <button type="button" className="btn-primary" onClick={run} disabled={state.status === 'loading'}>
         {state.status === 'loading' ? 'Exporting…' : 'Export CSV'}
       </button>
-      {state.status === 'error' && <p role="alert">Could not export. Try again.</p>}
-      {state.status === 'done' && <p role="status">Export downloaded.</p>}
+      {state.status === 'error' && <p role="alert" className="status-error">Could not export. Try again.</p>}
+      {state.status === 'done' && <p role="status" className="status-ok">Export downloaded.</p>}
     </div>
   );
 }
