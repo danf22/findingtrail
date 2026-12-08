@@ -5,9 +5,18 @@ const PATTERNS: RegExp[] = [
   /\b(?:AKIA|ASIA)[A-Z0-9]{16}\b/g,
   /\beyJ[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]*/g,
 ];
-
+/** AWS secret access key tras una clave contextual; se conserva la clave y se enmascara el valor. */
+const AWS_SECRET_CONTEXT =
+  /(\b(?:aws_secret_access_key|secret_access_key|SecretAccessKey)["']?\s*[=:]\s*["']?)[A-Za-z0-9/+=]{40}(?![A-Za-z0-9/+=])/gi;
+/** Token suelto de 40 caracteres base64 entre delimitadores. */
+const BARE_40 = /(?<![A-Za-z0-9/+=_-])[A-Za-z0-9/+]{40}(?![A-Za-z0-9/+=_-])/g;
+/** Exige mayúscula, minúscula y dígito, y descarta lo solo hexadecimal (SHA-1 de git). */
+function looksLikeAwsSecret(token: string): boolean {
+  return /[A-Z]/.test(token) && /[a-z]/.test(token) && /\d/.test(token) && !/^[0-9a-fA-F]{40}$/.test(token);
+}
 export const MASK = '[REDACTED]';
-
 export function maskSecrets(text: string): string {
-  return PATTERNS.reduce((acc, re) => acc.replace(re, MASK), text);
+  let out = PATTERNS.reduce((acc, re) => acc.replace(re, MASK), text);
+  out = out.replace(AWS_SECRET_CONTEXT, (_m, prefix: string) => prefix + MASK);
+  return out.replace(BARE_40, (m) => (looksLikeAwsSecret(m) ? MASK : m));
 }
