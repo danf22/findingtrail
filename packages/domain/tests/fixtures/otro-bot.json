@@ -1,0 +1,5 @@
+[
+  {"id":10,"kind":"inline","repo":"org/web","prNumber":5,"author":"aikido-security[bot]","authorType":"Bot","body":"Medium: outdated dependency","createdAt":"2025-02-01T10:00:00Z","path":"package.json","line":3},
+  {"id":11,"kind":"inline","repo":"org/web","prNumber":5,"author":"dependabot[bot]","authorType":"Bot","body":"ack","createdAt":"2025-02-01T10:05:00Z","inReplyToId":10},
+  {"id":12,"kind":"inline","repo":"org/web","prNumber":5,"author":"renovate","authorType":"Bot","body":"ack","createdAt":"2025-02-01T10:06:00Z","inReplyToId":10}
+]

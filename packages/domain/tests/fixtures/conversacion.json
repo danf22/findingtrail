@@ -1,0 +1,7 @@
+[
+  {"id":20,"kind":"conversacion","repo":"org/api","prNumber":7,"author":"dev-ana","authorType":"User","body":"Antes de Aikido","createdAt":"2025-03-01T09:00:00Z"},
+  {"id":21,"kind":"conversacion","repo":"org/api","prNumber":7,"author":"aikido-security[bot]","authorType":"Bot","body":"Resumen: 2 issues, critical","createdAt":"2025-03-01T10:00:00Z"},
+  {"id":22,"kind":"conversacion","repo":"org/api","prNumber":7,"author":"codecov[bot]","authorType":"Bot","body":"cobertura","createdAt":"2025-03-01T10:30:00Z"},
+  {"id":23,"kind":"conversacion","repo":"org/api","prNumber":7,"author":"dev-luis","authorType":"User","body":"Lo reviso","createdAt":"2025-03-01T11:00:00Z"},
+  {"id":24,"kind":"conversacion","repo":"org/api","prNumber":8,"author":"dev-ana","authorType":"User","body":"PR sin Aikido","createdAt":"2025-03-01T11:00:00Z"}
+]

@@ -1,0 +1,5 @@
+[
+  {"id":30,"kind":"inline","repo":"org/api","prNumber":11,"author":"aikido-security[bot]","authorType":"Bot","body":"Low: license issue","createdAt":"2025-04-01T10:00:00Z","path":"a.ts","line":1},
+  {"id":31,"kind":"inline","repo":"org/api","prNumber":11,"author":"dev-ana","authorType":"User","body":"","createdAt":"2025-04-01T10:30:00Z","inReplyToId":30,"deleted":true},
+  {"id":32,"kind":"inline","repo":"org/api","prNumber":11,"author":"dev-luis","authorType":"User","body":"ok","createdAt":"2025-04-01T11:00:00Z","inReplyToId":30}
+]
