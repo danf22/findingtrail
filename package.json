@@ -10,7 +10,8 @@
     "dev": "vite",
     "build": "tsc --noEmit -p tsconfig.json && vite build",
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p amplify/tsconfig.json",
-    "test": "vitest run --passWithNoTests"
+    "test": "vitest run --passWithNoTests",
+    "perf": "tsx scripts/perf/listing.perf.ts"
   },
   "devDependencies": {
     "@testing-library/jest-dom": "^6.9.1",
