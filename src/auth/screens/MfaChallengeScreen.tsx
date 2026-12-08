@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useAuth } from '../AuthProvider';
+import { BrandMark } from '../../ui/BrandMark';
 
 export function MfaChallengeScreen() {
   const { api, apply, signOut } = useAuth();
@@ -25,6 +26,7 @@ export function MfaChallengeScreen() {
   return (
     <main className="auth-screen">
       <form className="auth-card" onSubmit={submit} aria-labelledby="mfa-title">
+        <div className="brand"><BrandMark /><span>Aikido PR Insights</span></div>
         <h1 id="mfa-title">Two-step verification</h1>
         <p className="auth-hint">
           {backup ? 'Enter one of your backup codes.' : 'Enter the 6-digit code from your authenticator app.'}
@@ -32,6 +34,7 @@ export function MfaChallengeScreen() {
         <label htmlFor="mfa-code">{backup ? 'Backup code' : 'Authentication code'}</label>
         <input
           id="mfa-code"
+          className="code-input"
           ref={inputRef}
           key={backup ? 'backup' : 'totp'}
           type="text"

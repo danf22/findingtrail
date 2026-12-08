@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useAuth } from '../AuthProvider';
+import { BrandMark } from '../../ui/BrandMark';
 
 export function SignInScreen() {
   const { api, apply, notice } = useAuth();
@@ -23,8 +24,9 @@ export function SignInScreen() {
   return (
     <main className="auth-screen">
       <form className="auth-card" onSubmit={submit} aria-labelledby="signin-title">
+        <div className="brand"><BrandMark /><span>Aikido PR Insights</span></div>
         <h1 id="signin-title">Sign in</h1>
-        <p className="auth-hint">Aikido PR Insights</p>
+        <p className="auth-hint">Sign in to explore Aikido findings in your pull requests.</p>
         {notice ? <p role="status" className="auth-notice">{notice}</p> : null}
         <label htmlFor="signin-email">Email</label>
         <input id="signin-email" ref={emailRef} type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} />
