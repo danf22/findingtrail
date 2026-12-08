@@ -9,8 +9,8 @@ export default function App() {
   const route = useRoute();
   return (
     <AuthGate>
-      {(signOut) => (
-        <AppShell active={route.name === 'metrics' ? 'metrics' : 'list'} signOut={signOut}>
+      {(signOut, role) => (
+        <AppShell active={route.name === 'metrics' ? 'metrics' : 'list'} signOut={signOut} role={role}>
           {route.name === 'thread' ? (
             <ThreadDetail key={route.id} id={route.id} back={route.back} />
           ) : route.name === 'metrics' ? (

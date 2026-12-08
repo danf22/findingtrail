@@ -1,5 +1,6 @@
 import type { MetricsSnapshot, RowComment, RowPullRequest, RowThread, ThreadRow } from '@aikido-insights/domain';
 import { createDataSource } from './createDataSource';
+import { isExpiredSessionError, notifySessionExpired } from './sessionExpired';
 import type { DataSource } from './types';
 type Rec = Record<string, unknown>;
 interface Result<T> {
@@ -19,6 +20,11 @@ export interface BackendClientLike {
 }
 const PAGE = 1000;
 const LOAD_ERROR = 'Could not load data.';
+/** Throws the generic load error; a 401 also tells the auth layer to return to the sign-in screen. */
+function loadFailed(error: unknown): never {
+  if (isExpiredSessionError(error)) notifySessionExpired();
+  throw new Error(LOAD_ERROR);
+}
 /** Reads every row of a table in blocks of PAGE (PostgREST caps each response) until a short block arrives. */
 async function listAll(
   client: BackendClientLike,
@@ -32,7 +38,7 @@ async function listAll(
     if (filter) q = filter(q);
     for (const col of orderBy) q = q.order(col);
     const { data, error } = await q.range(from, from + PAGE - 1);
-    if (error || !data) throw new Error(LOAD_ERROR);
+    if (error || !data) loadFailed(error);
     out.push(...data);
     if (data.length < PAGE) return out;
   }
@@ -142,23 +148,24 @@ export function createBackendSource(client: BackendClientLike): DataSource {
     },
     async loadAppConfig() {
       const { data, error } = await client.from('app_config').select('*').eq('id', 'singleton').range(0, 0);
-      if (error || !data) throw new Error(LOAD_ERROR);
+      if (error || !data) loadFailed(error);
       return { demoMode: data[0]?.demo_mode === true };
     },
     async auditExport(filters) {
       const { error } = await client.rpc('log_export', { filters });
+      if (isExpiredSessionError(error)) notifySessionExpired();
       if (error) throw new Error('Could not record the export. No file was generated.');
     },
     async loadThread(id) {
       const { data, error } = await client.from('threads').select('*').eq('id', id).range(0, 0);
-      if (error || !data) throw new Error(LOAD_ERROR);
+      if (error || !data) loadFailed(error);
       if (!data[0]) return null;
       const thread = mapThread(data[0]);
       const [pr, comments] = await Promise.all([
         client.from('pull_requests').select('*').eq('repo', thread.repo).eq('number', thread.prNumber).range(0, 0),
         listAll(client, 'comments', ['created_at', 'github_id'], (q) => q.eq('thread_id', id)),
       ]);
-      if (pr.error || !pr.data) throw new Error(LOAD_ERROR);
+      if (pr.error || !pr.data) loadFailed(pr.error);
       return {
         thread,
         pr: pr.data[0] ? mapPullRequest(pr.data[0]) : null,

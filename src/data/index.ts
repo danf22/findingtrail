@@ -1,4 +1,4 @@
-import { backendConfig, createBackendClient } from './backendClient';
+import { backendConfig, getBackendClient } from './backendClient';
 import { createBackendSource, type BackendClientLike } from './postgrestSource';
 import { createDemoSource } from './demoSource';
 import { detectMode } from './mode';
@@ -12,5 +12,5 @@ export { detectMode } from './mode';
 export async function createDefaultSource(): Promise<DataSource> {
   const config = backendConfig();
   if (!config || detectMode(true, import.meta.env.VITE_DATA_MODE) === 'demo') return createDemoSource();
-  return createBackendSource(await createBackendClient(config));
+  return createBackendSource(await getBackendClient(config));
 }

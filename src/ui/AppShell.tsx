@@ -4,10 +4,12 @@ import { listHref, metricsHref } from './router';
 export function AppShell({
   active,
   signOut,
+  role,
   children,
 }: {
   active: 'list' | 'metrics';
   signOut?: () => void;
+  role?: 'admin' | 'viewer';
   children: ReactNode;
 }) {
   const { mode } = useDataSource();
@@ -21,6 +23,7 @@ export function AppShell({
         <nav aria-label="Main">
           <a href={listHref()} aria-current={active === 'list' ? 'page' : undefined}>Threads</a>
           <a href={metricsHref()} aria-current={active === 'metrics' ? 'page' : undefined}>Metrics</a>
+          {role ? <span className="role-badge">{role === 'admin' ? 'Admin' : 'Viewer'}</span> : null}
           {signOut ? <button type="button" onClick={signOut}>Sign out</button> : null}
         </nav>
       </header>

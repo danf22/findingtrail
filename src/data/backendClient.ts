@@ -1,4 +1,8 @@
+import type { AuthClientLike } from '../auth/authClient';
 import type { BackendClientLike } from './postgrestSource';
+
+/** The SDK client as the app uses it: data API plus auth. */
+export type BackendClient = BackendClientLike & AuthClientLike;
 export interface BackendConfig {
   url: string;
   key: string;
@@ -9,8 +13,12 @@ export function backendConfig(): BackendConfig | null {
   const key = typeof __BACKEND_KEY__ === 'string' ? __BACKEND_KEY__ : '';
   return url && key ? { url, key } : null;
 }
-/** Creates the SDK client. The SDK is imported lazily so demo mode never loads it. */
-export async function createBackendClient(config: BackendConfig): Promise<BackendClientLike> {
-  const { createClient } = await import('@aws-amplifygen3/backend-client-js');
-  return createClient(config.url, config.key) as unknown as BackendClientLike;
+let shared: Promise<BackendClient> | null = null;
+
+/** The single SDK client: sign-in and data requests share its session. Imported lazily so demo mode never loads the SDK. */
+export function getBackendClient(config: BackendConfig): Promise<BackendClient> {
+  shared ??= import('@aws-amplifygen3/backend-client-js').then(
+    ({ createClient }) => createClient(config.url, config.key) as unknown as BackendClient,
+  );
+  return shared;
 }
