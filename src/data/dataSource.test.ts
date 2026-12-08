@@ -1,15 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { generateDemoDataset } from '@aikido-insights/domain';
-import { createAmplifySource } from './amplifySource';
 import { createDataSource } from './createDataSource';
 import { createDemoSource } from './demoSource';
-import { fakeAmplifyClient } from './fakeClient';
+import { createBackendSource } from './postgrestSource';
+import { fakeBackendClient } from './fakeClient';
 import { detectMode } from './mode';
 import type { DataSource } from './types';
 const ds = generateDemoDataset();
 const makers: [string, () => DataSource][] = [
   ['demoSource', () => createDemoSource()],
-  ['amplifySource (cliente simulado)', () => createAmplifySource(fakeAmplifyClient(ds))],
+  ['postgrestSource (fake client)', () => createBackendSource(fakeBackendClient(ds).client)],
 ];
 describe.each(makers)('contrato DataSource: %s', (_name, make) => {
   it('lista repos', async () => {
@@ -66,7 +66,7 @@ describe('masking in the data layer', () => {
       loadSnapshots: async () => [],
       loadAppConfig: async () => ({ demoMode: true }),
     })],
-    ['amplify', createAmplifySource(fakeAmplifyClient(leaky))],
+    ['backend', createBackendSource(fakeBackendClient(leaky).client)],
   ];
   it.each(sources)('%s: el detalle y el listado muestran [REDACTED]', async (_n, s) => {
     const d = await s.getThread(tid);
@@ -93,12 +93,71 @@ describe('errors and mode', () => {
     fail = false;
     expect(await s.listRepos()).toEqual([]);
   });
-  it('amplifySource fails on client errors', async () => {
-    await expect(createAmplifySource(fakeAmplifyClient(ds, { failList: true })).listRepos()).rejects.toThrow();
+  it('backend source fails with a safe message on client errors', async () => {
+    const s = createBackendSource(fakeBackendClient(ds, { failList: true }).client);
+    await expect(s.listRepos()).rejects.toThrow('Could not load data.');
   });
   it('detectMode', () => {
     expect(detectMode(false, undefined)).toBe('demo');
+    expect(detectMode(false, 'amplify')).toBe('demo');
     expect(detectMode(true, undefined)).toBe('amplify');
     expect(detectMode(true, 'demo')).toBe('demo');
+  });
+  it('without build-time backend constants the default source is the demo one', async () => {
+    const { backendConfig } = await import('./backendClient');
+    const { createDefaultSource } = await import('./index');
+    expect(backendConfig()).toBeNull();
+    expect((await createDefaultSource()).mode).toBe('demo');
+  });
+});
+
+describe('backend source: paging and mapping', () => {
+  it('loads more than 1000 rows by paging in blocks of 1000', async () => {
+    const t = ds.threads[0];
+    const extra = Array.from({ length: 2300 }, (_, i) => ({
+      github_id: 9_000_000 + i,
+      thread_id: t.id,
+      author: 'dev',
+      role: 'dev',
+      body: `extra ${i}`,
+      created_at: '2030-01-01T00:00:00.000Z',
+      updated_at: '2030-01-01T00:00:00.000Z',
+      deleted: false,
+      url: '',
+    }));
+    const fake = fakeBackendClient(ds, { extraComments: extra });
+    const s = createBackendSource(fake.client);
+    const d = await s.getThread(t.id);
+    expect(d?.row.comments).toHaveLength(ds.comments.filter((c) => c.threadId === t.id).length + 2300);
+    const rows = await s.listAllThreadRows();
+    expect(rows.reduce((n, r) => n + r.comments.length, 0)).toBe(ds.comments.length + 2300);
+    expect(fake.maxBlock()).toBe(1000);
+  });
+  it('maps snake_case rows to the domain rows', async () => {
+    const s = createBackendSource(fakeBackendClient(ds).client);
+    const rows = await s.listAllThreadRows();
+    const t = ds.threads.find((x) => x.id === rows[0].thread.id)!;
+    expect(rows[0].thread).toEqual({ ...t });
+    expect(rows[0].pr?.mergedWithOpenFinding).toBe(
+      ds.pullRequests.find((p) => p.repo === t.repo && p.number === t.prNumber)?.mergedWithOpenFinding,
+    );
+  });
+});
+describe('backend source: export audit', () => {
+  it('calls log_export with the filters before returning the CSV', async () => {
+    const fake = fakeBackendClient(ds);
+    const s = createBackendSource(fake.client);
+    const res = await s.exportCsv({ severity: 'high', resolved: false });
+    expect(res.kind).toBe('download');
+    expect(res.csv.charCodeAt(0)).toBe(0xfeff);
+    expect(fake.rpcArgs).toEqual([{ fn: 'log_export', args: { filters: { severity: 'high', resolved: false } } }]);
+    const calls = fake.calls;
+    expect(calls.indexOf('rpc:log_export')).toBeGreaterThanOrEqual(0);
+    expect(calls.indexOf('rpc:log_export')).toBeLessThan(calls.indexOf('from:threads'));
+  });
+  it('returns no CSV and loads no rows when the audit call fails', async () => {
+    const fake = fakeBackendClient(ds, { failRpc: true });
+    await expect(createBackendSource(fake.client).exportCsv({})).rejects.toThrow('No file was generated');
+    expect(fake.calls).toEqual(['rpc:log_export']);
   });
 });

@@ -23,8 +23,8 @@ export interface DataLoader {
   loadAppConfig(): Promise<AppSettings>;
   /** Direct load of a thread; if missing, it is looked up among the rows. */
   loadThread?(id: string): Promise<ThreadRow | null>;
-  /** Remote export; if missing, the CSV is generated locally with the filters. */
-  exportCsv?(filters: ThreadFilters): Promise<ExportResult>;
+  /** Records the export before the CSV is produced; if it throws, no file is generated. */
+  auditExport?(filters: ThreadFilters): Promise<void>;
 }
 /** Filters and paginates on the client (design §4); sources only provide rows. */
 export function createDataSource(loader: DataLoader): DataSource {
@@ -61,7 +61,7 @@ export function createDataSource(loader: DataLoader): DataSource {
     },
     getAppConfig: () => loader.loadAppConfig(),
     async exportCsv(filters) {
-      if (loader.exportCsv) return loader.exportCsv(filters);
+      await loader.auditExport?.(filters);
       return { kind: 'download', filename: 'aikido-threads.csv', csv: buildCsv(await all(filters)) };
     },
   };

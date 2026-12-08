@@ -1,10 +1,8 @@
 // @vitest-environment jsdom
-import { screen, waitFor } from '@testing-library/react';
+import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createAmplifySource } from '../data/amplifySource';
 import { createDemoSource } from '../data/demoSource';
-import { fakeAmplifyClient } from '../data/fakeClient';
 import { dataset, demoRows, renderApp, setupUi, sourceFromRows } from './testUtils';
 setupUi();
 
@@ -40,31 +38,5 @@ describe('ExportButton', () => {
     renderApp(source);
     await userEvent.click(await screen.findByRole('button', { name: 'Export CSV' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Could not export');
-  });
-  it('Amplify mode: opens the presigned URL and mentions the 5 minutes', async () => {
-    const open = vi.spyOn(window, 'open').mockImplementation(() => null);
-    const source = sourceFromRows(demoRows, {
-      exportCsv: async () => ({ kind: 'url', url: 'https://s3.example/x.csv', expiresInSeconds: 300 }),
-    });
-    renderApp(source);
-    await userEvent.click(await screen.findByRole('button', { name: 'Export CSV' }));
-    await waitFor(() => expect(open).toHaveBeenCalledWith('https://s3.example/x.csv', '_blank', 'noopener,noreferrer'));
-    expect(await screen.findByText(/expires in 5 minutes/)).toBeInTheDocument();
-  });
-});
-
-describe('amplifySource.exportCsv', () => {
-  it('invokes the query with the serialized filters', async () => {
-    const exportCsv = vi.fn(async (_a: { filters: string }) => ({
-      data: JSON.stringify({ url: 'https://s3.example/y.csv', expiresInSeconds: 300, rows: 2 }),
-    }));
-    const source = createAmplifySource(fakeAmplifyClient(dataset, { exportCsv }));
-    const res = await source.exportCsv({ severity: 'high', resolved: false });
-    expect(exportCsv).toHaveBeenCalledWith({ filters: '{"severity":"high","resolved":false}' });
-    expect(res).toEqual({ kind: 'url', url: 'https://s3.example/y.csv', expiresInSeconds: 300 });
-  });
-  it('throws if the query fails', async () => {
-    const source = createAmplifySource(fakeAmplifyClient(dataset, { exportCsv: async () => ({ data: null, errors: [{}] }) }));
-    await expect(source.exportCsv({})).rejects.toThrow();
   });
 });

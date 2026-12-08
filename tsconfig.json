@@ -12,6 +12,6 @@
     "resolveJsonModule": true,
     "types": ["vite/client"]
   },
-  "include": ["src", "packages/*/src", "vite.config.ts", "vitest.config.ts"],
-  "exclude": ["amplify", "node_modules"]
+  "include": ["src", "packages/*/src", "vite.config.ts", "vitest.config.ts", "scripts"],
+  "exclude": ["node_modules"]
 }

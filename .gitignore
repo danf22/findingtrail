@@ -6,3 +6,7 @@ amplify_outputs.json
 *.tsbuildinfo
 .DS_Store
 .agents
+
+/amplify.local.json
+
+.secrets/

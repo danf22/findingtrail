@@ -17,15 +17,13 @@ export interface ThreadDetail {
   /** true for conversation threads: the comment-to-thread association is approximate. */
   approximate: boolean;
 }
-/** Export result: local CSV (demo) or a short-lived presigned URL (Amplify). */
-export type ExportResult =
-  | { kind: 'download'; filename: string; csv: string }
-  | { kind: 'url'; url: string; expiresInSeconds: number };
+/** Export result: the CSV is always generated on the client (in backend mode after the audit entry is written). */
+export type ExportResult = { kind: 'download'; filename: string; csv: string };
 
 export interface AppSettings {
   demoMode: boolean;
 }
-/** Single contract used by the UI and the tests; implemented by demoSource and amplifySource. */
+/** Single contract used by the UI and the tests; implemented by demoSource and postgrestSource. */
 export interface DataSource {
   readonly mode: DataMode;
   listRepos(): Promise<string[]>;

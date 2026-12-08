@@ -1,5 +1,5 @@
 import type { DataMode } from './types';
-/** Amplify only if amplify_outputs.json exists (generated on deploy) and demo is not forced. */
-export function detectMode(hasOutputs: boolean, forced: string | undefined): DataMode {
-  return hasOutputs && forced !== 'demo' ? 'amplify' : 'demo';
+/** Backend mode only if both build-time constants are set and demo is not forced. */
+export function detectMode(hasBackend: boolean, forced: string | undefined): DataMode {
+  return hasBackend && forced !== 'demo' ? 'amplify' : 'demo';
 }

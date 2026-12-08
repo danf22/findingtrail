@@ -1,13 +1,8 @@
-import { lazy, Suspense, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { useDataSource } from '../data/DataProvider';
-const AmplifyAuth = lazy(() => import('./AmplifyAuth'));
-/** Demo mode: no login. Amplify mode: Authenticator loaded on demand. */
+/** Demo mode: no login. Backend mode: temporary placeholder until the sign-in flow is added. */
 export function AuthGate({ children }: { children: (signOut?: () => void) => ReactNode }) {
   const { mode } = useDataSource();
   if (mode === 'demo') return <>{children()}</>;
-  return (
-    <Suspense fallback={<p role="status">Loading…</p>}>
-      <AmplifyAuth>{children}</AmplifyAuth>
-    </Suspense>
-  );
+  return <p role="status">Sign-in not available yet.</p>;
 }

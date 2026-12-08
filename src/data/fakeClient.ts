@@ -1,38 +1,106 @@
 import type { DemoDataset } from '@aikido-insights/domain';
-import type { AmplifyClientLike } from './amplifySource';
+import type { BackendClientLike, QueryLike } from './postgrestSource';
 type Rec = Record<string, unknown>;
-/** Fake Amplify client serving a dataset in the schema format (resolvedState, githubId string). */
-export function fakeAmplifyClient(
+export interface FakeBackend {
+  client: BackendClientLike;
+  /** Ordered log of data-API calls: `from:<table>` and `rpc:<name>`. */
+  calls: string[];
+  rpcArgs: { fn: string; args?: Rec }[];
+  /** Largest `to - from + 1` requested by any query. */
+  maxBlock: () => number;
+}
+/** Fake backend client serving a dataset in the database format (snake_case columns). Caps responses at `cap` rows like PostgREST. */
+export function fakeBackendClient(
   ds: DemoDataset,
-  opts: { pageSize?: number; failList?: boolean; exportCsv?: AmplifyClientLike['queries']['exportCsv'] } = {},
-): AmplifyClientLike {
-  const pageSize = opts.pageSize ?? 7;
-  const threads: Rec[] = ds.threads.map((t) => ({ ...t, resolvedState: t.resolved ? 'resolved' : 'open' }));
-  const prs: Rec[] = ds.pullRequests.map((p) => ({ ...p, id: `${p.repo}#${p.number}` }));
-  const comments: Rec[] = ds.comments.map((c) => ({ ...c, id: String(c.githubId), githubId: String(c.githubId) }));
-  const list = (items: Rec[]) => async (a?: { limit?: number; nextToken?: string | null }) => {
-    if (opts.failList) throw new Error('boom');
-    const start = a?.nextToken ? Number(a.nextToken) : 0;
-    const end = start + pageSize;
-    return { data: items.slice(start, end), nextToken: end < items.length ? String(end) : null };
+  opts: { cap?: number; failList?: boolean; failRpc?: boolean; extraComments?: Rec[] } = {},
+): FakeBackend {
+  const cap = opts.cap ?? 1000;
+  const calls: string[] = [];
+  const rpcArgs: FakeBackend['rpcArgs'] = [];
+  let maxBlock = 0;
+  const tables: Record<string, Rec[]> = {
+    repos: [],
+    threads: ds.threads.map((t) => ({
+      id: t.id,
+      repo: t.repo,
+      pr_number: t.prNumber,
+      kind: t.kind,
+      path: t.path,
+      line: t.line,
+      finding_type: t.findingType,
+      severity: t.severity,
+      resolved: t.resolved,
+      resolved_state: t.resolved ? 'resolved' : 'open',
+      resolved_by: t.resolvedBy,
+      resolved_by_kind: t.resolvedByKind,
+      outdated: t.outdated,
+      first_dev_reply_at: t.firstDevReplyAt,
+      resolved_at: t.resolvedAt,
+      created_at: t.createdAt,
+    })),
+    pull_requests: ds.pullRequests.map((p) => ({
+      repo: p.repo,
+      number: p.number,
+      title: p.title,
+      author: p.author,
+      state: p.state,
+      base_ref: p.baseRef,
+      created_at: p.createdAt,
+      merged_at: p.mergedAt,
+      closed_at: p.closedAt,
+      url: p.url,
+      merged_with_open_finding: p.mergedWithOpenFinding,
+    })),
+    comments: [
+      ...ds.comments.map((c) => ({
+        github_id: c.githubId,
+        thread_id: c.threadId,
+        author: c.author,
+        role: c.role,
+        body: c.body,
+        created_at: c.createdAt,
+        updated_at: c.updatedAt,
+        deleted: c.deleted,
+        url: c.url,
+      })),
+      ...(opts.extraComments ?? []),
+    ],
+    metrics_snapshots: [],
+    app_config: [{ id: 'singleton', demo_mode: true }],
   };
-  const get = (items: Rec[]) => async ({ id }: { id: string }) => ({ data: items.find((i) => i.id === id) ?? null });
-  return {
-    models: {
-      Thread: { list: list(threads), get: get(threads) },
-      PullRequest: { list: list(prs), get: get(prs) },
-      Comment: {
-        list: list(comments),
-        listCommentByThreadIdAndCreatedAt: async ({ threadId }) =>
-          list(comments.filter((c) => c.threadId === threadId))(),
+  const cmp = (a: unknown, b: unknown) => (a! < b! ? -1 : a! > b! ? 1 : 0);
+  function query(table: string): QueryLike {
+    const eqs: [string, unknown][] = [];
+    const orders: string[] = [];
+    let window: [number, number] | null = null;
+    const run = async () => {
+      if (opts.failList) return { data: null, error: { message: 'boom' } };
+      let rows = (tables[table] ?? []).filter((r) => eqs.every(([c, v]) => r[c] === v));
+      rows = [...rows].sort((a, b) => orders.reduce((d, c) => d || cmp(a[c], b[c]), 0));
+      const [from, to] = window ?? [0, Infinity];
+      maxBlock = Math.max(maxBlock, to - from + 1);
+      return { data: rows.slice(from, Math.min(to + 1, from + cap)), error: null };
+    };
+    const q: QueryLike = {
+      eq: (c, v) => (eqs.push([c, v]), q),
+      order: (c) => (orders.push(c), q),
+      range: (from, to) => ((window = [from, to]), q),
+      then: (ok, bad) => run().then(ok, bad),
+    };
+    return q;
+  }
+  const client: BackendClientLike = {
+    from: (table) => ({
+      select: () => {
+        calls.push(`from:${table}`);
+        return query(table);
       },
-      MetricsSnapshot: { list: list([]) },
-      AppConfig: { get: async () => ({ data: { id: 'singleton', demoMode: true } }) },
-    },
-    queries: {
-      exportCsv:
-        opts.exportCsv ??
-        (async () => ({ data: JSON.stringify({ url: 'https://example.invalid/x.csv', expiresInSeconds: 300, rows: 0 }) })),
+    }),
+    rpc: async (fn, args) => {
+      calls.push(`rpc:${fn}`);
+      rpcArgs.push({ fn, args });
+      return opts.failRpc ? { data: null, error: { message: 'denied' } } : { data: null, error: null };
     },
   };
+  return { client, calls, rpcArgs, maxBlock: () => maxBlock };
 }

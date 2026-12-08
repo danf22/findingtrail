@@ -13,9 +13,9 @@ function downloadBlob(filename: string, csv: string) {
   URL.revokeObjectURL(url);
 }
 
-type State = { status: 'idle' } | { status: 'loading' } | { status: 'error' } | { status: 'done'; minutes: number | null };
+type State = { status: 'idle' } | { status: 'loading' } | { status: 'error' } | { status: 'done' };
 
-/** Exports with the active filters. Demo: local download. Amplify: opens the presigned URL (expires in 5 min). */
+/** Exports with the active filters. Downloads the CSV generated on the client; in backend mode the audit entry is written first. */
 export function ExportButton({ filters }: { filters: ThreadFilters }) {
   const source = useDataSource();
   const [state, setState] = useState<State>({ status: 'idle' });
@@ -23,13 +23,8 @@ export function ExportButton({ filters }: { filters: ThreadFilters }) {
     setState({ status: 'loading' });
     try {
       const result = await source.exportCsv(filters);
-      if (result.kind === 'download') {
-        downloadBlob(result.filename, result.csv);
-        setState({ status: 'done', minutes: null });
-      } else {
-        window.open(result.url, '_blank', 'noopener,noreferrer');
-        setState({ status: 'done', minutes: Math.round(result.expiresInSeconds / 60) });
-      }
+      downloadBlob(result.filename, result.csv);
+      setState({ status: 'done' });
     } catch {
       setState({ status: 'error' });
     }
@@ -40,13 +35,7 @@ export function ExportButton({ filters }: { filters: ThreadFilters }) {
         {state.status === 'loading' ? 'Exporting…' : 'Export CSV'}
       </button>
       {state.status === 'error' && <p role="alert">Could not export. Try again.</p>}
-      {state.status === 'done' && (
-        <p role="status">
-          {state.minutes === null
-            ? 'Export downloaded.'
-            : `Export ready. The download link expires in ${state.minutes} minutes.`}
-        </p>
-      )}
+      {state.status === 'done' && <p role="status">Export downloaded.</p>}
     </div>
   );
 }
