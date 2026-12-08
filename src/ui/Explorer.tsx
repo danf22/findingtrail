@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import type { ThreadFilters } from '@aikido-insights/domain';
 import { useDataSource } from '../data/DataProvider';
+import { ExportButton } from './ExportButton';
 import { FilterBar, type FilterOptions } from './FilterBar';
 import { listHref, navigate } from './router';
 import { ThreadList } from './ThreadList';
@@ -28,6 +29,7 @@ export function Explorer({ filters }: { filters: ThreadFilters }) {
     <section aria-labelledby="titulo-explorador">
       <h2 id="titulo-explorador">Explorador de hilos</h2>
       <FilterBar filters={filters} options={opts} onChange={(f) => navigate(listHref(f), true)} />
+      <ExportButton filters={filters} />
       <ThreadList
         state={list.state}
         retry={list.retry}

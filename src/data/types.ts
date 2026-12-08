@@ -17,6 +17,11 @@ export interface ThreadDetail {
   /** true en hilos de conversación: la asociación comentario-hilo es aproximada. */
   approximate: boolean;
 }
+/** Resultado del export: CSV local (demo) o URL prefirmada de corta vida (Amplify). */
+export type ExportResult =
+  | { kind: 'download'; filename: string; csv: string }
+  | { kind: 'url'; url: string; expiresInSeconds: number };
+
 export interface AppSettings {
   demoMode: boolean;
 }
@@ -30,4 +35,6 @@ export interface DataSource {
   getThread(id: string): Promise<ThreadDetail | null>;
   getSnapshots(filters: ThreadFilters): Promise<MetricsSnapshot[]>;
   getAppConfig(): Promise<AppSettings>;
+  /** Exporta los hilos que cumplen los filtros activos (R8). */
+  exportCsv(filters: ThreadFilters): Promise<ExportResult>;
 }

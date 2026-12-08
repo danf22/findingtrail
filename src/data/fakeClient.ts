@@ -2,7 +2,10 @@ import type { DemoDataset } from '@aikido-insights/domain';
 import type { AmplifyClientLike } from './amplifySource';
 type Rec = Record<string, unknown>;
 /** Cliente Amplify simulado que sirve un dataset en el formato del esquema (resolvedState, githubId string). */
-export function fakeAmplifyClient(ds: DemoDataset, opts: { pageSize?: number; failList?: boolean } = {}): AmplifyClientLike {
+export function fakeAmplifyClient(
+  ds: DemoDataset,
+  opts: { pageSize?: number; failList?: boolean; exportCsv?: AmplifyClientLike['queries']['exportCsv'] } = {},
+): AmplifyClientLike {
   const pageSize = opts.pageSize ?? 7;
   const threads: Rec[] = ds.threads.map((t) => ({ ...t, resolvedState: t.resolved ? 'resuelto' : 'abierto' }));
   const prs: Rec[] = ds.pullRequests.map((p) => ({ ...p, id: `${p.repo}#${p.number}` }));
@@ -25,6 +28,11 @@ export function fakeAmplifyClient(ds: DemoDataset, opts: { pageSize?: number; fa
       },
       MetricsSnapshot: { list: list([]) },
       AppConfig: { get: async () => ({ data: { id: 'singleton', demoMode: true } }) },
+    },
+    queries: {
+      exportCsv:
+        opts.exportCsv ??
+        (async () => ({ data: JSON.stringify({ url: 'https://example.invalid/x.csv', expiresInSeconds: 300, rows: 0 }) })),
     },
   };
 }

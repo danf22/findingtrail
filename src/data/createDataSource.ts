@@ -1,12 +1,13 @@
 import {
   applyFilters,
+  buildCsv,
   buildSnapshots,
   maskSecrets,
   type MetricsSnapshot,
   type ThreadFilters,
   type ThreadRow,
 } from '@aikido-insights/domain';
-import type { AppSettings, DataMode, DataSource, Page, PageRequest, ThreadDetail } from './types';
+import type { AppSettings, DataMode, DataSource, ExportResult, Page, PageRequest, ThreadDetail } from './types';
 /** Único punto que enmascara el texto que llega a la UI. */
 export function maskRow(row: ThreadRow): ThreadRow {
   return { ...row, comments: row.comments.map((c) => ({ ...c, body: maskSecrets(c.body) })) };
@@ -22,6 +23,8 @@ export interface DataLoader {
   loadAppConfig(): Promise<AppSettings>;
   /** Carga directa de un hilo; si falta, se busca entre las filas. */
   loadThread?(id: string): Promise<ThreadRow | null>;
+  /** Export remoto; si falta, el CSV se genera localmente con los filtros. */
+  exportCsv?(filters: ThreadFilters): Promise<ExportResult>;
 }
 /** Filtra y pagina en cliente (design §4); los orígenes solo aportan filas. */
 export function createDataSource(loader: DataLoader): DataSource {
@@ -57,5 +60,9 @@ export function createDataSource(loader: DataLoader): DataSource {
       return filters.repo ? snapshots.filter((s) => s.repo === filters.repo) : snapshots;
     },
     getAppConfig: () => loader.loadAppConfig(),
+    async exportCsv(filters) {
+      if (loader.exportCsv) return loader.exportCsv(filters);
+      return { kind: 'download', filename: 'aikido-hilos.csv', csv: buildCsv(await all(filters)) };
+    },
   };
 }

@@ -29,6 +29,9 @@ export interface AmplifyClientLike {
     MetricsSnapshot: { list(a?: ListArgs): Promise<ListResult<Rec>> };
     AppConfig: { get(k: { id: string }): Promise<GetResult<Rec>> };
   };
+  queries: {
+    exportCsv(args: { filters: string }): Promise<{ data?: string | null; errors?: unknown[] | null }>;
+  };
 }
 type Rec = Record<string, unknown>;
 const PAGE = 1000;
@@ -150,6 +153,13 @@ export function createAmplifySource(client: AmplifyClientLike): DataSource {
     async loadAppConfig() {
       const res = await m.AppConfig.get({ id: 'singleton' });
       return { demoMode: res.data?.demoMode === true };
+    },
+    async exportCsv(filters) {
+      const res = await client.queries.exportCsv({ filters: JSON.stringify(filters) });
+      if (res.errors?.length || !res.data) throw new Error('No se pudo generar la exportación.');
+      const parsed = JSON.parse(res.data) as { url?: unknown; expiresInSeconds?: unknown };
+      if (typeof parsed.url !== 'string') throw new Error('Respuesta de exportación inválida.');
+      return { kind: 'url', url: parsed.url, expiresInSeconds: Number(parsed.expiresInSeconds ?? 300) };
     },
     async loadThread(id) {
       const res = await m.Thread.get({ id });
