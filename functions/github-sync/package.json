@@ -1,0 +1,7 @@
+{
+  "name": "github-sync",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Lambda that connects a read-only GitHub App and syncs PR review comments. Bundled by scripts/build-function.ts."
+}
