@@ -1,0 +1,36 @@
+import type { Severity } from '../types';
+import type { ThreadFilters } from './types';
+const STRING_KEYS = ['repo', 'from', 'to', 'type', 'prAuthor', 'devResponder', 'text'] as const;
+const BOOL_KEYS = ['resolved', 'hasDevReply', 'mergedWithOpenFinding'] as const;
+const SEVERITIES: Severity[] = ['critica', 'alta', 'media', 'baja', 'desconocido'];
+const PR_STATES = ['open', 'merged', 'closed'] as const;
+/** Serializa filtros a query string (sin '?') para que un drill-down sea un enlace. */
+export function filtersToSearch(f: ThreadFilters): string {
+  const p = new URLSearchParams();
+  for (const k of STRING_KEYS) if (f[k]) p.set(k, f[k]!);
+  for (const k of BOOL_KEYS) if (f[k] !== undefined) p.set(k, f[k] ? '1' : '0');
+  if (f.severity) p.set('severity', f.severity);
+  if (f.prState) p.set('prState', f.prState);
+  if (f.pr !== undefined) p.set('pr', String(f.pr));
+  return p.toString();
+}
+export function filtersFromSearch(search: string): ThreadFilters {
+  const p = new URLSearchParams(search.startsWith('?') ? search.slice(1) : search);
+  const f: ThreadFilters = {};
+  for (const k of STRING_KEYS) {
+    const v = p.get(k);
+    if (v) f[k] = v;
+  }
+  for (const k of BOOL_KEYS) {
+    const v = p.get(k);
+    if (v === '1') f[k] = true;
+    else if (v === '0') f[k] = false;
+  }
+  const sev = p.get('severity');
+  if (sev && (SEVERITIES as string[]).includes(sev)) f.severity = sev as Severity;
+  const st = p.get('prState');
+  if (st && (PR_STATES as readonly string[]).includes(st)) f.prState = st as (typeof PR_STATES)[number];
+  const pr = p.get('pr');
+  if (pr && /^\d+$/.test(pr)) f.pr = Number(pr);
+  return f;
+}

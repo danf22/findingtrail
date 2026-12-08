@@ -4,3 +4,6 @@ export * from './threads';
 export * from './parser';
 export * from './masking';
 export * from './demo/generate';
+export * from './query';
+export * from './metrics';
+export * from './demo/rows';
