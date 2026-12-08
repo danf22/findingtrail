@@ -38,6 +38,11 @@ describe('buildSeedSql()', () => {
     expect(count('comments')).toBe(ds.comments.length);
     expect(count('app_config')).toBe(1);
   });
+  it("marks every repo row with source 'demo'", () => {
+    const m = out.match(/insert into public\.repos \(([^)]*)\) values\n([\s\S]*?)\non conflict/)!;
+    expect(m[1]).toContain('source');
+    for (const row of m[2].split('\n')) expect(row).toMatch(/, 'demo'\)[,;]?$/);
+  });
   it('seeds demo_mode true and the singleton id', () => {
     expect(out).toMatch(/\('singleton', .*, true\)/);
   });
