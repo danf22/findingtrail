@@ -90,6 +90,50 @@ Console build settings (the console settings are used, not an `amplify.yml`): in
 
 The free plan pauses an unused backend after 7 days; resume it with `aws amplifygen3 backend resume` (check `aws amplifygen3 backend resume help` for the flags).
 
+## GitHub sync
+The admin connects the app to GitHub through a read-only GitHub App, then chooses in the **Admin** screen which repositories to track. Nothing is read from a repository until it is included. Demo data keeps working: the seeded repos are marked `source='demo'`, are shown by default, and are hidden with the **Show demo data** switch once real data exists.
+
+Architecture: the SPA calls the `github-sync` Lambda (`functions/github-sync`, deployed with SAM, Function URL) with the signed-in user's token. The Lambda checks `whoami().is_admin`, then talks to GitHub as the App and writes to the backend as `service_role`. GitHub webhooks hit the same URL at `/webhook` and are authenticated only by the `X-Hub-Signature-256` HMAC. A scheduled run (`rate(6 hours)`) reconciles included repos. Amplify has no documented way to give a backend secret to a SAM Lambda, so the three App secrets live in SSM Parameter Store as SecureString parameters (standard tier, no fixed monthly cost; do not use Secrets Manager). `aws amplifygen3 var set --secret` does not apply to them. See `.kiro/specs/aikido-pr-insights/design.md` section 13.
+
+### 1. Create the GitHub App
+In GitHub, go to Settings > Developer settings > GitHub Apps > New GitHub App (use the organization's settings if the repos belong to an organization):
+- GitHub App name: for example `Aikido PR Insights <your-org>`. The URL slug (`github.com/apps/<slug>`) becomes `GithubAppSlug` below.
+- Homepage URL: `https://aikido-review-tracker.amplify.app`
+- Callback URL: leave empty. Expire user authorization tokens and Request user authorization: off.
+- Setup URL: `https://aikido-review-tracker.amplify.app/` (the site root, not a `#/` route). Enable **Redirect on update**. The app detects `installation_id` in the query string on load and moves to `#/admin`.
+- Webhook: Active. Webhook URL: the Lambda `FunctionUrl` followed by `webhook` (known after step 3; edit it then). Webhook secret: a long random string you generate and keep for step 2.
+- Repository permissions (all Read-only): Pull requests, Issues, Metadata. Contents is not needed.
+- Subscribe to events: Pull request, Pull request review comment, Pull request review thread, Issue comment. The `installation` and `installation_repositories` events are delivered to every App.
+- Where can this GitHub App be installed: Only on this account.
+
+After creating it, note the App ID and generate a private key (a `.pem` file downloads).
+
+### 2. Store the secrets in SSM
+You run these (they write to AWS). Use the region of the Lambda:
+```bash
+export AWS_REGION=us-east-1
+PREFIX=/aikido-pr-insights/production/github
+aws ssm put-parameter --type SecureString --name $PREFIX/app-id --value "<app id>"
+aws ssm put-parameter --type SecureString --name $PREFIX/private-key --value file://key.pem
+aws ssm put-parameter --type SecureString --name $PREFIX/webhook-secret --value "<webhook secret>"
+```
+Delete `key.pem` locally afterwards. Add `--overwrite` to rotate a value.
+
+### 3. Deploy order
+```bash
+aws amplifygen3 deploy --env production                 # backend and migrations
+aws amplifygen3 backend info --env production           # BackendUrl, PublishableKey, BranchArn
+npm run build:function                                  # bundles functions/github-sync/dist/index.mjs
+sam deploy --template-file functions/template.yaml --stack-name aikido-github-sync --capabilities CAPABILITY_IAM \
+  --parameter-overrides BackendUrl=<url> PublishableKey=<key> BranchArn=<arn> GithubAppSlug=<slug>
+aws amplifygen3 var set VITE_GITHUB_SYNC_URL <FunctionUrl> --env production   # FunctionUrl is a stack output
+aws amplifygen3 deploy --env production                 # rebuild the SPA so it knows the Function URL
+```
+Then set the GitHub App webhook URL to `<FunctionUrl>webhook`. Check exact flags with `aws amplifygen3 <subcommand> help`; none of these commands were run here. If the backend was paused (free plan, 7 days idle), resume it with `aws amplifygen3 backend resume` before using Admin.
+
+### 4. Use it
+Sign in as an admin, open **Admin**, press **Connect GitHub**, install the App on the account and return to the app. Press **Sync repository list**, tick the repositories to track, then **Run backfill**. Repos the App can no longer see show "No access" and cannot be included. The bot login pattern (default `aikido`) is set under Settings. Without `VITE_GITHUB_SYNC_URL` the Connect button is disabled and the rest of the app, including demo data, is unaffected. A backfill that runs out of time stops with a "paused" message; run it again to continue.
+
 ## Create users
 
 Sign-up is closed. Create every user. The password needs at least 12 characters (`minPasswordLength`):
@@ -127,7 +171,7 @@ The last query confirms that `twoFactorEnabled` exists on `auth."user"`. The app
 
 ## Unverified
 
-Not run in this environment: any deploy, sign-in and MFA in a browser against a real or local backend, seed on a deployed database, the public URL smoke test, dark theme and 360 px layouts in a real browser, and the commands in the Deploy, Create users, Seed and Verify sections. The GitHub ingestion (webhook and scheduled sync) is not implemented; see `.kiro/specs/aikido-pr-insights/design.md`.
+Not run in this environment: any deploy, sign-in and MFA in a browser against a real or local backend, seed on a deployed database, the public URL smoke test, dark theme and 360 px layouts in a real browser, and the commands in the Deploy, Create users, Seed and Verify sections. The GitHub sync (see "GitHub sync") ran only against mocked GitHub responses and the local backend: no real GitHub App, SigV4 writes to a deployed backend, SAM deploy, Function URL CORS, real bot login or browser run of the Admin screen with TOTP was done.
 
 ## Pending decision: judge access
 
