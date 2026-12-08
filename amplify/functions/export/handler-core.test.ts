@@ -46,6 +46,13 @@ describe('runExport (dependencias simuladas; no probado contra S3/AppSync reales
       createdAt: '2025-02-03T10:00:00.000Z',
     });
   });
+  it('sin auditoría no se entrega URL ni se sube el CSV', async () => {
+    const deps = makeDeps();
+    deps.writeAudit.mockRejectedValueOnce(new Error('audit down'));
+    await expect(runExport(event(['viewer']), deps)).rejects.toThrow('audit down');
+    expect(deps.putObject).not.toHaveBeenCalled();
+    expect(deps.presign).not.toHaveBeenCalled();
+  });
   it('pasa los filtros a la carga y descarta claves desconocidas', async () => {
     const deps = makeDeps();
     await runExport(event(['viewer'], '{"severity":"alta","evil":1}'), deps);

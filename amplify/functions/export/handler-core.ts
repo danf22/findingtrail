@@ -65,8 +65,9 @@ export async function runExport(event: ExportEvent, deps: ExportDeps): Promise<E
   const rows = await deps.listRows(filters);
   const now = deps.now();
   const key = `exports/${now.toISOString().slice(0, 10)}/${deps.randomId()}.csv`;
+  // La auditoría va primero: si falla, no se sube el CSV ni se entrega URL.
+  await deps.writeAudit({ user, action: 'export', params: JSON.stringify(filters), createdAt: now.toISOString() });
   await deps.putObject(key, buildCsv(rows));
   const url = await deps.presign(key, URL_EXPIRES_IN_SECONDS);
-  await deps.writeAudit({ user, action: 'export', params: JSON.stringify(filters), createdAt: now.toISOString() });
   return { url, expiresInSeconds: URL_EXPIRES_IN_SECONDS, rows: rows.length };
 }

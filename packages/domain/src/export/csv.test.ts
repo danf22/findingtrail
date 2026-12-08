@@ -43,6 +43,13 @@ describe('buildCsv', () => {
     expect(lines(buildCsv([withBody('=HYPERLINK("x")')]))[1]).toContain(`"'=HYPERLINK(""x"")"`);
     expect(lines(buildCsv([withBody('x', '=evil')]))[1]).toContain(",'=evil,");
   });
+  it('neutraliza fórmulas precedidas de espacios, tab o CR', () => {
+    for (const p of ['  =1+1', ' +1', '\t=cmd', '\r=cmd', ' \t -1', '\n@a', '\u0001=x']) {
+      expect(neutralizeCell(p)).toBe(`'${p}`);
+    }
+    expect(neutralizeCell('  texto = normal')).toBe('  texto = normal');
+    expect(lines(buildCsv([withBody('  =HYPERLINK("x")')]))[1]).toContain(`"'  =HYPERLINK(""x"")"`);
+  });
   it('escapa comillas y saltos de línea', () => {
     const csv = buildCsv([withBody('a "b"\nc,d')]);
     expect(csv).toContain('"a ""b""\nc,d"');

@@ -23,7 +23,8 @@ const BOM = '\uFEFF';
 
 /** Neutraliza fórmulas de hoja de cálculo (CSV injection) con un apóstrofo inicial. */
 export function neutralizeCell(value: string): string {
-  return /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
+  // Tab/CR iniciales, o un disparador (= + - @) tras espacios/caracteres de control.
+  return /^[\t\r]|^[\s\u0000-\u001f]*[=+\-@]/.test(value) ? `'${value}` : value;
 }
 
 /** Escapa una celda según RFC 4180. */
