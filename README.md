@@ -28,6 +28,15 @@ Estas acciones requieren al usuario (cuenta AWS, GitHub y Builder Center) y no e
 - [ ] 1.3 Desplegar en Amplify Hosting: conectar el repo en la consola de Amplify; `amplify.yml` ya está incluido. Anotar la URL pública.
 - [ ] 1.4 Etiquetar el proyecto en Builder Center con `#workplace-efficiency`.
 
+## Modo demo y usuario viewer para judges
+- `seed-demo` (función de Amplify) carga un dataset sintético (4 repos, ~40 PRs, ~200 hilos) y activa `AppConfig.demoMode = true`. Invócala una vez tras el despliegue (consola de Lambda, función `seed-demo`). Es idempotente.
+- El pool de Cognito no permite auto-registro. El usuario demo se crea a mano (acción manual, requiere credenciales AWS):
+  1. Crear el usuario: `aws cognito-idp admin-create-user --user-pool-id <POOL_ID> --username judges@example.com --user-attributes Name=email,Value=judges@example.com Name=email_verified,Value=true --message-action SUPPRESS` (o desde la consola de Cognito).
+  2. Fijar contraseña: `aws cognito-idp admin-set-user-password --user-pool-id <POOL_ID> --username judges@example.com --password '<CONTRASEÑA>' --permanent`.
+  3. Añadir al grupo: `aws cognito-idp admin-add-user-to-group --user-pool-id <POOL_ID> --username judges@example.com --group-name viewer`.
+- MFA (TOTP): en el primer inicio de sesión la app pide registrar un autenticador (app TOTP). Para que los judges puedan entrar, hay que compartir el secreto TOTP o registrarlo antes y documentar el procedimiento aquí.
+- El modo de MFA vive solo en `amplify/auth/mfa-config.ts` (`MFA_MODE = 'REQUIRED'`).
+
 ## Decisión pendiente
 
 Acceso de los judges con MFA obligatorio: documentar TOTP o relajar MFA solo en modo demo. Hasta decidir, MFA queda obligatorio.
