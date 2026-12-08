@@ -1,8 +1,24 @@
+import { AppShell } from './ui/AppShell';
+import { AuthGate } from './ui/AuthGate';
+import { Explorer } from './ui/Explorer';
+import { useRoute } from './ui/router';
+import { ThreadDetail } from './ui/ThreadDetail';
+import './styles.css';
 export default function App() {
+  const route = useRoute();
   return (
-    <main>
-      <h1>Aikido PR Insights</h1>
-      <p>Métricas y hallazgos de las revisiones de Aikido en tus pull requests.</p>
-    </main>
+    <AuthGate>
+      {(signOut) => (
+        <AppShell active={route.name === 'metrics' ? 'metrics' : 'list'} signOut={signOut}>
+          {route.name === 'thread' ? (
+            <ThreadDetail key={route.id} id={route.id} back={route.back} />
+          ) : route.name === 'metrics' ? (
+            <p>Métricas próximamente.</p>
+          ) : (
+            <Explorer filters={route.filters} />
+          )}
+        </AppShell>
+      )}
+    </AuthGate>
   );
 }
