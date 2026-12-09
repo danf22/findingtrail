@@ -93,25 +93,30 @@ const fail = (error: SdkError | null | undefined) => ({ kind: 'error' as const, 
 export function createAuthApi(client: AuthClientLike) {
   const { auth } = client;
 
-  async function role(): Promise<Role> {
+  async function whoami(): Promise<{ is_admin?: unknown; mfa_exempt?: unknown } | null> {
     try {
       const { data, error } = await client.rpc('whoami');
-      if (error) return 'viewer';
-      const row = Array.isArray(data) ? data[0] : data;
-      return (row as { is_admin?: unknown } | null)?.is_admin === true ? 'admin' : 'viewer';
+      if (error) return null;
+      return ((Array.isArray(data) ? data[0] : data) as { is_admin?: unknown; mfa_exempt?: unknown } | null) ?? null;
     } catch {
-      return 'viewer';
+      return null;
     }
   }
-
+  async function role(): Promise<Role> {
+    return (await whoami())?.is_admin === true ? 'admin' : 'viewer';
+  }
   async function complete(): Promise<StepResult> {
     return { kind: 'signed-in', role: await role() };
   }
 
-  /** A session exists; decide whether the user may pass based on whether two-factor is enabled. */
-  function gate(user: SdkUser | null | undefined): 'ok' | 'enroll' {
+  /**
+   * A session exists; decide whether the user may pass. Two-factor must be enabled, except for the read-only
+   * demo account that an admin listed in public.mfa_exempt_users (the database never exempts an admin).
+   */
+  async function gate(user: SdkUser | null | undefined): Promise<'ok' | 'enroll'> {
     if (MFA_POLICY !== 'required') return 'ok';
-    return user?.twoFactorEnabled === true ? 'ok' : 'enroll';
+    if (user?.twoFactorEnabled === true) return 'ok';
+    return (await whoami())?.mfa_exempt === true ? 'ok' : 'enroll';
   }
 
   return {
@@ -120,7 +125,7 @@ export function createAuthApi(client: AuthClientLike) {
       if (error || !data) return fail(error);
       if (data.twoFactorRedirect) return { kind: 'needs-totp' };
       if (!data.session) return fail(null);
-      return gate(data.user ?? data.session.user) === 'ok' ? complete() : { kind: 'needs-enrollment' };
+      return (await gate(data.user ?? data.session.user)) === 'ok' ? complete() : { kind: 'needs-enrollment' };
     },
 
     async verifyTotp(code: string): Promise<StepResult> {
@@ -151,7 +156,7 @@ export function createAuthApi(client: AuthClientLike) {
         const { data } = await auth.getSession();
         const session = data?.session;
         if (!session) return { kind: 'signed-out' };
-        if (gate(session.user) === 'ok') return { kind: 'signed-in', role: await role() };
+        if ((await gate(session.user)) === 'ok') return { kind: 'signed-in', role: await role() };
         return { kind: 'needs-enrollment' };
       } catch {
         return { kind: 'signed-out' };

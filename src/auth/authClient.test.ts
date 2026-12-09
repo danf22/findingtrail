@@ -5,10 +5,20 @@ import { createFakeAuthClient } from './fakeAuthClient';
 const users = [
   { email: 'mfa@x.io', password: 'right-password-1', mfa: true, admin: true },
   { email: 'plain@x.io', password: 'right-password-2', mfa: false },
+  { email: 'judge@x.io', password: 'right-password-4', mfa: false, mfaExempt: true },
+  { email: 'exempt-admin@x.io', password: 'right-password-5', mfa: false, mfaExempt: true, admin: true },
   { email: 'locked@x.io', password: 'right-password-3', mfa: true, signInError: { code: 'ACCOUNT_TEMPORARILY_LOCKED', status: 403, retryAfter: 300 } },
 ];
 
 describe('createAuthApi', () => {
+  it('lets the MFA-exempt demo account in as a viewer without enrollment', async () => {
+    const api = createAuthApi(createFakeAuthClient(users.map((u) => ({ ...u }))).client);
+    expect(await api.signIn('judge@x.io', 'right-password-4')).toEqual({ kind: 'signed-in', role: 'viewer' });
+  });
+  it('never exempts an admin from MFA enrollment', async () => {
+    const api = createAuthApi(createFakeAuthClient(users.map((u) => ({ ...u }))).client);
+    expect(await api.signIn('exempt-admin@x.io', 'right-password-5')).toEqual({ kind: 'needs-enrollment' });
+  });
   it('asks for a TOTP code, then signs in with the admin role', async () => {
     const api = createAuthApi(createFakeAuthClient(users.map((u) => ({ ...u }))).client);
     expect(await api.signIn('mfa@x.io', 'right-password-1')).toEqual({ kind: 'needs-totp' });
