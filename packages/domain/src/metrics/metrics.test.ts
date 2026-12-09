@@ -130,3 +130,38 @@ describe('buildBacklog', () => {
     expect([...dates].sort()).toEqual(dates);
   });
 });
+
+describe('zen_update threads are not security findings', () => {
+  const zenRows: ThreadRow[] = rows.slice(0, 3).map((r, i) => ({
+    ...r,
+    thread: { ...r.thread, id: `zen-${i}`, findingType: 'zen_update', severity: 'info', resolved: false, firstDevReplyAt: null },
+    pr: r.pr ? { ...r.pr, mergedWithOpenFinding: true } : r.pr,
+  }));
+  const all = [...rows, ...zenRows];
+  const snaps = buildSnapshots(all.map((r) => r.thread));
+  it('are left out of totals, breakdowns and trend, but stay filterable by type', () => {
+    const before = aggregateSnapshots(snapshots);
+    const agg = aggregateSnapshots(snaps);
+    expect(agg.total.count).toBe(before.total.count);
+    for (const list of [agg.byType, agg.bySeverity, agg.byRepo, agg.trend]) {
+      expect(list.reduce((n, b) => n + b.count, 0)).toBe(agg.total.count);
+    }
+    expect(agg.byType.some((b) => b.key === 'zen_update')).toBe(false);
+    expect(applyFilters(all, { type: 'zen_update' })).toHaveLength(3);
+  });
+  it('keep drill-downs consistent with the displayed numbers', () => {
+    const agg = aggregateSnapshots(snaps);
+    const counted = (f: ThreadFilters) => applyFilters(all, f).length;
+    expect(counted(agg.total.drillDown)).toBe(agg.total.count);
+    for (const b of [...agg.byType, ...agg.bySeverity, ...agg.byRepo, ...agg.trend]) expect(counted(b.drillDown)).toBe(b.count);
+    const backlog = buildBacklog(all, {}, 10_000);
+    expect(backlog.items.some((r) => r.thread.findingType === 'zen_update')).toBe(false);
+    expect(counted(backlog.drillDown)).toBe(backlog.count);
+    expect(backlog.count).toBe(buildBacklog(rows, {}, 10_000).count);
+    const merged = buildMergedWithOpenFinding(all);
+    expect(merged.count).toBe(buildMergedWithOpenFinding(rows).count);
+    expect(counted(merged.drillDown)).toBe(merged.count);
+    for (const b of topRepos(all)) expect(counted(b.drillDown)).toBe(b.count);
+    expect(topRepos(all)).toEqual(topRepos(rows));
+  });
+});

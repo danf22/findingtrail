@@ -5,6 +5,7 @@ export const SEVERITY_LABEL: Record<Severity, string> = {
   high: 'High',
   medium: 'Medium',
   low: 'Low',
+  info: 'Informational',
   unknown: 'Unknown',
 };
 export const SEVERITIES = Object.keys(SEVERITY_LABEL) as Severity[];
@@ -19,6 +20,7 @@ export const TYPE_LABEL: Record<string, string> = {
   licenses: 'Licenses',
   code_quality: 'Code quality',
   autofix: 'AutoFix',
+  zen_update: 'Zen update',
   unknown: 'Unknown',
 };
 export const typeLabel = (t: string) => TYPE_LABEL[t] ?? t;

@@ -23,16 +23,19 @@
   --sev-medium: #a16207;
   --sev-low: #16a34a;
   --sev-unknown: #64748b;
+  --sev-info: #6b7280;
   --sev-critical-soft: #fde8e8;
   --sev-high-soft: #ffedd5;
   --sev-medium-soft: #fef3c7;
   --sev-low-soft: #dcfce7;
   --sev-unknown-soft: #e2e8f0;
+  --sev-info-soft: #e5e7eb;
   --sev-critical-text: #9b1c1c;
   --sev-high-text: #9a3412;
   --sev-medium-text: #854d0e;
   --sev-low-text: #166534;
   --sev-unknown-text: #475569;
+  --sev-info-text: #4b5563;
 
   --ok: #166534;
   --ok-soft: #dcfce7;
@@ -88,16 +91,19 @@
   --sev-medium: #facc15;
   --sev-low: #4ade80;
   --sev-unknown: #94a3b8;
+  --sev-info: #9ca3af;
   --sev-critical-soft: #4a1717;
   --sev-high-soft: #4a2409;
   --sev-medium-soft: #3d3207;
   --sev-low-soft: #0f3a21;
   --sev-unknown-soft: #2b3750;
+  --sev-info-soft: #2f3541;
   --sev-critical-text: #fca5a5;
   --sev-high-text: #fdba74;
   --sev-medium-text: #fde047;
   --sev-low-text: #86efac;
   --sev-unknown-text: #cbd5e1;
+  --sev-info-text: #d1d5db;
 
   --ok: #86efac;
   --ok-soft: #0f3a21;

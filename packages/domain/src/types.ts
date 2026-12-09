@@ -1,5 +1,5 @@
 export type AuthorRole = 'aikido' | 'dev' | 'other_bot';
-export type Severity = 'critical' | 'high' | 'medium' | 'low' | 'unknown';
+export type Severity = 'critical' | 'high' | 'medium' | 'low' | 'info' | 'unknown';
 /** Finding type: a value configurable through rules, or 'unknown'. */
 export type FindingType = string;
 export type ThreadKind = 'inline' | 'conversation';
@@ -49,7 +49,7 @@ export interface FindingRule<T extends string> {
 
 export interface ParserRules {
   types: FindingRule<string>[];
-  severities: FindingRule<Exclude<Severity, 'unknown'>>[];
+  severities: FindingRule<Exclude<Severity, 'unknown' | 'info'>>[];
 }
 
 export interface ParsedFinding {

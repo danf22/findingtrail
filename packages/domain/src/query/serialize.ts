@@ -1,8 +1,8 @@
 import type { Severity } from '../types';
 import type { ThreadFilters } from './types';
 const STRING_KEYS = ['repo', 'from', 'to', 'type', 'prAuthor', 'devResponder', 'text'] as const;
-const BOOL_KEYS = ['resolved', 'hasDevReply', 'mergedWithOpenFinding'] as const;
-const SEVERITIES: Severity[] = ['critical', 'high', 'medium', 'low', 'unknown'];
+const BOOL_KEYS = ['resolved', 'hasDevReply', 'mergedWithOpenFinding', 'findingsOnly'] as const;
+const SEVERITIES: Severity[] = ['critical', 'high', 'medium', 'low', 'info', 'unknown'];
 const PR_STATES = ['open', 'merged', 'closed'] as const;
 /** Serializes filters to a query string (without the leading ?) so a drill-down is a link. */
 export function filtersToSearch(f: ThreadFilters): string {

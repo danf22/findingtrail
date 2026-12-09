@@ -65,6 +65,8 @@ export interface ThreadFilters {
   text?: string;
   /** Open threads of merged PRs with an open finding. */
   mergedWithOpenFinding?: boolean;
+  /** Excludes `zen_update` threads, which are not security findings. Dashboard metrics and their drill-downs set it. */
+  findingsOnly?: boolean;
   /** PR number (together with repo). */
   pr?: number;
 }

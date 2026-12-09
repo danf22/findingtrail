@@ -59,6 +59,7 @@ button:disabled { cursor: not-allowed; opacity: 0.55; }
 .sev-high { background: var(--sev-high-soft); color: var(--sev-high-text); }
 .sev-medium { background: var(--sev-medium-soft); color: var(--sev-medium-text); }
 .sev-low { background: var(--sev-low-soft); color: var(--sev-low-text); }
+.sev-info { background: var(--sev-info-soft); color: var(--sev-info-text); }
 .sev-unknown { background: var(--sev-unknown-soft); color: var(--sev-unknown-text); }
 .type-chip { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); font-weight: 600; }
 .pill-ok { background: var(--ok-soft); color: var(--ok); }

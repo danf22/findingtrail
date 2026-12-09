@@ -114,11 +114,31 @@ describe('AutoFix severity from the PR description', () => {
   });
   it('prefers the title, and stays unknown when neither gives a level', () => {
     expect(withPrTitleSeverity(autofix, '[Aikido] Fix 1 critical issue in cross-spawn', body).severity).toBe('critical');
-    expect(withPrTitleSeverity(autofix, '[Aikido] Update Zen firewall to 1.8.45', 'Updates the firewall.').severity).toBe('unknown');
+    expect(withPrTitleSeverity(autofix, '[Aikido] Bump something', 'Updates the firewall.').severity).toBe('unknown');
     expect(severityFromPrBody(null)).toBeNull();
   });
   it('does not change findings that already have a severity or are not AutoFix', () => {
     expect(withPrTitleSeverity({ type: 'autofix', severity: 'low' }, null, body).severity).toBe('low');
     expect(withPrTitleSeverity({ type: 'sast', severity: 'unknown' }, null, body).severity).toBe('unknown');
+  });
+});
+
+describe('Zen firewall update PRs', () => {
+  // Real text of the conversation comment on danf22/SanantonioAWS PRs #67-#70.
+  const comment =
+    "Aikido's automated cron job opened a newer AutoFix. It updates Aikido Zen to the latest release: [\\[Aikido\\] Update Zen firewall to 1.9.0](https://github.com/o/r/pull/70)";
+  it('parses the comment as zen_update with informational severity, ahead of autofix', () => {
+    expect(parseFinding(comment)).toEqual({ type: 'zen_update', severity: 'info' });
+    expect(parseFinding('[Aikido] Update Zen firewall to 1.8.46')).toEqual({ type: 'zen_update', severity: 'info' });
+  });
+  it('turns an autofix finding into zen_update from the PR title', () => {
+    const autofix = { type: 'autofix', severity: 'unknown' as const };
+    expect(withPrTitleSeverity(autofix, '[Aikido] Update Zen firewall to 1.8.46', 'Updates @aikidosec/firewall.')).toEqual({
+      type: 'zen_update',
+      severity: 'info',
+    });
+  });
+  it('keeps regular AutoFix comments as autofix', () => {
+    expect(parseFinding("Aikido's automated cron job opened a newer AutoFix. It fixes the same vulnerabilities: [\\[Aikido\\] Fix 12 security issues in x](https://github.com/o/r/pull/56)").type).toBe('autofix');
   });
 });

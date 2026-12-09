@@ -46,7 +46,7 @@ const buckets = (counts: Record<string, number>, make: (key: string) => ThreadFi
     .map(([key, count]) => ({ key, count, drillDown: make(key) }))
     .sort((a, b) => b.count - a.count || a.key.localeCompare(b.key));
 export function effectiveFilters(range: { repo?: string; from?: string; to?: string }): ThreadFilters {
-  const f: ThreadFilters = {};
+  const f: ThreadFilters = { findingsOnly: true };
   if (range.repo) f.repo = range.repo;
   if (range.from) f.from = weekRange(isoWeekKey(range.from)).from;
   if (range.to) f.to = weekRange(isoWeekKey(range.to)).to;

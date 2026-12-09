@@ -92,7 +92,7 @@ const REPO_NAMES = [
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 
-const SEVERITY_WORD: Record<Exclude<Severity, 'unknown'>, string> = {
+const SEVERITY_WORD: Record<Exclude<Severity, 'unknown' | 'info'>, string> = {
   critical: 'Critical',
   high: 'High',
   medium: 'Medium',

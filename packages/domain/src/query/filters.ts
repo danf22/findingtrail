@@ -1,4 +1,5 @@
 import { maskSecrets } from '../masking';
+import { ZEN_UPDATE_TYPE } from '../parser';
 import { isResolvable, type ThreadFilters, type ThreadRow } from './types';
 /** Searches the already-masked body, the path, the type and the PR title. */
 export function searchText(row: ThreadRow, text: string): boolean {
@@ -21,6 +22,7 @@ export function matchesFilters(row: ThreadRow, f: ThreadFilters): boolean {
   if (f.from && day < f.from) return false;
   if (f.to && day > f.to) return false;
   if (f.type !== undefined && t.findingType !== f.type) return false;
+  if (f.findingsOnly && t.findingType === ZEN_UPDATE_TYPE) return false;
   if (f.severity !== undefined && t.severity !== f.severity) return false;
   if (f.resolved !== undefined && (!isResolvable(t) || t.resolved !== f.resolved)) return false;
   if (f.hasDevReply !== undefined && (t.firstDevReplyAt !== null) !== f.hasDevReply) return false;

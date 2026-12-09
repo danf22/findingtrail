@@ -32,6 +32,12 @@ export const DEFAULT_PARSER_RULES: ParserRules = {
 };
 /** Explicit severity label, as in `- high severity`. It wins over words found in the description. */
 const SEVERITY_LABEL = /\b(critical|high|medium|low)\s+severity\b/i;
+/** Finding type of Aikido Zen firewall update PRs: routine upgrades, not security findings. */
+export const ZEN_UPDATE_TYPE = 'zen_update';
+/** Comment text of a Zen update PR. Checked before the configurable rules so it wins over AutoFix. */
+const ZEN_UPDATE = /updates aikido zen|update zen firewall/i;
+/** Title of a Zen update PR, as in "[Aikido] Update Zen firewall to 1.8.46". */
+const ZEN_UPDATE_TITLE = /\bupdate zen firewall\b/i;
 /** Files that hold infrastructure as code. */
 const IAC_PATH = /(\.tf|\.tfvars|\.hcl|dockerfile|\.ya?ml|\.template\.json|\.bicep)$/i;
 /** Aikido findings open with a bold title; AI code review comments do not. */
@@ -57,6 +63,7 @@ export function parseFinding(
 ): ParsedFinding {
   const text = typeof body === 'string' ? body : '';
   const label = SEVERITY_LABEL.exec(text)?.[1]?.toLowerCase() as Severity | undefined;
+  if (ZEN_UPDATE.test(text)) return { type: ZEN_UPDATE_TYPE, severity: 'info' };
   let type = firstMatch(text, rules.types);
   if (!type && path && IAC_PATH.test(path)) type = 'iac';
   if (!type && text.trim() !== '' && !HAS_TITLE.test(text)) type = 'code_quality';
@@ -86,7 +93,7 @@ export function severityFromPrBody(body: string | null | undefined): Severity | 
   return best === null ? null : RANK[best]!;
 }
 /**
- * For AutoFix findings whose comment gives no severity, falls back to the severity in the PR
+ * AutoFix findings on a Zen update PR become `zen_update`. For other AutoFix findings whose comment gives no severity, falls back to the severity in the PR
  * title, then to the highest severity in the PR description's CVE table.
  */
 export function withPrTitleSeverity(
@@ -94,6 +101,9 @@ export function withPrTitleSeverity(
   prTitle: string | null | undefined,
   prBody?: string | null,
 ): ParsedFinding {
+  if (finding.type === 'autofix' && typeof prTitle === 'string' && ZEN_UPDATE_TITLE.test(prTitle)) {
+    return { type: ZEN_UPDATE_TYPE, severity: 'info' };
+  }
   if (finding.type !== 'autofix' || finding.severity !== 'unknown') return finding;
   const fromPr = severityFromPrTitle(prTitle) ?? severityFromPrBody(prBody);
   return fromPr ? { ...finding, severity: fromPr } : finding;

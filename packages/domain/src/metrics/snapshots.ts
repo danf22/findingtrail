@@ -1,4 +1,5 @@
 import { isResolvable, type RowPullRequest, type RowThread } from '../query/types';
+import { ZEN_UPDATE_TYPE } from '../parser';
 import { isoWeekKey } from './weeks';
 export interface MetricsSnapshot {
   repo: string;
@@ -15,10 +16,11 @@ export interface MetricsSnapshot {
   /** Milliseconds from the first comment to resolution. */
   resolutionDurations: number[];
 }
-/** One snapshot per repo and ISO week of thread creation. `prs` is reserved for future per-PR metrics. */
+/** One snapshot per repo and ISO week of thread creation. `zen_update` threads are skipped: they are not security findings. `prs` is reserved for future per-PR metrics. */
 export function buildSnapshots(threads: RowThread[], _prs: RowPullRequest[] = []): MetricsSnapshot[] {
   const map = new Map<string, MetricsSnapshot>();
   for (const t of threads) {
+    if (t.findingType === ZEN_UPDATE_TYPE) continue;
     const weekKey = isoWeekKey(t.createdAt);
     const key = `${t.repo}|${weekKey}`;
     let s = map.get(key);

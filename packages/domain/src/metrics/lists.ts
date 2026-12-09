@@ -1,7 +1,7 @@
 import { applyFilters } from '../query/filters';
 import type { ThreadFilters, ThreadRow } from '../query/types';
 import type { Bucket } from './aggregate';
-const SEVERITY_RANK: Record<string, number> = { critical: 0, high: 1, medium: 2, low: 3, unknown: 4 };
+const SEVERITY_RANK: Record<string, number> = { critical: 0, high: 1, medium: 2, low: 3, info: 4, unknown: 5 };
 export interface BacklogList {
   count: number;
   drillDown: ThreadFilters;
@@ -10,7 +10,7 @@ export interface BacklogList {
 }
 /** Open threads without a dev reply. */
 export function buildBacklog(rows: ThreadRow[], base: ThreadFilters = {}, limit = 10): BacklogList {
-  const drillDown: ThreadFilters = { ...base, resolved: false, hasDevReply: false };
+  const drillDown: ThreadFilters = { ...base, findingsOnly: true, resolved: false, hasDevReply: false };
   const all = applyFilters(rows, drillDown).sort(
     (a, b) =>
       a.thread.createdAt.localeCompare(b.thread.createdAt) ||
@@ -33,7 +33,7 @@ export interface MergedOpenList {
   prs: MergedOpenPr[];
 }
 export function buildMergedWithOpenFinding(rows: ThreadRow[], base: ThreadFilters = {}): MergedOpenList {
-  const drillDown: ThreadFilters = { ...base, mergedWithOpenFinding: true };
+  const drillDown: ThreadFilters = { ...base, findingsOnly: true, mergedWithOpenFinding: true };
   const matched = applyFilters(rows, drillDown);
   const byPr = new Map<string, MergedOpenPr>();
   for (const r of matched) {
@@ -69,11 +69,11 @@ export function topDevs(rows: ThreadRow[], base: ThreadFilters = {}, limit = 5):
 /** Repos with the most open threads. */
 export function topRepos(rows: ThreadRow[], base: ThreadFilters = {}, limit = 5): Bucket[] {
   const counts = new Map<string, number>();
-  for (const r of applyFilters(rows, { ...base, resolved: false })) {
+  for (const r of applyFilters(rows, { ...base, findingsOnly: true, resolved: false })) {
     counts.set(r.thread.repo, (counts.get(r.thread.repo) ?? 0) + 1);
   }
   return [...counts.entries()]
-    .map(([key, count]) => ({ key, count, drillDown: { ...base, repo: key, resolved: false } }))
+    .map(([key, count]) => ({ key, count, drillDown: { ...base, findingsOnly: true, repo: key, resolved: false } }))
     .sort((a, b) => b.count - a.count || a.key.localeCompare(b.key))
     .slice(0, limit);
 }
