@@ -498,3 +498,85 @@ describe('chat API (demo source)', () => {
     expect(await s.chat!.listConversations()).toEqual([]);
   });
 });
+const SPEC = { version: 1, widgets: [{ id: 'age', type: 'backlog_age' }] };
+const dashRow = (id: string, owner: string, extra: Record<string, unknown> = {}) => ({
+  id,
+  owner_id: owner,
+  title: `Dashboard ${id}`,
+  spec: SPEC,
+  published: false,
+  published_at: null,
+  created_at: '2026-01-01T00:00:00.000Z',
+  updated_at: '2026-01-02T00:00:00.000Z',
+  ...extra,
+});
+describe('dashboards API (backend source, fake client)', () => {
+  const make = (opts: Parameters<typeof fakeBackendClient>[1] = {}) => {
+    const fake = fakeBackendClient(ds, opts);
+    const s = createBackendSource(fake.client, { url: '', getToken: async () => null, getUserId: async () => 'user-a' });
+    return { fake, api: s.dashboards! };
+  };
+  it('lists own and published dashboards newest first and marks the own ones', async () => {
+    const { fake, api } = make();
+    fake.tables.dashboards.push(
+      dashRow('1', 'user-a', { updated_at: '2026-01-02T00:00:00.000Z' }),
+      dashRow('2', 'user-b', { published: true, published_at: '2026-01-05T00:00:00.000Z', updated_at: '2026-01-05T00:00:00.000Z' }),
+    );
+    const list = await api.list();
+    expect(list.map((d) => [d.id, d.mine, d.published])).toEqual([['2', false, true], ['1', true, false]]);
+    expect(api.sample).toBe(false);
+  });
+  it('drops rows whose stored spec is invalid', async () => {
+    const { fake, api } = make();
+    fake.tables.dashboards.push(dashRow('ok', 'user-a'), dashRow('bad', 'user-a', { spec: { version: 1, widgets: [{ id: 'x', type: 'nope' }] } }));
+    expect((await api.list()).map((d) => d.id)).toEqual(['ok']);
+  });
+  it('creates with a generated id, the signed-in owner and no published flag', async () => {
+    const { fake, api } = make();
+    const saved = await api.create({ title: 'My view', spec: SPEC as never });
+    const insert = fake.inserts.at(-1)!;
+    expect(insert.table).toBe('dashboards');
+    expect(insert.values).toEqual({ id: saved.id, owner_id: 'user-a', title: 'My view', spec: expect.any(Object) });
+    expect(insert.values.id).toMatch(/^[0-9a-f-]{36}$/);
+    expect(insert.values).not.toHaveProperty('published');
+    expect(saved).toMatchObject({ mine: true, published: false });
+  });
+  it('rejects an invalid draft before writing', async () => {
+    const { fake, api } = make();
+    await expect(api.create({ title: '', spec: SPEC as never })).rejects.toThrow('Could not save the dashboard.');
+    expect(fake.inserts).toHaveLength(0);
+  });
+  it('maps the cap and permission errors to fixed messages', async () => {
+    await expect(make({ failInsert: { code: '54000' } }).api.create({ title: 'x', spec: SPEC as never })).rejects.toThrow(
+      'You reached the limit of 20 dashboards. Delete one first.',
+    );
+    await expect(make({ failInsert: { code: '42501' } }).api.create({ title: 'x', spec: SPEC as never })).rejects.toThrow('You do not have permission to do that.');
+    await expect(make({ failInsert: { code: 'XX000' } }).api.create({ title: 'x', spec: SPEC as never })).rejects.toThrow('Could not save the dashboard.');
+  });
+  it('updates, deletes and publishes by id and sends only the changed columns', async () => {
+    const { fake, api } = make();
+    await api.update('d1', { title: 'Renamed' });
+    expect(fake.updates.at(-1)).toEqual({ table: 'dashboards', values: { title: 'Renamed' }, eqs: [['id', 'd1']] });
+    await api.setPublished('d1', true);
+    expect(fake.updates.at(-1)).toEqual({ table: 'dashboards', values: { published: true }, eqs: [['id', 'd1']] });
+    await api.setPublished('d1', false);
+    expect(fake.rpcArgs.at(-1)).toEqual({ fn: 'unpublish_dashboard', args: { p_id: 'd1' } });
+    await api.remove('d1');
+    expect(fake.deletes.at(-1)).toEqual({ table: 'dashboards', eqs: [['id', 'd1']] });
+  });
+});
+describe('dashboards API (demo source)', () => {
+  it('saves in memory, publishes and enforces the cap of 20', async () => {
+    const api = createDemoSource().dashboards!;
+    expect(api.sample).toBe(true);
+    expect(await api.list()).toEqual([]);
+    const first = await api.create({ title: 'One', spec: SPEC as never });
+    await api.update(first.id, { title: 'Uno' });
+    await api.setPublished(first.id, true);
+    expect(await api.list()).toMatchObject([{ id: first.id, title: 'Uno', published: true, mine: true }]);
+    for (let i = 1; i < 20; i++) await api.create({ title: `D${i}`, spec: SPEC as never });
+    await expect(api.create({ title: 'Too many', spec: SPEC as never })).rejects.toThrow('You reached the limit of 20 dashboards. Delete one first.');
+    await api.remove(first.id);
+    expect(await api.list()).toHaveLength(19);
+  });
+});

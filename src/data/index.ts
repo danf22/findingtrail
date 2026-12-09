@@ -20,5 +20,9 @@ export async function createDefaultSource(): Promise<DataSource> {
       const { data } = await client.auth.getSession();
       return (data?.session as { access_token?: string } | null | undefined)?.access_token ?? null;
     },
+    async getUserId() {
+      const { data } = await client.auth.getSession();
+      return (data?.session as { user?: { id?: string } } | null | undefined)?.user?.id ?? null;
+    },
   });
 }

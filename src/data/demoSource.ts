@@ -2,6 +2,8 @@ import {
   DEFAULT_AI_MAX_TOKENS,
   DEFAULT_CHAT_DAILY_LIMIT,
   MAX_CHAT_DAILY_LIMIT,
+  MAX_DASHBOARDS_PER_USER,
+  parseDashboardDraft,
   MIN_CHAT_DAILY_LIMIT,
   demoChatReply,
   DEFAULT_AI_MODEL_ID,
@@ -22,7 +24,7 @@ import {
 } from '@findingtrail/domain';
 import { quotaMessage } from './chatClient';
 import { createDataSource } from './createDataSource';
-import type { AdminApi, AiSettings, ChatApi, ChatConversation, ChatMessage, DataSource, RepoSetting } from './types';
+import type { AdminApi, AiSettings, ChatApi, ChatConversation, ChatMessage, DashboardsApi, DataSource, RepoSetting, SavedDashboard } from './types';
 
 interface DemoAi {
   classes: Map<string, ReplyClassification>;
@@ -92,6 +94,59 @@ function createDemoChat(rows: () => ThreadRow[], state: DemoChatState): ChatApi 
       conv.updatedAt = done;
       if (reply.followUps.length) onEvent({ type: 'followups', items: reply.followUps });
       onEvent({ type: 'done', messageId: id, usage: { inputTokens: 0, outputTokens: 0, toolCalls: reply.tools.length }, quota: { used: state.used, limit: state.limit } });
+    },
+  };
+}
+/** In-memory dashboards. The demo user acts as an admin so saving and sharing can be tried; the caps match the database. */
+function createDemoDashboards(): DashboardsApi {
+  const items: SavedDashboard[] = [];
+  let counter = 0;
+  const find = (id: string) => items.find((d) => d.id === id);
+  return {
+    sample: true,
+    async list() {
+      return [...items].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt) || b.id.localeCompare(a.id)).map((d) => ({ ...d }));
+    },
+    async create(draft) {
+      const parsed = parseDashboardDraft(draft);
+      if (!parsed.ok) throw new Error('Could not save the dashboard.');
+      if (items.length >= MAX_DASHBOARDS_PER_USER) throw new Error(`You reached the limit of ${MAX_DASHBOARDS_PER_USER} dashboards. Delete one first.`);
+      const now = new Date().toISOString();
+      const saved: SavedDashboard = {
+        id: `demo-dashboard-${++counter}`,
+        ownerId: 'demo-user',
+        title: parsed.draft.title,
+        spec: parsed.draft.spec,
+        published: false,
+        mine: true,
+        createdAt: now,
+        updatedAt: now,
+        publishedAt: null,
+      };
+      items.push(saved);
+      return { ...saved };
+    },
+    async update(id, changes) {
+      const d = find(id);
+      if (!d) return;
+      const title = changes.title ?? d.title;
+      const spec = changes.spec ?? d.spec;
+      const parsed = parseDashboardDraft({ title, spec });
+      if (!parsed.ok) throw new Error('Could not save the dashboard.');
+      d.title = parsed.draft.title;
+      d.spec = parsed.draft.spec;
+      d.updatedAt = new Date().toISOString();
+    },
+    async remove(id) {
+      const i = items.findIndex((d) => d.id === id);
+      if (i >= 0) items.splice(i, 1);
+    },
+    async setPublished(id, published) {
+      const d = find(id);
+      if (!d) return;
+      d.published = published;
+      d.publishedAt = published ? new Date().toISOString() : null;
+      d.updatedAt = new Date().toISOString();
     },
   };
 }
@@ -226,6 +281,7 @@ export function createDemoSource(options: DemoOptions = {}): DataSource {
   return createDataSource({
     mode: 'demo',
     chat: createDemoChat(() => ai.rows(), chat),
+    dashboards: createDemoDashboards(),
     loadRows: async () => ai.rows(),
     loadInsightsRuns: async () => ai.runs.map((r) => ({ ...r })),
     loadSnapshots: async () => [],

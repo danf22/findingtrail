@@ -15,6 +15,7 @@ import type { InsightsReport, InsightsRun, MetricsSnapshot, ReplyClassification,
 
 export { mapThread, mapPullRequest, mapComment };
 import { createChatApi } from './chatClient';
+import { createDashboardsApi } from './dashboardsClient';
 import { createDataSource } from './createDataSource';
 import { isExpiredSessionError, notifySessionExpired } from './sessionExpired';
 import type { AdminApi, AiSettings, DataSource, GuardrailInfo, RepoSetting, SyncRunInfo } from './types';
@@ -31,7 +32,7 @@ export interface QueryLike extends PromiseLike<Result<Rec[]>> {
 }
 /** Subset of the `createClient()` client from @aws-amplifygen3/backend-client-js used by the app; allows injecting a fake. */
 export interface BackendClientLike {
-  from(table: string): { select(columns: string): QueryLike; update(values: Rec): QueryLike; delete(): QueryLike };
+  from(table: string): { select(columns: string): QueryLike; insert(values: Rec): QueryLike; update(values: Rec): QueryLike; delete(): QueryLike };
   rpc(fn: string, args?: Rec): PromiseLike<Result<unknown>>;
 }
 /** Where the admin UI reaches the github-sync Lambda. */
@@ -42,6 +43,8 @@ export interface SyncEndpoint {
   chatUrl?: string;
   /** The signed-in user's access token, or null without a session. */
   getToken(): Promise<string | null>;
+  /** The signed-in user's id (marks which saved dashboards are the user's own); optional. */
+  getUserId?(): Promise<string | null>;
 }
 const PAGE = 1000;
 const LOAD_ERROR = 'Could not load data.';
@@ -351,6 +354,7 @@ export function createBackendSource(client: BackendClientLike, sync?: SyncEndpoi
   return createDataSource({
     mode: 'amplify',
     admin: createAdminApi(client, endpoint),
+    dashboards: createDashboardsApi(client, endpoint.getUserId),
     ...(endpoint.chatUrl ? { chat: createChatApi(client, endpoint) } : {}),
     async loadRepoSources() {
       return (await listAll(client, 'repos', ['full_name'])).map((r) => ({ fullName: str(r.full_name), source: str(r.source, 'github') }));

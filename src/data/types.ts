@@ -1,4 +1,4 @@
-import type { ChatEvent, ChatQuota, InsightsRun, MetricsSnapshot, ReplyLabel, ThreadFilters, ThreadRow, ToolConfig } from '@findingtrail/domain';
+import type { ChatEvent, ChatQuota, DashboardDraft, DashboardSpec, InsightsRun, MetricsSnapshot, ReplyLabel, ThreadFilters, ThreadRow, ToolConfig } from '@findingtrail/domain';
 export type DataMode = 'demo' | 'amplify';
 export interface PageRequest {
   /** Base 0. */
@@ -124,6 +124,30 @@ export interface ChatApi {
    */
   sendMessage(input: ChatSendInput, onEvent: (event: ChatEvent) => void, signal?: AbortSignal): Promise<void>;
 }
+/** A dashboard saved by its owner; `mine` is false for dashboards published by someone else. */
+export interface SavedDashboard {
+  id: string;
+  ownerId: string;
+  title: string;
+  spec: DashboardSpec;
+  published: boolean;
+  mine: boolean;
+  createdAt: string;
+  updatedAt: string;
+  publishedAt: string | null;
+}
+/** Saved dashboards. Ownership, publishing and the per-user cap are enforced by RLS and triggers; errors carry user-facing messages only. */
+export interface DashboardsApi {
+  /** true for the in-memory demo implementation (nothing is stored in a database). */
+  readonly sample: boolean;
+  /** Own dashboards plus published ones, newest first. */
+  list(): Promise<SavedDashboard[]>;
+  create(draft: DashboardDraft): Promise<SavedDashboard>;
+  update(id: string, changes: { title?: string; spec?: DashboardSpec }): Promise<void>;
+  remove(id: string): Promise<void>;
+  /** Admins only. */
+  setPublished(id: string, published: boolean): Promise<void>;
+}
 export interface GuardrailInfo {
   configured: boolean;
   id: string;
@@ -174,6 +198,8 @@ export interface DataSource {
   readonly admin?: AdminApi;
   /** Present when the chat assistant is available (demo mode, or a backend with a chat URL). */
   readonly chat?: ChatApi;
+  /** Present when dashboards can be saved (demo mode, or a signed-in backend). */
+  readonly dashboards?: DashboardsApi;
   listRepos(): Promise<string[]>;
   listThreadRows(filters: ThreadFilters, page: PageRequest): Promise<Page<ThreadRow>>;
   /** All rows matching the filters (dashboard and export). */

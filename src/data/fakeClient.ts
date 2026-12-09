@@ -6,6 +6,8 @@ export interface FakeBackend {
   /** Ordered log of data-API calls: `from:<table>` and `rpc:<name>`. */
   calls: string[];
   rpcArgs: { fn: string; args?: Rec }[];
+  /** Every `insert` call: table and values. */
+  inserts: { table: string; values: Rec }[];
   /** Every `update` call: table, values and the `eq` filters. */
   updates: { table: string; values: Rec; eqs: [string, unknown][] }[];
   /** Every `delete` call: table and the `eq` filters. */
@@ -17,13 +19,14 @@ export interface FakeBackend {
 /** Fake backend client serving a dataset in the database format (snake_case columns). Caps responses at `cap` rows like PostgREST. */
 export function fakeBackendClient(
   ds: DemoDataset,
-  opts: { cap?: number; failList?: boolean; failRpc?: boolean; failUpdate?: boolean; extraComments?: Rec[] } = {},
+  opts: { cap?: number; failList?: boolean; failRpc?: boolean; failUpdate?: boolean; extraComments?: Rec[]; failInsert?: { code: string } } = {},
 ): FakeBackend {
   const cap = opts.cap ?? 1000;
   const calls: string[] = [];
   const rpcArgs: FakeBackend['rpcArgs'] = [];
   const updates: FakeBackend['updates'] = [];
   const deletes: FakeBackend['deletes'] = [];
+  const inserts: FakeBackend['inserts'] = [];
   let maxBlock = 0;
   const tables: Record<string, Rec[]> = {
     repos: ds.repos.map((r) => ({
@@ -87,6 +90,7 @@ export function fakeBackendClient(
     ai_runs: [],
     chat_conversations: [],
     chat_messages: [],
+    dashboards: [],
     app_config: [{ id: 'singleton', demo_mode: true, bot_pattern: 'aikido', tools: ds.appConfig.tools, ai_model_id: null, ai_max_tokens: null, ai_schedule_enabled: false, chat_daily_limit: 30 }],
   };
   const cmp = (a: unknown, b: unknown) => (a! < b! ? -1 : a! > b! ? 1 : 0);
@@ -128,6 +132,22 @@ export function fakeBackendClient(
         calls.push(`from:${table}`);
         return query(table);
       },
+      insert: (values) => {
+        calls.push(`insert:${table}`);
+        inserts.push({ table, values });
+        const run = async () => {
+          if (opts.failInsert) return { data: null, error: { code: opts.failInsert.code, message: 'denied' } };
+          (tables[table] ??= []).push({ ...values });
+          return { data: null, error: null };
+        };
+        const q: QueryLike = {
+          eq: () => q,
+          order: () => q,
+          range: () => q,
+          then: (ok, bad) => run().then(ok, bad),
+        };
+        return q;
+      },
       update: (values) => {
         calls.push(`update:${table}`);
         return query(table, values);
@@ -153,5 +173,5 @@ export function fakeBackendClient(
       return { data: null, error: null };
     },
   };
-  return { client, calls, rpcArgs, updates, deletes, tables, maxBlock: () => maxBlock };
+  return { client, calls, rpcArgs, inserts, updates, deletes, tables, maxBlock: () => maxBlock };
 }
