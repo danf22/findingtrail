@@ -1,0 +1,27 @@
+[
+  {
+    "name": "snyk-passed",
+    "login": "snyk-io[bot]",
+    "body": "### :white_check_mark: **Snyk checks have passed. No issues have been found so far.**\n\n| Status | Scan Engine |  Critical |  High |  Medium |  Low | Total (0) |\n|---|---|---|---|---|---|---|\n| :white_check_mark: | Open Source Security| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/ORG_SLUG/pr-checks/00000000-0000-0000-0000-000000000000?refs=SHA&source=prChecksComment) |"
+  },
+  {
+    "name": "snyk-failed-one-engine",
+    "login": "snyk-io[bot]",
+    "body": "### :no_entry: **Snyk checks have failed. 5 issues have been found so far.**\n\n| Status | Scan Engine |  Critical |  High |  Medium |  Low | Total (5) |\n|---|---|---|---|---|---|---|\n| :no_entry: | Open Source Security| 0 | 3 | 2 | 0 | [ 5 issues](https://app.snyk.io/org/ORG_SLUG/pr-checks/00000000-0000-0000-0000-000000000000?refs=SHA&source=prChecksComment) |"
+  },
+  {
+    "name": "snyk-failed-multi-engine",
+    "login": "snyk-io[bot]",
+    "body": "### :no_entry: **Snyk checks have failed. 17 issues have been found so far.**\n\n| Status | Scan Engine |  Critical |  High |  Medium |  Low | Total (17) |\n|---|---|---|---|---|---|---|\n| :no_entry: | Open Source Security| 0 | 3 | 2 | 0 | [ 5 issues](https://app.snyk.io/org/ORG_SLUG/pr-checks/00000000-0000-0000-0000-000000000000?refs=SHA&source=prChecksComment) |\n| :no_entry: | Licenses| 0 | 0 | 12 | 0 | [ 12 issues](https://app.snyk.io/org/ORG_SLUG/pr-checks/00000000-0000-0000-0000-000000000000/license?refs=SHA&source=prChecksComment) |\n| :white_check_mark: | Secrets| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/ORG_SLUG/project/00000000-0000-0000-0000-000000000000/pr-check/00000000-0000-0000-0000-000000000000?refs=SHA&source=prChecksComment) |"
+  },
+  {
+    "name": "snyk-failed-critical",
+    "login": "snyk-io[bot]",
+    "body": "### :no_entry: **Snyk checks have failed. 15 issues have been found so far.**\n\n| Status | Scan Engine |  Critical |  High |  Medium |  Low | Total (15) |\n|---|---|---|---|---|---|---|\n| :no_entry: | Open Source Security| 1 | 3 | 9 | 2 | [ 15 issues](https://app.snyk.io/org/ORG_SLUG/pr-checks/00000000-0000-0000-0000-000000000000?refs=SHA&source=prChecksComment) |\n| :white_check_mark: | Licenses| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/ORG_SLUG/pr-checks/00000000-0000-0000-0000-000000000000/license?refs=SHA&source=prChecksComment) |"
+  },
+  {
+    "name": "snyk-merge-risk",
+    "login": "snyk-io[bot]",
+    "body": "![Merge Risk: High](https://img.shields.io/badge/Merge%20Risk%3A%20High-4B0000?style=for-the-badge)\n\nThis is a series of major version upgrades with significant and interdependent breaking changes. The upgrade of `@angular/cli` from v10 to v12 is the primary driver, mandating a move to the Ivy compiler, Webpack 5, and a replacement of the deprecated `node-sass` package.  \n  \n### Key Breaking Changes (Angular CLI v10 → v12)  \n  \n- **View Engine Removed**: Applications can no longer be built using the legacy View Engine. The Ivy compiler is now mandatory. The `ng update` command will assist in this migration.  \n- **`node-sass` is Deprecated and Replaced**: The `node-sass` package is deprecated and no longer supported by the Sass team or Angular. Angular CLI v12 uses the `sass` (Dart Sass) package by default. You must uninstall `node-sass` and"
+  }
+]

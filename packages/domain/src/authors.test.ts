@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { classifyAuthor } from './authors';
+import { DEFAULT_TOOLS } from './tools';
 
 describe('classifyAuthor', () => {
   it('detects Aikido case-insensitively', () => {
@@ -22,5 +23,18 @@ describe('classifyAuthor', () => {
   it('accepts a configurable and an invalid pattern (literal match) without throwing', () => {
     expect(classifyAuthor('sec-scanner', 'Bot', '^sec-')).toBe('aikido');
     expect(classifyAuthor('x(aikido', 'User', '(aikido')).toBe('aikido');
+  });
+  it('classifies each observed scanner login as the generic scanner-bot role', () => {
+    for (const login of ['snyk-io[bot]', 'snyk-bot', 'wiz-152e361169[bot]', 'wiz-demo-tenant-app[bot]', 'wiz4wiz[bot]', 'mrichardson-wiz-github[bot]', 'sonarqubecloud[bot]']) {
+      expect(classifyAuthor(login, 'Bot')).toBe('aikido');
+    }
+  });
+  it('dependabot is a scanner only when its tool is enabled; unknown bots stay other_bot', () => {
+    const tools = DEFAULT_TOOLS.map((t) => ({ ...t, enabled: true }));
+    expect(classifyAuthor('dependabot[bot]', 'Bot', tools)).toBe('aikido');
+    expect(classifyAuthor('renovate[bot]', 'Bot', tools)).toBe('other_bot');
+    expect(classifyAuthor('codecov[bot]', 'Bot')).toBe('other_bot');
+    expect(classifyAuthor('snyk-io[bot]', 'Bot', 'aikido')).toBe('other_bot');
+    expect(classifyAuthor('dev-snyk', 'User')).toBe('dev');
   });
 });

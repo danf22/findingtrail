@@ -29,6 +29,7 @@ export interface Aggregate {
   medianResolution: MedianMetric;
   byType: Bucket[];
   bySeverity: Bucket[];
+  byTool: Bucket[];
   byRepo: Bucket[];
   trend: Bucket[];
 }
@@ -64,6 +65,7 @@ export function aggregateSnapshots(
   });
   const byType: Record<string, number> = {};
   const bySeverity: Record<string, number> = {};
+  const byTool: Record<string, number> = {};
   const byRepo: Record<string, number> = {};
   const byWeek: Record<string, number> = {};
   const reply: number[] = [];
@@ -75,6 +77,7 @@ export function aggregateSnapshots(
   for (const s of used) {
     sumInto(byType, s.countsByType);
     sumInto(bySeverity, s.countsBySeverity);
+    sumInto(byTool, s.countsByTool ?? {});
     byRepo[s.repo] = (byRepo[s.repo] ?? 0) + s.threadsTotal;
     byWeek[s.weekKey] = (byWeek[s.weekKey] ?? 0) + s.threadsTotal;
     reply.push(...s.replyDurations);
@@ -103,6 +106,7 @@ export function aggregateSnapshots(
     },
     byType: buckets(byType, (type) => ({ ...base, type })),
     bySeverity: buckets(bySeverity, (severity) => ({ ...base, severity: severity as Severity })),
+    byTool: buckets(byTool, (tool) => ({ ...base, tool })),
     byRepo: buckets(byRepo, (repo) => ({ ...base, repo })),
     trend: Object.entries(byWeek)
       .sort(([a], [b]) => a.localeCompare(b))

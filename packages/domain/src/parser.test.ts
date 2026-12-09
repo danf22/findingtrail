@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseFinding, severityFromPrBody, severityFromPrTitle, withPrTitleSeverity } from './parser';
+import { DEFAULT_PARSER_RULES, NON_FINDING_TYPES, parseFinding, severityFromPrBody, severityFromPrTitle, withPrTitleSeverity } from './parser';
 import noTypeSeverity from '../tests/fixtures/no-type-severity.json';
 import inline from '../tests/fixtures/inline-with-replies.json';
 describe('parseFinding', () => {
@@ -140,5 +140,15 @@ describe('Zen firewall update PRs', () => {
   });
   it('keeps regular AutoFix comments as autofix', () => {
     expect(parseFinding("Aikido's automated cron job opened a newer AutoFix. It fixes the same vulnerabilities: [\\[Aikido\\] Fix 12 security issues in x](https://github.com/o/r/pull/56)").type).toBe('autofix');
+  });
+});
+describe('parseFinding for other tools', () => {
+  it('only uses the tool rules: no Zen, code_quality or IaC-path heuristics', () => {
+    expect(parseFinding('Please review this change.', DEFAULT_PARSER_RULES, 'main.tf', 'snyk')).toEqual({ type: 'unknown', severity: 'unknown' });
+    expect(parseFinding('Please review this change.', DEFAULT_PARSER_RULES, 'main.tf')).toEqual({ type: 'iac', severity: 'unknown' });
+    expect(parseFinding('Updates Aikido Zen', DEFAULT_PARSER_RULES, null, 'wiz').type).not.toBe('zen_update');
+  });
+  it('NON_FINDING_TYPES lists the types excluded from metrics', () => {
+    expect(NON_FINDING_TYPES).toEqual(['zen_update', 'scan_passed']);
   });
 });

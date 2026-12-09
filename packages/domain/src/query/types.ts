@@ -5,6 +5,8 @@ export interface RowThread {
   repo: string;
   prNumber: number;
   kind: 'inline' | 'conversation';
+  /** Scanner tool that opened the thread ('aikido', 'snyk', ...). */
+  tool: string;
   path: string | null;
   line: number | null;
   findingType: string;
@@ -48,6 +50,8 @@ export interface ThreadRow {
 }
 export interface ThreadFilters {
   repo?: string;
+  /** Scanner tool id ('aikido', 'snyk', ...): exact match. */
+  tool?: string;
   /** Inclusive date YYYY-MM-DD (UTC) on thread creation. */
   from?: string;
   /** Inclusive date YYYY-MM-DD (UTC). */

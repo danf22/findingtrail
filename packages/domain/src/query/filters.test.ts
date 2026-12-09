@@ -32,11 +32,22 @@ describe('applyFilters', () => {
   it('resolved and dev reply', () => {
     const open = applyFilters(rows, { resolved: false });
     const done = applyFilters(rows, { resolved: true });
-    expect(open.length + done.length).toBe(rows.length);
+    expect(open.length + done.length).toBe(rows.filter((r) => r.thread.kind === 'inline').length);
     const replied = applyFilters(rows, { hasDevReply: true });
     const noReply = applyFilters(rows, { hasDevReply: false });
     expect(replied.length + noReply.length).toBe(rows.length);
     expect(replied.every((r) => r.thread.firstDevReplyAt !== null)).toBe(true);
+  });
+  it('tool', () => {
+    const out = applyFilters(rows, { tool: 'snyk' });
+    expect(out.length).toBeGreaterThan(0);
+    expect(out.every((r) => r.thread.tool === 'snyk')).toBe(true);
+    expect(applyFilters(rows, { tool: 'nope' })).toHaveLength(0);
+  });
+  it('findingsOnly skips scan_passed and zen_update threads', () => {
+    const passed = rows.find((r) => r.thread.findingType === 'scan_passed')!;
+    expect(applyFilters([passed], { findingsOnly: true })).toHaveLength(0);
+    expect(applyFilters([passed], {})).toHaveLength(1);
   });
   it('resolution filters exclude conversation threads', () => {
     const conv: ThreadRow = { ...rows[0], thread: { ...rows[0].thread, id: 'x#1:conversation', kind: 'conversation', resolved: false } };
@@ -79,7 +90,8 @@ describe('applyFilters', () => {
 });
 describe('filter serialization', () => {
   it('round trip', () => {
-    const f = { repo: 'a/b', severity: 'high' as const, resolved: false, hasDevReply: true, pr: 7, text: 'x y', prState: 'merged' as const };
+    const f = { repo: 'a/b', severity: 'high' as const, resolved: false, hasDevReply: true, pr: 7, text: 'x y', prState: 'merged' as const, tool: 'wiz' };
+    expect(filtersToSearch(f)).toContain('tool=wiz');
     expect(filtersFromSearch(filtersToSearch(f))).toEqual(f);
   });
   it('ignores invalid values', () => {

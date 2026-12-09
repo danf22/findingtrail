@@ -34,6 +34,10 @@ export const DEFAULT_PARSER_RULES: ParserRules = {
 const SEVERITY_LABEL = /\b(critical|high|medium|low)\s+severity\b/i;
 /** Finding type of Aikido Zen firewall update PRs: routine upgrades, not security findings. */
 export const ZEN_UPDATE_TYPE = 'zen_update';
+/** Finding type of a "scan passed" summary (Snyk, SonarQube Cloud, Wiz): there is nothing to fix. */
+export const SCAN_PASSED_TYPE = 'scan_passed';
+/** Types that are not security findings; metrics and the `findingsOnly` filter skip them. */
+export const NON_FINDING_TYPES: readonly string[] = [ZEN_UPDATE_TYPE, SCAN_PASSED_TYPE];
 /** Comment text of a Zen update PR. Checked before the configurable rules so it wins over AutoFix. */
 const ZEN_UPDATE = /updates aikido zen|update zen firewall/i;
 /** Title of a Zen update PR, as in "[Aikido] Update Zen firewall to 1.8.46". */
@@ -55,18 +59,21 @@ function firstMatch<T extends string>(body: string, rules: { value: T; pattern: 
 /**
  * Extracts the finding type and severity; returns 'unknown' instead of throwing.
  * `path` is the file of an inline comment, used to recognize infrastructure-as-code files.
+ * The Zen, `code_quality` and IaC-path heuristics only apply to Aikido; other tools use only their rules.
  */
 export function parseFinding(
   body: string,
   rules: ParserRules = DEFAULT_PARSER_RULES,
   path?: string | null,
+  toolId: string = 'aikido',
 ): ParsedFinding {
   const text = typeof body === 'string' ? body : '';
   const label = SEVERITY_LABEL.exec(text)?.[1]?.toLowerCase() as Severity | undefined;
-  if (ZEN_UPDATE.test(text)) return { type: ZEN_UPDATE_TYPE, severity: 'info' };
+  const aikido = toolId === 'aikido';
+  if (aikido && ZEN_UPDATE.test(text)) return { type: ZEN_UPDATE_TYPE, severity: 'info' };
   let type = firstMatch(text, rules.types);
-  if (!type && path && IAC_PATH.test(path)) type = 'iac';
-  if (!type && text.trim() !== '' && !HAS_TITLE.test(text)) type = 'code_quality';
+  if (aikido && !type && path && IAC_PATH.test(path)) type = 'iac';
+  if (aikido && !type && text.trim() !== '' && !HAS_TITLE.test(text)) type = 'code_quality';
   return {
     type: type ?? 'unknown',
     severity: label ?? ((firstMatch(text, rules.severities) ?? 'unknown') as Severity),

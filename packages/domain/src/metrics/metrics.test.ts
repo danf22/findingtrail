@@ -35,6 +35,7 @@ describe('buildSnapshots', () => {
     repo: 'o/r',
     prNumber: 1,
     kind: 'inline',
+    tool: 'aikido',
     path: null,
     line: null,
     findingType: 'sast',
@@ -104,7 +105,7 @@ describe('the drill-down matches the displayed number', () => {
       for (const m of [agg.withReply, agg.resolved, agg.medianReply, agg.medianResolution]) {
         expect(count(m.drillDown)).toBe(m.count);
       }
-      for (const list of [agg.byType, agg.bySeverity, agg.byRepo, agg.trend]) {
+      for (const list of [agg.byType, agg.bySeverity, agg.byTool, agg.byRepo, agg.trend]) {
         expect(list.reduce((n, b) => n + b.count, 0)).toBe(agg.total.count);
         for (const b of list) expect(count(b.drillDown)).toBe(b.count);
       }
@@ -120,6 +121,16 @@ describe('the drill-down matches the displayed number', () => {
     expect(merged.prs.reduce((n, p) => n + p.openThreads, 0)).toBe(merged.count);
     for (const p of merged.prs) expect(count(p.drillDown)).toBe(p.openThreads);
     for (const b of [...topDevs(rows, base), ...topRepos(rows, {})]) expect(count(b.drillDown)).toBe(b.count);
+  });
+});
+describe('by tool', () => {
+  it('counts threads per tool, never counts scan_passed, and drills down by tool', () => {
+    const agg = aggregateSnapshots(snapshots);
+    const keys = agg.byTool.map((b) => b.key).sort();
+    expect(keys).toEqual(['aikido', 'dependabot', 'snyk', 'sonarqube', 'wiz']);
+    for (const b of agg.byTool) expect(b.drillDown.tool).toBe(b.key);
+    expect(agg.byTool.reduce((n, b) => n + b.count, 0)).toBe(agg.total.count);
+    expect(snapshots.every((s) => s.countsByType['scan_passed'] === undefined)).toBe(true);
   });
 });
 describe('buildBacklog', () => {

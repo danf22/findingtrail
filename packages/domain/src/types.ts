@@ -1,3 +1,7 @@
+/**
+ * Author role. 'aikido' is the stored value for a bot of any configured scanner tool (Aikido, Snyk, Wiz, ...), i.e.
+ * a generic "scanner bot"; it is kept so existing rows need no data migration. The UI shows the tool name instead.
+ */
 export type AuthorRole = 'aikido' | 'dev' | 'other_bot';
 export type Severity = 'critical' | 'high' | 'medium' | 'low' | 'info' | 'unknown';
 /** Finding type: a value configurable through rules, or 'unknown'. */
@@ -32,6 +36,8 @@ export interface Thread {
   repo: string;
   prNumber: number;
   kind: ThreadKind;
+  /** Id of the scanner tool that opened the thread ('aikido', 'snyk', ...). */
+  tool: string;
   path: string | null;
   line: number | null;
   comments: ThreadComment[];

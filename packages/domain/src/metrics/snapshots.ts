@@ -1,11 +1,13 @@
 import { isResolvable, type RowPullRequest, type RowThread } from '../query/types';
-import { ZEN_UPDATE_TYPE } from '../parser';
+import { NON_FINDING_TYPES } from '../parser';
 import { isoWeekKey } from './weeks';
 export interface MetricsSnapshot {
   repo: string;
   weekKey: string;
   countsByType: Record<string, number>;
   countsBySeverity: Record<string, number>;
+  /** Threads per scanner tool id. */
+  countsByTool: Record<string, number>;
   threadsTotal: number;
   threadsWithReply: number;
   /** Threads that can be resolved (inline); the denominator of the resolved percentage. */
@@ -20,7 +22,7 @@ export interface MetricsSnapshot {
 export function buildSnapshots(threads: RowThread[], _prs: RowPullRequest[] = []): MetricsSnapshot[] {
   const map = new Map<string, MetricsSnapshot>();
   for (const t of threads) {
-    if (t.findingType === ZEN_UPDATE_TYPE) continue;
+    if (NON_FINDING_TYPES.includes(t.findingType)) continue;
     const weekKey = isoWeekKey(t.createdAt);
     const key = `${t.repo}|${weekKey}`;
     let s = map.get(key);
@@ -30,6 +32,7 @@ export function buildSnapshots(threads: RowThread[], _prs: RowPullRequest[] = []
         weekKey,
         countsByType: {},
         countsBySeverity: {},
+        countsByTool: {},
         threadsTotal: 0,
         threadsWithReply: 0,
         threadsResolvable: 0,
@@ -43,6 +46,7 @@ export function buildSnapshots(threads: RowThread[], _prs: RowPullRequest[] = []
     s.threadsTotal++;
     s.countsByType[t.findingType] = (s.countsByType[t.findingType] ?? 0) + 1;
     s.countsBySeverity[t.severity] = (s.countsBySeverity[t.severity] ?? 0) + 1;
+    s.countsByTool[t.tool] = (s.countsByTool[t.tool] ?? 0) + 1;
     if (t.firstDevReplyAt) {
       s.threadsWithReply++;
       s.replyDurations.push(Date.parse(t.firstDevReplyAt) - created);

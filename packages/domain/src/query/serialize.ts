@@ -1,6 +1,6 @@
 import type { Severity } from '../types';
 import type { ThreadFilters } from './types';
-const STRING_KEYS = ['repo', 'from', 'to', 'type', 'prAuthor', 'devResponder', 'text'] as const;
+const STRING_KEYS = ['repo', 'tool', 'from', 'to', 'type', 'prAuthor', 'devResponder', 'text'] as const;
 const BOOL_KEYS = ['resolved', 'hasDevReply', 'mergedWithOpenFinding', 'findingsOnly'] as const;
 const SEVERITIES: Severity[] = ['critical', 'high', 'medium', 'low', 'info', 'unknown'];
 const PR_STATES = ['open', 'merged', 'closed'] as const;

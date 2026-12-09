@@ -1,5 +1,7 @@
-import { buildInlineThreads } from '../threads';
+import { buildConversationThreads, buildInlineThreads } from '../threads';
 import { parseFinding, withPrTitleSeverity } from '../parser';
+import { parseToolComment } from '../tool-parsers';
+import { DEFAULT_TOOLS, type ToolConfig } from '../tools';
 import type { GithubComment, Severity } from '../types';
 
 /** 100% synthetic data: no real repos, people or text. */
@@ -32,6 +34,8 @@ export interface DemoThread {
   repo: string;
   prNumber: number;
   kind: 'inline' | 'conversation';
+  /** Scanner tool id: 'aikido' for the original demo threads. */
+  tool: string;
   path: string | null;
   line: number | null;
   findingType: string;
@@ -60,6 +64,7 @@ export interface DemoComment {
 export interface DemoAppConfig {
   demoMode: true;
   botPattern: string;
+  tools: ToolConfig[];
   repos: string[];
   historyStart: string;
   reconcileHours: number;
@@ -82,6 +87,12 @@ export interface DemoOptions {
 }
 
 export const DEMO_AIKIDO_LOGIN = 'aikido-security[bot]';
+export const DEMO_SNYK_LOGIN = 'snyk-io[bot]';
+export const DEMO_WIZ_LOGIN = 'wiz-demo-tenant-app[bot]';
+export const DEMO_SONAR_LOGIN = 'sonarqubecloud[bot]';
+export const DEMO_DEPENDABOT_LOGIN = 'dependabot[bot]';
+/** Default tools with every tool enabled, so the demo also shows the unverified Dependabot. */
+export const DEMO_TOOLS: ToolConfig[] = DEFAULT_TOOLS.map((t) => ({ ...t, enabled: true }));
 const DEV_LOGINS = ['ana-demo', 'luis-demo', 'marta-demo', 'sofia-demo', 'pablo-demo'];
 const REPO_NAMES = [
   'demo-org/payments-api',
@@ -276,6 +287,7 @@ export function generateDemoDataset(options: DemoOptions = {}): DemoDataset {
       firstDevReplyAt: th.firstDevReplyAt,
       resolvedAt: m.resolved ? m.at : null,
       createdAt: th.comments[0].createdAt,
+      tool: 'aikido',
     });
     for (const c of th.comments) {
       comments.push({
@@ -292,6 +304,7 @@ export function generateDemoDataset(options: DemoOptions = {}): DemoDataset {
     }
   }
 
+  appendOtherToolThreads(seed + 1, nowMs, prs, threads, comments);
   for (const pr of prs) {
     pr.mergedWithOpenFinding =
       pr.mergedAt !== null &&
@@ -306,10 +319,241 @@ export function generateDemoDataset(options: DemoOptions = {}): DemoDataset {
     appConfig: {
       demoMode: true,
       botPattern: 'aikido',
+      tools: DEMO_TOOLS,
       repos: REPO_NAMES,
       historyStart: iso(nowMs - 90 * DAY),
       reconcileHours: 24,
       retentionMonths: 24,
     },
   };
+}
+
+const WIZ_BADGE = (severity: string) =>
+  `<a><picture><source media="(prefers-color-scheme: dark)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/${severity.toLowerCase()}_dark.svg"><source media="(prefers-color-scheme: light)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/${severity.toLowerCase()}_light.svg"><img align="top" valign="top" alt="${severity}" title="${severity}" src="https://assets.wiz.io/wiz-code/long_severity_tags/${severity.toLowerCase()}_light.svg"></picture></a>`;
+
+/** Wiz inline comments in the observed structure: severity badge, finding type, body and hidden WizRule marker. */
+const WIZ_INLINE: { path: string; body: (sev: string, id: number) => string }[] = [
+  {
+    path: 'package.json',
+    body: (sev, id) =>
+      `${WIZ_BADGE(sev)}&ensp;Vulnerability Finding \n\nThe following vulnerability impacts **\`demo-lib\`** versions **\\<\`2.4.1\`**: **\`CVE-2024-${id}\`**.\n\nThese can be remediated by updating to version **\`2.4.1\`** or higher.\n\n<!-- WizScan-demo-${id}-Remediation -->\n\n<!-- WizRule-Vulnerability-CVE-2024-${id} -->`,
+  },
+  {
+    path: 'infra/main.tf',
+    body: (sev, id) =>
+      `${WIZ_BADGE(sev)}&ensp;IaC Finding\n\nMatched configuration rule "**Storage bucket should block public access**"  [**DEMO-${id}**].\n\n> Rule ID: demo-${id}\n\n<!-- WizScan-demo-${id}-Annotation -->\n\n<!-- WizRule-IaC-demo-${id} -->`,
+  },
+  {
+    path: 'package.json',
+    body: (sev, id) =>
+      `${WIZ_BADGE(sev)}&ensp;Software Management Finding - Software License\n\n**Code library with Restrictive license**\n\nCode library \`demo-lib\` has \`GPL-2.0-only\` license, categorized as \`Restrictive\`.\n\n<!-- WizScan-demo-${id}-Annotation -->\n\n<!-- WizRule-SoftwareManagement-demo-${id} -->`,
+  },
+  {
+    path: 'requirements.txt',
+    body: (sev, id) =>
+      `${WIZ_BADGE(sev)}&ensp;Software Management Finding - Patch Management\n\n**Component is out of date**\n\n<!-- WizScan-demo-${id}-Annotation -->\n\n<!-- WizRule-SoftwareManagement-demo-${id} -->`,
+  },
+];
+
+const SNYK_ENGINES = ['Open Source Security', 'Licenses', 'Code Security', 'Secrets'] as const;
+
+/** Snyk "checks have failed" or "checks have passed" comment in the observed table format. */
+function snykBody(passed: boolean, engine: number, severity: number, count: number): string {
+  const rows = SNYK_ENGINES.map((name, i) => {
+    const counts = [0, 0, 0, 0];
+    const failed = !passed && i === engine;
+    if (failed) counts[severity] = count;
+    const status = failed ? ':no_entry:' : ':white_check_mark:';
+    return `| ${status} | ${name}| ${counts.join(' | ')} | [ ${failed ? count : 0} issues](https://app.snyk.io/org/demo/pr-checks/demo) |`;
+  });
+  const total = passed ? 0 : count;
+  const head = passed
+    ? '### :white_check_mark: **Snyk checks have passed. No issues have been found so far.**'
+    : `### :no_entry: **Snyk checks have failed. ${total} issues have been found so far.**`;
+  return `${head}\n\n| Status | Scan Engine | Critical | High | Medium | Low | Total (${total}) |\n|---|---|---|---|---|---|---|\n${rows.join('\n')}`;
+}
+
+/** SonarQube Cloud quality gate comment in the observed format. */
+function sonarBody(passed: boolean, conditions: string[]): string {
+  const link = 'https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1';
+  if (passed) {
+    return `## [![Quality Gate Passed]()](${link}) **Quality Gate passed**  \nIssues  \n[0 New issues](${link})  \n[0 Accepted issues](${link})\n\nMeasures  \n[0 Security Hotspots](${link})  \n[100.0% Coverage on New Code](${link})  \n[0.0% Duplication on New Code](${link})  \n  \n[See analysis details on SonarQube Cloud](${link})\n\n`;
+  }
+  const lines = conditions.map((c) => `[${c}](${link}) (required ≤ 0)`).join('  \n');
+  return `## [![Quality Gate Failed]()](${link}) **Quality Gate failed**  \nFailed conditions  \n${lines}  \n  \n[See analysis details on SonarQube Cloud](${link})\n\n`;
+}
+
+const SONAR_FAILURES = [
+  ['1 New Critical Issues', '2 New Minor Issues'],
+  ['3 New Major Issues'],
+  ['1 Security Hotspot', '1 New Critical Issues'],
+  ['2 New Minor Issues'],
+];
+
+/**
+ * Adds synthetic Wiz, Snyk, SonarQube Cloud and Dependabot threads on existing PRs. It uses its own PRNG
+ * (`seed + 1`) and runs after the Aikido generation, so the Aikido threads, ids and counts do not change.
+ * The threads go through the domain builders and `parseToolComment`, so the parsers are exercised.
+ */
+function appendOtherToolThreads(
+  seed: number,
+  nowMs: number,
+  prs: DemoPullRequest[],
+  threads: DemoThread[],
+  comments: DemoComment[],
+): void {
+  const rng = createRng(seed);
+  const iso = (ms: number) => new Date(ms).toISOString();
+  let id = 50_000;
+  const raw: GithubComment[] = [];
+  const meta = new Map<string, { resolved: boolean; at: string; outdated: boolean }>();
+  const used = new Set<string>();
+  const pickPr = (tool: string) => {
+    for (let i = 0; i < 20; i++) {
+      const pr = rng.pick(prs);
+      if (!used.has(`${pr.repo}#${pr.number}:${tool}`)) {
+        used.add(`${pr.repo}#${pr.number}:${tool}`);
+        return pr;
+      }
+    }
+    return null;
+  };
+  const at = (pr: DemoPullRequest) => Math.min(Date.parse(pr.createdAt) + rng.int(1, 6) * HOUR, nowMs);
+  const devLogin = (pr: DemoPullRequest) => (rng.chance(0.5) ? pr.author : rng.pick(DEV_LOGINS));
+
+  // Wiz: inline threads. Several per PR are allowed, so the (PR, tool) guard is not used.
+  for (let i = 0; i < 9; i++) {
+    const pr = rng.pick(prs);
+    const tpl = rng.pick(WIZ_INLINE);
+    const severity = rng.pick(['Critical', 'High', 'Medium', 'Low']);
+    const rootId = ++id;
+    const rootMs = at(pr);
+    const line = rng.int(1, 120);
+    raw.push({
+      id: rootId,
+      kind: 'inline',
+      repo: pr.repo,
+      prNumber: pr.number,
+      author: DEMO_WIZ_LOGIN,
+      authorType: 'Bot',
+      body: tpl.body(severity, rootId),
+      createdAt: iso(rootMs),
+      updatedAt: iso(rootMs),
+      inReplyToId: null,
+      path: tpl.path,
+      line,
+      url: `${pr.url}#discussion_r${rootId}`,
+    });
+    let lastMs = rootMs;
+    if (rng.chance(0.6)) {
+      lastMs = Math.min(rootMs + rng.int(1, 30) * HOUR, nowMs);
+      const replyId = ++id;
+      raw.push({
+        id: replyId,
+        kind: 'inline',
+        repo: pr.repo,
+        prNumber: pr.number,
+        author: devLogin(pr),
+        authorType: 'User',
+        body: rng.pick(['#wiz_ignore accepted risk', 'Reviewed, I will fix it.', 'We will handle it in another PR.']),
+        createdAt: iso(lastMs),
+        updatedAt: iso(lastMs),
+        inReplyToId: rootId,
+        path: tpl.path,
+        line,
+        url: `${pr.url}#discussion_r${replyId}`,
+      });
+    }
+    meta.set(`${pr.repo}#${pr.number}:inline:${rootId}`, {
+      resolved: rng.chance(pr.state === 'open' ? 0.4 : 0.6),
+      at: iso(Math.min(lastMs + rng.int(1, 48) * HOUR, nowMs)),
+      outdated: rng.chance(0.1),
+    });
+  }
+
+  // Conversation threads: one bot comment per (PR, tool), sometimes followed by a dev reply.
+  const conversation = (login: string, tool: string, count: number, body: (n: number) => string) => {
+    for (let i = 0; i < count; i++) {
+      const pr = pickPr(tool);
+      if (!pr) continue;
+      const botId = ++id;
+      const botMs = at(pr);
+      raw.push({
+        id: botId,
+        kind: 'conversation',
+        repo: pr.repo,
+        prNumber: pr.number,
+        author: login,
+        authorType: 'Bot',
+        body: body(i),
+        createdAt: iso(botMs),
+        updatedAt: iso(botMs),
+        url: `${pr.url}#issuecomment-${botId}`,
+      });
+      if (rng.chance(0.4)) {
+        const devId = ++id;
+        const devMs = Math.min(botMs + rng.int(1, 30) * HOUR, nowMs);
+        raw.push({
+          id: devId,
+          kind: 'conversation',
+          repo: pr.repo,
+          prNumber: pr.number,
+          author: devLogin(pr),
+          authorType: 'User',
+          body: rng.pick(['Looking into it.', 'Known issue, tracked separately.']),
+          createdAt: iso(devMs),
+          updatedAt: iso(devMs),
+          url: `${pr.url}#issuecomment-${devId}`,
+        });
+      }
+    }
+  };
+  conversation(DEMO_SNYK_LOGIN, 'snyk', 6, (i) =>
+    i % 3 === 2 ? snykBody(true, 0, 0, 0) : snykBody(false, rng.int(0, 3), rng.int(0, 3), rng.int(1, 9)),
+  );
+  conversation(DEMO_SONAR_LOGIN, 'sonarqube', 5, (i) =>
+    i % 3 === 2 ? sonarBody(true, []) : sonarBody(false, rng.pick(SONAR_FAILURES)),
+  );
+  conversation(DEMO_DEPENDABOT_LOGIN, 'dependabot', 5, () => `Superseded by #${rng.int(10, 99)}.`);
+
+  const tools = DEMO_TOOLS;
+  const byId = new Map(tools.map((t) => [t.id, t]));
+  const built = [...buildInlineThreads(raw, tools), ...buildConversationThreads(raw, tools)];
+  for (const th of built) {
+    const tool = byId.get(th.tool)!;
+    const finding = parseToolComment(th.tool, th.comments[0].body, tool.rules, th.path);
+    const m = meta.get(th.id);
+    const resolved = th.kind === 'inline' && !!m?.resolved;
+    threads.push({
+      id: th.id,
+      repo: th.repo,
+      prNumber: th.prNumber,
+      kind: th.kind,
+      path: th.path,
+      line: th.line,
+      findingType: finding.type,
+      severity: finding.severity,
+      resolved,
+      resolvedBy: resolved ? DEMO_WIZ_LOGIN : null,
+      resolvedByKind: resolved ? 'aikido' : null,
+      outdated: !!m?.outdated,
+      firstDevReplyAt: th.firstDevReplyAt,
+      resolvedAt: resolved ? m!.at : null,
+      createdAt: th.comments[0].createdAt,
+      tool: th.tool,
+    });
+    for (const c of th.comments) {
+      comments.push({
+        githubId: c.id,
+        threadId: th.id,
+        author: c.author,
+        role: c.role,
+        body: c.body,
+        createdAt: c.createdAt,
+        updatedAt: c.updatedAt ?? c.createdAt,
+        deleted: false,
+        url: c.url ?? '',
+      });
+    }
+  }
 }

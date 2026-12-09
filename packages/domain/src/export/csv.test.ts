@@ -5,7 +5,7 @@ import { buildCsv, CSV_COLUMNS, neutralizeCell } from './csv';
 
 const base: ThreadRow = {
   thread: {
-    id: 't1', repo: 'org/a', prNumber: 3, kind: 'inline', path: 'src/x.ts', line: 10,
+    id: 't1', repo: 'org/a', prNumber: 3, kind: 'inline', tool: 'snyk', path: 'src/x.ts', line: 10,
     findingType: 'sast', severity: 'high', resolved: false, resolvedBy: null, resolvedByKind: null,
     outdated: false, firstDevReplyAt: null, resolvedAt: null, createdAt: '2025-01-02T00:00:00.000Z',
   },
@@ -28,9 +28,14 @@ describe('buildCsv', () => {
     const csv = buildCsv([base]);
     expect(csv.charCodeAt(0)).toBe(0xfeff);
     expect(lines(csv)[0]).toBe(
-      'repo,pr,pr_url,thread_kind,role,author,date,file,line,thread_id,finding_type,severity,resolved,comment_url,text',
+      'repo,pr,pr_url,thread_kind,tool,role,author,date,file,line,thread_id,finding_type,severity,resolved,comment_url,text',
     );
-    expect(CSV_COLUMNS).toHaveLength(15);
+    expect(CSV_COLUMNS).toHaveLength(16);
+  });
+  it('writes the tool id of the thread in the tool column', () => {
+    const header = lines(buildCsv([base]))[0].split(',');
+    expect(header[header.indexOf('thread_kind') + 1]).toBe('tool');
+    expect(lines(buildCsv([base]))[1].split(',')[header.indexOf('tool')]).toBe('snyk');
   });
   it('emits one row per comment', () => {
     const row = { ...base, comments: [base.comments[0], { ...base.comments[0], githubId: 2 }] };

@@ -1,0 +1,131 @@
+import { DEFAULT_PARSER_RULES } from './parser';
+import type { ParserRules } from './types';
+
+/** A scanner tool whose bot comments are tracked (Aikido, Snyk, Wiz, SonarQube Cloud, Dependabot, ...). */
+export interface ToolConfig {
+  /** Stable id stored in `threads.tool`, e.g. 'snyk'. */
+  id: string;
+  /** Display name. */
+  name: string;
+  /** Regular expression (case-insensitive) matched against the bot login. */
+  botPattern: string;
+  enabled: boolean;
+  /** true when the comment formats were checked against real samples. */
+  verified: boolean;
+  rules: ParserRules;
+}
+
+export const DEFAULT_TOOL_ID = 'aikido';
+
+const NO_RULES: ParserRules = { types: [], severities: [] };
+
+/**
+ * Wiz inline comments: severity comes from the badge `alt="Critical|High|Medium|Low"`, the type from the hidden
+ * `WizRule-*` marker. SAST and Secrets inline comments were not observed, so they have no rule.
+ */
+const WIZ_RULES: ParserRules = {
+  types: [
+    { value: 'licenses', pattern: 'Software Management Finding - Software License' },
+    { value: 'iac', pattern: 'WizRule-IaC' },
+    { value: 'dependencies', pattern: 'WizRule-Vulnerability' },
+    { value: 'dependencies', pattern: 'WizRule-SoftwareManagement' },
+  ],
+  severities: [
+    { value: 'critical', pattern: 'alt="Critical"' },
+    { value: 'high', pattern: 'alt="High"' },
+    { value: 'medium', pattern: 'alt="Medium"' },
+    { value: 'low', pattern: 'alt="Low"' },
+  ],
+};
+
+/** Dependabot posts no finding comments; any comment text counts as a dependency item of unknown severity. Unverified. */
+const DEPENDABOT_RULES: ParserRules = {
+  types: [{ value: 'dependencies', pattern: '\\S' }],
+  severities: [],
+};
+
+/**
+ * Default tools, in display order. Dependabot is disabled by default: it is unverified and a login that is
+ * `other_bot` today would otherwise start opening threads.
+ */
+export const DEFAULT_TOOLS: ToolConfig[] = [
+  { id: 'aikido', name: 'Aikido', botPattern: 'aikido', enabled: true, verified: true, rules: DEFAULT_PARSER_RULES },
+  { id: 'snyk', name: 'Snyk', botPattern: '^snyk(-io|-bot)?(\\[bot\\])?$', enabled: true, verified: true, rules: NO_RULES },
+  // Wiz logins are per tenant (wiz-152e361169[bot], wiz-demo-tenant-app[bot], wiz4wiz[bot], ...).
+  { id: 'wiz', name: 'Wiz', botPattern: 'wiz.*\\[bot\\]$', enabled: true, verified: true, rules: WIZ_RULES },
+  // Observed login: sonarqubecloud[bot].
+  { id: 'sonarqube', name: 'SonarQube Cloud', botPattern: '^sonarqube?cloud|^sonarcloud', enabled: true, verified: true, rules: NO_RULES },
+  { id: 'dependabot', name: 'Dependabot', botPattern: '^dependabot(\\[bot\\])?$', enabled: false, verified: false, rules: DEPENDABOT_RULES },
+];
+
+export const toolById = (tools: ToolConfig[], id: string): ToolConfig | undefined => tools.find((t) => t.id === id);
+
+/** Case-insensitive regex test; an invalid pattern falls back to a literal, case-insensitive `includes`. */
+export function loginMatches(login: string, pattern: string): boolean {
+  try {
+    return new RegExp(pattern, 'i').test(login);
+  } catch {
+    return login.toLowerCase().includes(pattern.toLowerCase());
+  }
+}
+
+/** First enabled tool whose bot pattern matches the login; undefined when none does. */
+export function matchTool(login: string, tools: ToolConfig[]): ToolConfig | undefined {
+  return tools.find((t) => t.enabled && loginMatches(login, t.botPattern));
+}
+
+/** Tool list for the legacy single-pattern API: only Aikido matches, with the given pattern. */
+export function legacyTools(pattern: string): ToolConfig[] {
+  return [{ ...DEFAULT_TOOLS[0]!, botPattern: pattern }];
+}
+
+const isRuleList = (v: unknown): boolean =>
+  Array.isArray(v) &&
+  v.every((r) => !!r && typeof r === 'object' && typeof (r as { value?: unknown }).value === 'string' && typeof (r as { pattern?: unknown }).pattern === 'string');
+
+export const isParserRules = (v: unknown): v is ParserRules =>
+  !!v && typeof v === 'object' && isRuleList((v as ParserRules).types) && isRuleList((v as ParserRules).severities);
+
+function isToolConfig(v: unknown): v is ToolConfig {
+  if (!v || typeof v !== 'object') return false;
+  const t = v as Record<string, unknown>;
+  return (
+    typeof t.id === 'string' &&
+    t.id !== '' &&
+    typeof t.name === 'string' &&
+    typeof t.botPattern === 'string' &&
+    typeof t.enabled === 'boolean' &&
+    typeof t.verified === 'boolean' &&
+    isParserRules(t.rules)
+  );
+}
+
+/**
+ * Builds the effective tool list from the stored `app_config.tools` (any JSON): invalid entries and duplicate ids are
+ * dropped, default tools missing from it are appended. When Aikido is not stored, the legacy `bot_pattern` and
+ * `parser_rules` columns configure it.
+ */
+export function resolveTools(
+  stored: unknown,
+  legacyBotPattern?: string | null,
+  legacyAikidoRules?: ParserRules | null,
+): ToolConfig[] {
+  const out: ToolConfig[] = [];
+  if (Array.isArray(stored)) {
+    for (const t of stored) if (isToolConfig(t) && !out.some((o) => o.id === t.id)) out.push(t);
+  }
+  for (const d of DEFAULT_TOOLS) {
+    if (out.some((o) => o.id === d.id)) continue;
+    if (d.id === DEFAULT_TOOL_ID) {
+      out.push({
+        ...d,
+        botPattern: legacyBotPattern || d.botPattern,
+        rules: isParserRules(legacyAikidoRules) ? legacyAikidoRules : d.rules,
+      });
+    } else out.push(d);
+  }
+  return out;
+}
+
+/** Display name of a tool id; falls back to the id for tools that are no longer configured. */
+export const toolName = (tools: ToolConfig[], id: string): string => toolById(tools, id)?.name ?? id;
