@@ -30,7 +30,7 @@ export type ChatToolInput =
 
 export type ParseResult = { ok: true; input: ChatToolInput } | { ok: false; message: string };
 
-const FILTER_PROPERTIES = {
+export const FILTER_PROPERTIES = {
   repo: { type: 'string', description: 'Repository full name, e.g. "acme/api". Exact match.' },
   tool: { type: 'string', description: 'Scanner tool id, e.g. "aikido" or "snyk". Exact match.' },
   from: { type: 'string', description: 'Inclusive start date YYYY-MM-DD (UTC) on thread creation.' },
@@ -48,7 +48,7 @@ const FILTER_PROPERTIES = {
   pr: { type: 'integer', description: 'Pull request number; use together with repo.' },
 } as const;
 
-const FILTERS_SCHEMA = {
+export const FILTERS_SCHEMA = {
   type: 'object',
   description: 'Optional filters. Omit or send {} for everything.',
   properties: FILTER_PROPERTIES,
@@ -94,6 +94,8 @@ const validDate = (s: string) => DATE.test(s) && !Number.isNaN(Date.parse(`${s}T
 const MAX_STR = 200;
 
 class Bad extends Error {}
+/** Thrown by `parseToolFilters` on invalid input; callers outside this module catch it to return a safe message. */
+export const ToolInputError = Bad;
 const bad = (m: string): never => {
   throw new Bad(m);
 };
@@ -112,7 +114,7 @@ function bool(v: unknown, field: string): boolean {
   return v as boolean;
 }
 
-function parseFilters(raw: unknown): ThreadFilters {
+export function parseToolFilters(raw: unknown): ThreadFilters {
   if (raw === undefined) return {};
   if (!isRecord(raw)) return bad('filters must be an object');
   const r = raw as Record<string, unknown>;
@@ -172,12 +174,12 @@ export function parseToolInput(name: string, raw: unknown): ParseResult {
       case 'get_metrics_summary':
       case 'get_tool_aggregates':
         onlyKeys(r, ['filters'], name);
-        return { ok: true, input: { name, filters: parseFilters(r.filters) } };
+        return { ok: true, input: { name, filters: parseToolFilters(r.filters) } };
       case 'search_threads':
         onlyKeys(r, ['filters', 'limit', 'sort'], name);
         return {
           ok: true,
-          input: { name, filters: parseFilters(r.filters), limit: parseLimit(r.limit, DEFAULT_SEARCH_LIMIT, MAX_SEARCH_LIMIT), sort: oneOf(r.sort, SEARCH_SORTS, 'newest', 'sort') },
+          input: { name, filters: parseToolFilters(r.filters), limit: parseLimit(r.limit, DEFAULT_SEARCH_LIMIT, MAX_SEARCH_LIMIT), sort: oneOf(r.sort, SEARCH_SORTS, 'newest', 'sort') },
         };
       case 'get_thread':
         onlyKeys(r, ['id'], name);
@@ -188,7 +190,7 @@ export function parseToolInput(name: string, raw: unknown): ParseResult {
           ok: true,
           input: {
             name,
-            filters: parseFilters(r.filters),
+            filters: parseToolFilters(r.filters),
             limit: parseLimit(r.limit, DEFAULT_DEV_LIMIT, MAX_DEV_LIMIT),
             sort: oneOf(r.sort, DEV_SORTS, 'openTotal', 'sort'),
             dir: oneOf(r.dir, ['asc', 'desc'] as const, 'desc', 'dir'),
@@ -205,7 +207,7 @@ export function parseToolInput(name: string, raw: unknown): ParseResult {
         const page = oneOf(r.page, LINK_PAGES, undefined, 'page');
         const threadId = r.threadId === undefined ? undefined : str(r.threadId, 'threadId', 300);
         if (page === 'thread' && !threadId) bad('threadId is required for page "thread"');
-        return { ok: true, input: { name, page, filters: parseFilters(r.filters), ...(threadId ? { threadId } : {}) } };
+        return { ok: true, input: { name, page, filters: parseToolFilters(r.filters), ...(threadId ? { threadId } : {}) } };
       }
     }
   } catch (e) {
