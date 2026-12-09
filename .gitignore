@@ -10,3 +10,4 @@ amplify_outputs.json
 /amplify.local.json
 
 .secrets/
+dist-chat
