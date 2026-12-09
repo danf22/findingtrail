@@ -14,35 +14,46 @@ const base = (modelId: string, over: Partial<ChatModelRequest> = {}): ChatModelR
 async function* events(list: StreamEvent[]) {
   for (const e of list) yield e;
 }
+const REF = { id: 'gr-test', version: '3' };
+const build = (r: ChatModelRequest) => buildConverseRequest(r, REF);
 const named = (name: string) => Object.assign(new Error('boom: secret prompt text'), { name });
 
 describe('buildConverseRequest', () => {
   it('adds cache points only for Claude and Nova', () => {
     for (const id of ['us.anthropic.claude-sonnet-4-6', 'us.amazon.nova-pro-v1:0']) {
-      const r = buildConverseRequest(base(id));
+      const r = build(base(id));
       expect(supportsPromptCaching(id)).toBe(true);
       expect(r.system).toEqual([{ text: 'SYS' }, { cachePoint: { type: 'default' } }]);
       expect(r.toolConfig?.tools.at(-1)).toEqual({ cachePoint: { type: 'default' } });
     }
-    const ergo = buildConverseRequest(base('us.amazon.ergo-1.0'));
+    const ergo = build(base('us.amazon.ergo-1.0'));
     expect(supportsPromptCaching('us.amazon.ergo-1.0')).toBe(false);
     expect(ergo.system).toEqual([{ text: 'SYS' }]);
     expect(JSON.stringify(ergo.toolConfig)).not.toContain('cachePoint');
   });
+  it('always sends the guardrail in sync mode with trace disabled and keeps guardContent out of the system prompt', () => {
+    for (const id of ['us.anthropic.claude-sonnet-4-6', 'us.amazon.nova-pro-v1:0', 'us.amazon.ergo-1.0']) {
+      const r = build(base(id));
+      expect(r.guardrailConfig).toEqual({ guardrailIdentifier: 'gr-test', guardrailVersion: '3', trace: 'disabled', streamProcessingMode: 'sync' });
+      expect(r.guardrailConfig.streamProcessingMode).not.toBe('async');
+      expect(r.guardrailConfig.guardrailVersion).toMatch(/^[1-9]\d*$/);
+      expect(JSON.stringify(r.system)).not.toContain('guardContent');
+    }
+  });
   it('sets reasoning effort only for Ergo', () => {
-    expect(buildConverseRequest(base('us.amazon.ergo-1.0')).additionalModelRequestFields).toEqual({ reasoning: { effort: 'low' } });
-    expect(buildConverseRequest(base('us.anthropic.claude-sonnet-4-6')).additionalModelRequestFields).toBeUndefined();
-    expect(buildConverseRequest(base('us.amazon.nova-pro-v1:0')).additionalModelRequestFields).toBeUndefined();
+    expect(build(base('us.amazon.ergo-1.0')).additionalModelRequestFields).toEqual({ reasoning: { effort: 'low' } });
+    expect(build(base('us.anthropic.claude-sonnet-4-6')).additionalModelRequestFields).toBeUndefined();
+    expect(build(base('us.amazon.nova-pro-v1:0')).additionalModelRequestFields).toBeUndefined();
   });
   it('always sets maxTokens and omits toolConfig when there are no tools', () => {
-    expect(buildConverseRequest(base('us.anthropic.claude-sonnet-4-6')).inferenceConfig.maxTokens).toBe(2048);
-    expect(buildConverseRequest(base('us.amazon.ergo-1.0', { maxTokens: 1000 })).inferenceConfig.maxTokens).toBe(8192);
-    expect(buildConverseRequest(base('us.anthropic.claude-sonnet-4-6', { tools: null })).toolConfig).toBeUndefined();
+    expect(build(base('us.anthropic.claude-sonnet-4-6')).inferenceConfig.maxTokens).toBe(2048);
+    expect(build(base('us.amazon.ergo-1.0', { maxTokens: 1000 })).inferenceConfig.maxTokens).toBe(8192);
+    expect(build(base('us.anthropic.claude-sonnet-4-6', { tools: null })).toolConfig).toBeUndefined();
   });
 });
 
 describe('createChatModel', () => {
-  const stubs = { sleep: async () => {}, random: () => 0.5 };
+  const stubs = { guardrail: REF, sleep: async () => {}, random: () => 0.5 };
   it('forwards text, accumulates tool input, ignores reasoning and sums usage with cache tokens', async () => {
     const seen: string[] = [];
     const model = createChatModel({

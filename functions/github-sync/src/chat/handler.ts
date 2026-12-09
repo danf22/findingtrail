@@ -2,6 +2,8 @@ import { randomUUID } from 'node:crypto';
 import type { Writable } from 'node:stream';
 import {
   buildChatSystemPrompt,
+  GUARDRAIL_ASSISTANT_BLOCKED_TEXT,
+  hasGuardrailActivity,
   MAX_CHAT_MESSAGE_CHARS,
   maskSecrets,
   parseFollowUps,
@@ -14,13 +16,14 @@ import {
   type ThreadRow,
 } from '@findingtrail/domain';
 import { isAiError } from '../ai/bedrock';
+import { defaultGuardrailApplier, guardrailFromEnv, type GuardrailApplier } from '../ai/guardrail';
 import { loadConfig, loadRows, type AiConfig } from '../ai/load';
 import { bearerToken, tokenSubject } from '../auth';
 import { serviceDb, userDb, type Db } from '../db';
 import { ok } from '../sync/db';
 import { defaultChatModel, type ChatModel } from './converse';
 import { createChatStore, titleFrom, type ChatStore } from './store';
-import { runChatTurn, TurnError } from './turn';
+import { runChatTurn, TurnBlocked, TurnError, type TurnResult } from './turn';
 
 export interface ChatEvent_ {
   requestContext?: { http?: { method?: string; path?: string }; requestId?: string };
@@ -45,6 +48,8 @@ export interface ChatDeps {
   store(): Promise<ChatStore>;
   /** Absent when Bedrock is not configured: the route answers 503. */
   model?: ChatModel;
+  /** Checks tool results with ApplyGuardrail. Absent when the guardrail is not configured: the route answers 503. */
+  guard?: GuardrailApplier;
   /** Rows and latest insights as the caller sees them. Replaceable in tests. */
   data(userDb: Db, config: AiConfig): Promise<ChatData>;
   /** Sets the HTTP status and headers of the streamed response and returns the stream to write to. */
@@ -110,7 +115,7 @@ export function createChatHandler(deps: ChatDeps) {
       if (!userId) return sendJson(401, { error: 'unauthorized' });
       const body = readBody(event);
       if (!body) return sendJson(400, { error: 'invalid_request' });
-      if (!deps.model) return sendJson(503, { error: 'ai_unavailable' });
+      if (!deps.model || !deps.guard) return sendJson(503, { error: 'ai_unavailable' });
 
       const started = deps.now();
       const [service, store] = await Promise.all([deps.service(), deps.store()]);
@@ -138,20 +143,56 @@ export function createChatHandler(deps: ChatDeps) {
       const data = await deps.data(userClient, config);
       const now = new Date(deps.now());
       const deadline = Math.min(deps.now() + (context?.getRemainingTimeInMillis() ?? DEFAULT_REMAINING_MS) - DEADLINE_MARGIN_MS, started + MAX_TURN_MS);
-      const turn = await runChatTurn(
-        {
-          model: deps.model,
+      let turn: TurnResult;
+      try {
+        turn = await runChatTurn(
+          {
+            model: deps.model,
+            modelId: config.modelId,
+            maxTokens: config.maxTokens,
+            system: buildChatSystemPrompt(),
+            runTool: (name, input) => runTool(name, input, { rows: data.rows, insightsRun: data.insightsRun, now }),
+            history,
+            contextLine: `Today (UTC): ${now.toISOString().slice(0, 10)}`,
+            userMessage: body.message,
+            guard: deps.guard,
+            deadline,
+            now: deps.now,
+          },
+          (e) => write(e),
+        );
+      } catch (e) {
+        if (!(e instanceof TurnBlocked)) throw e;
+        const g = e.guardrail;
+        const messageId = await store.saveAssistant({
+          conversationId: reserved.conversationId,
+          userId,
+          content: GUARDRAIL_ASSISTANT_BLOCKED_TEXT,
           modelId: config.modelId,
-          maxTokens: config.maxTokens,
-          system: buildChatSystemPrompt(),
-          runTool: (name, input) => runTool(name, input, { rows: data.rows, insightsRun: data.insightsRun, now }),
-          history,
-          userMessage: `Today (UTC): ${now.toISOString().slice(0, 10)}\n\n${body.message}`,
-          deadline,
-          now: deps.now,
-        },
-        (e) => write(e),
-      );
+          inputTokens: 0,
+          outputTokens: 0,
+          toolCalls: 0,
+          title: body.conversationId ? undefined : titleFrom(body.message),
+          guardrail: g,
+        });
+        // A blocked turn keeps its quota use: it limits repeated probing of the guardrail.
+        released = null;
+        write({ type: 'blocked', messageId, direction: e.direction, quota: { used: reserved.used, limit: reserved.limit } });
+        // Counts and policy names only: never the question, tool results or blocked text.
+        log({
+          event: 'chat_guardrail',
+          direction: e.direction,
+          policies: Object.keys(g.policies),
+          blockedInput: g.blockedInput,
+          blockedOutput: g.blockedOutput,
+          masked: g.masked,
+          toolResultsWithheld: g.toolResultsWithheld,
+          modelId: config.modelId,
+          durationMs: deps.now() - started,
+        });
+        out.end();
+        return;
+      }
 
       const parsed = parseFollowUps(turn.text);
       const answer = maskSecrets(parsed.answer).trim();
@@ -165,6 +206,7 @@ export function createChatHandler(deps: ChatDeps) {
         outputTokens: turn.outputTokens,
         toolCalls: turn.toolCalls,
         title: body.conversationId ? undefined : titleFrom(body.message),
+        guardrail: hasGuardrailActivity(turn.guardrail) ? turn.guardrail : null,
       });
       released = null;
       if (parsed.followUps.length) write({ type: 'followups', items: parsed.followUps });
@@ -175,7 +217,7 @@ export function createChatHandler(deps: ChatDeps) {
         quota: { used: reserved.used, limit: reserved.limit },
       });
       // Counts and names only: never prompts, messages, tool inputs or comment text.
-      log({ event: 'chat_turn', status: turn.bounded ? 'bounded' : 'ok', modelId: config.modelId, iterations: turn.iterations, tools: turn.toolNames, inputTokens: turn.inputTokens, outputTokens: turn.outputTokens, durationMs: deps.now() - started });
+      log({ event: 'chat_turn', status: turn.bounded ? 'bounded' : 'ok', modelId: config.modelId, iterations: turn.iterations, tools: turn.toolNames, guardrailMasked: turn.guardrail.masked, guardrailToolResultsWithheld: turn.guardrail.toolResultsWithheld, inputTokens: turn.inputTokens, outputTokens: turn.outputTokens, durationMs: deps.now() - started });
       out.end();
     } catch (e) {
       const code = errorCode(e);
@@ -210,11 +252,14 @@ export function defaultChatDeps(): ChatDeps {
   const env = process.env;
   const backendUrl = env.AMPLIFY_BACKEND_URL ?? '';
   const key = env.AMPLIFY_BACKEND_PUBLISHABLE_KEY ?? '';
+  const guardRef = guardrailFromEnv(env);
   return {
     user: (token) => userDb(backendUrl, key, token),
     service: () => serviceDb(backendUrl),
     store: async () => createChatStore(await serviceDb(backendUrl)),
+    // Both are undefined without a numbered guardrail, so the route answers 503 (fail closed).
     model: defaultChatModel(),
+    guard: guardRef ? defaultGuardrailApplier(guardRef) : undefined,
     // Rows come through the caller's own client, so RLS decides what the assistant can see.
     data: async (db, config) => {
       const [{ rows }, insightsRun] = await Promise.all([loadRows({ service: db }, config, db), loadInsights(db).catch(() => null)]);

@@ -1,8 +1,10 @@
 import { effectiveMaxTokens, type ChatToolSpec } from '@findingtrail/domain';
 import { AiError, errName, RETRYABLE, supportsReasoningEffort, toAiError } from '../ai/bedrock';
+import { guardrailFromEnv, streamGuardrailConfig, type GuardrailRef } from '../ai/guardrail';
 
 export type ContentBlock =
   | { text: string }
+  | { guardContent: { text: { text: string } } }
   | { toolUse: { toolUseId: string; name: string; input: unknown } }
   | { toolResult: { toolUseId: string; content: { text: string }[]; status?: 'success' | 'error' } };
 
@@ -17,6 +19,7 @@ export interface ConverseStreamRequest {
   system: ({ text: string } | { cachePoint: { type: 'default' } })[];
   messages: ChatMessage[];
   inferenceConfig: { maxTokens: number };
+  guardrailConfig: ReturnType<typeof streamGuardrailConfig>;
   toolConfig?: { tools: (ChatToolSpec | { cachePoint: { type: 'default' } })[] };
   additionalModelRequestFields?: { reasoning: { effort: string } };
 }
@@ -64,6 +67,7 @@ export interface ChatModel {
 }
 
 export interface ChatModelOptions {
+  guardrail: GuardrailRef;
   send(request: ConverseStreamRequest): Promise<{ stream?: AsyncIterable<StreamEvent> }>;
   sleep?(ms: number): Promise<void>;
   random?(): number;
@@ -77,7 +81,7 @@ const CACHE_POINT = { cachePoint: { type: 'default' as const } };
 /** Prompt caching is enabled for the families listed in the Bedrock docs (Claude and Nova). Ergo is not listed. */
 export const supportsPromptCaching = (modelId: string): boolean => /(^|\.)(anthropic\.claude-|amazon\.nova-)/.test(modelId);
 
-export function buildConverseRequest(r: ChatModelRequest): ConverseStreamRequest {
+export function buildConverseRequest(r: ChatModelRequest, ref: GuardrailRef): ConverseStreamRequest {
   const cache = supportsPromptCaching(r.modelId);
   return {
     modelId: r.modelId,
@@ -85,6 +89,7 @@ export function buildConverseRequest(r: ChatModelRequest): ConverseStreamRequest
     messages: r.messages,
     // Ergo reasons first and reasoning uses output tokens, so it gets at least the default budget.
     inferenceConfig: { maxTokens: effectiveMaxTokens(r.modelId, r.maxTokens) },
+    guardrailConfig: streamGuardrailConfig(ref),
     ...(r.tools ? { toolConfig: { tools: [...r.tools, ...(cache ? [CACHE_POINT] : [])] } } : {}),
     ...(supportsReasoningEffort(r.modelId) ? { additionalModelRequestFields: { reasoning: { effort: 'low' } } } : {}),
   };
@@ -101,7 +106,7 @@ export function createChatModel(opts: ChatModelOptions): ChatModel {
   const random = opts.random ?? Math.random;
   return {
     async stream(request, onText) {
-      const body = buildConverseRequest(request);
+      const body = buildConverseRequest(request, opts.guardrail);
       for (let attempt = 1; ; attempt++) {
         let started = false;
         try {
@@ -161,10 +166,13 @@ async function readStream(stream: AsyncIterable<StreamEvent>, onText: (t: string
   return out;
 }
 
-/** Real client, built on the first call so tests never load the SDK. `maxAttempts: 1`: retries happen in `createChatModel`. */
-export function defaultChatModel(): ChatModel {
+/** Real client, built on the first call so tests never load the SDK. `maxAttempts: 1`: retries happen in `createChatModel`. Undefined without a numbered guardrail (fail closed). */
+export function defaultChatModel(): ChatModel | undefined {
+  const guardrail = guardrailFromEnv();
+  if (!guardrail) return undefined;
   let client: Promise<{ send(r: ConverseStreamRequest): Promise<{ stream?: AsyncIterable<StreamEvent> }> }> | null = null;
   return createChatModel({
+    guardrail,
     send: async (request) => {
       client ??= import('@aws-sdk/client-bedrock-runtime').then(({ BedrockRuntimeClient, ConverseStreamCommand }) => {
         const c = new BedrockRuntimeClient({ region: process.env.AWS_REGION, maxAttempts: 1 });

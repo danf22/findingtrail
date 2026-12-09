@@ -1,4 +1,16 @@
-import { CHAT_TOOL_SPECS, isChatToolName, type ChatErrorCode, type ToolOutcome } from '@findingtrail/domain';
+import {
+  addPolicies,
+  CHAT_TOOL_SPECS,
+  detectGuardrailBlock,
+  emptyGuardrailStats,
+  GUARDRAIL_TOOL_WITHHELD_TEXT,
+  isChatToolName,
+  type ChatErrorCode,
+  type GuardrailPolicy,
+  type GuardrailStats,
+  type ToolOutcome,
+} from '@findingtrail/domain';
+import type { GuardrailApplier } from '../ai/guardrail';
 import type { ChatMessage, ChatModel, ChatStreamResult, ContentBlock } from './converse';
 
 export const MAX_ITERATIONS = 6;
@@ -15,6 +27,20 @@ export class TurnError extends Error {
   }
 }
 
+/**
+ * The guardrail stopped the turn (a blocked-message constant came back). Carries counts and policy names only,
+ * never the question, the tool results or the blocked text.
+ */
+export class TurnBlocked extends Error {
+  constructor(
+    readonly direction: 'input' | 'output',
+    readonly guardrail: GuardrailStats,
+  ) {
+    super('guardrail_blocked');
+    this.name = 'TurnBlocked';
+  }
+}
+
 export interface HistoryMessage {
   role: 'user' | 'assistant';
   text: string;
@@ -27,7 +53,12 @@ export interface TurnInput {
   system: string;
   runTool(name: string, input: unknown): ToolOutcome;
   history: HistoryMessage[];
+  /** Trusted line with the current date. It stays outside the guard. */
+  contextLine: string;
+  /** The user's text only. It goes into a guardContent block. */
   userMessage: string;
+  /** Checks tool results (toolResult blocks cannot carry guardContent) and resolves the policies of a blocked question. */
+  guard: GuardrailApplier;
   /** Absolute time in ms (same clock as `now`). */
   deadline: number;
   now(): number;
@@ -45,6 +76,8 @@ export interface TurnResult {
   toolNames: string[];
   /** True when a bound (iterations, tokens or time) ended the tool loop and the answer is a summary of what was gathered. */
   bounded: boolean;
+  /** Interventions seen during the turn (counts and policy names only). */
+  guardrail: GuardrailStats;
 }
 
 /** Last N text messages, starting with a user message, roles alternating. Tool blocks of earlier turns are not replayed. */
@@ -104,7 +137,7 @@ export function flattenToolBlocks(messages: ChatMessage[]): ChatMessage[] {
     content: m.content.map((b): ContentBlock => {
       if ('toolUse' in b) return { text: `[Called tool ${b.toolUse.name}]` };
       if ('toolResult' in b) return { text: `[Tool result]\n${b.toolResult.content.map((c) => c.text).join('\n')}` };
-      return b;
+      return b; // text and guardContent blocks (the guarded question) stay as they are
     }),
   }));
 }
@@ -118,7 +151,11 @@ const FINAL_INSTRUCTION =
  * Throws `AiError` (model failure) or `TurnError`.
  */
 export async function runChatTurn(input: TurnInput, emit: TurnEmit): Promise<TurnResult> {
-  const messages: ChatMessage[] = [...normalizeHistory(input.history), { role: 'user', content: [{ text: input.userMessage }] }];
+  const messages: ChatMessage[] = [
+    ...normalizeHistory(input.history),
+    { role: 'user', content: [{ text: input.contextLine }, { guardContent: { text: { text: input.userMessage } } }] },
+  ];
+  const guardrail = emptyGuardrailStats();
   const total = { in: 0, out: 0 };
   const toolNames: string[] = [];
   let text = '';
@@ -142,6 +179,26 @@ export async function runChatTurn(input: TurnInput, emit: TurnEmit): Promise<Tur
     iterations++;
     total.in += res.inputTokens;
     total.out += res.outputTokens;
+    if (res.stopReason === 'guardrail_intervened') {
+      // The same stop reason is used for masking; only our own blocked messages mean the turn was blocked.
+      const direction = detectGuardrailBlock(res.text);
+      if (!direction) guardrail.masked++;
+      else {
+        let policies: GuardrailPolicy[] = ['unknown'];
+        if (direction === 'input') {
+          try {
+            const v = await input.guard.apply(input.userMessage);
+            if (v.action === 'blocked') policies = v.policies;
+          } catch {
+            // Keep 'unknown': the policy lookup is only for the record.
+          }
+        }
+        if (direction === 'input') guardrail.blockedInput++;
+        else guardrail.blockedOutput++;
+        addPolicies(guardrail, policies);
+        throw new TurnBlocked(direction, guardrail);
+      }
+    }
     return res;
   };
 
@@ -153,6 +210,7 @@ export async function runChatTurn(input: TurnInput, emit: TurnEmit): Promise<Tur
     iterations,
     toolNames,
     bounded,
+    guardrail,
   });
 
   for (let i = 0; i < MAX_ITERATIONS; i++) {
@@ -177,7 +235,22 @@ export async function runChatTurn(input: TurnInput, emit: TurnEmit): Promise<Tur
       toolNames.push(isChatToolName(tu.name) ? tu.name : 'unknown');
       emit({ type: 'tool', name: isChatToolName(tu.name) ? tu.name : 'unknown' });
       consecutiveInvalid = !outcome.ok && outcome.invalid ? consecutiveInvalid + 1 : 0;
-      results.push({ toolResult: { toolUseId: tu.id, content: [{ text: toolResultText(outcome) }], status: outcome.ok ? 'success' : 'error' } });
+      let resultText = toolResultText(outcome);
+      let status: 'success' | 'error' = outcome.ok ? 'success' : 'error';
+      if (outcome.ok) {
+        // Fails closed: an ApplyGuardrail failure throws and the turn ends before unchecked text reaches the model.
+        const verdict = await input.guard.apply(outcome.text);
+        if (verdict.action === 'masked') {
+          resultText = verdict.text;
+          guardrail.masked++;
+        } else if (verdict.action === 'blocked') {
+          resultText = GUARDRAIL_TOOL_WITHHELD_TEXT;
+          status = 'error';
+          guardrail.toolResultsWithheld++;
+          addPolicies(guardrail, verdict.policies);
+        }
+      }
+      results.push({ toolResult: { toolUseId: tu.id, content: [{ text: resultText }], status } });
       if (consecutiveInvalid >= MAX_CONSECUTIVE_INVALID) throw new TurnError('invalid_tool_use');
     }
     messages.push({ role: 'assistant', content: assistant }, { role: 'user', content: results });
@@ -190,7 +263,8 @@ export async function runChatTurn(input: TurnInput, emit: TurnEmit): Promise<Tur
   else flat.push({ role: 'user', content: [{ text: FINAL_INSTRUCTION }] });
   try {
     await call(null, flat);
-  } catch {
+  } catch (e) {
+    if (e instanceof TurnBlocked) throw e;
     throw new TurnError('turn_limit');
   }
   return result(true);

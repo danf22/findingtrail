@@ -1,8 +1,9 @@
 import { PassThrough, type Writable } from 'node:stream';
 import { describe, expect, it } from 'vitest';
-import type { ChatEvent } from '@findingtrail/domain';
+import { GUARDRAIL_ASSISTANT_BLOCKED_TEXT, GUARDRAIL_BLOCKED_INPUT_MESSAGE, GUARDRAIL_BLOCKED_OUTPUT_MESSAGE, type ChatEvent, type GuardrailStats } from '@findingtrail/domain';
 import { row } from '../../../../packages/domain/src/ai/testRows';
 import { AiError } from '../ai/bedrock';
+import type { GuardrailApplier, GuardrailVerdict } from '../ai/guardrail';
 import { fakeDb } from '../testing/fakeDb';
 import { createChatHandler, type ChatDeps } from './handler';
 import { createChatStore, type ChatStore, type Reservation } from './store';
@@ -18,7 +19,7 @@ const CONV = '11111111-1111-4111-8111-111111111111';
 /** In-memory ChatStore with the same rules as the SQL functions: per-user count, foreign conversations not found. */
 function memoryStore(limit = 30, used: Record<string, number> = {}) {
   const convs = new Map<string, { userId: string; title?: string }>();
-  const messages: { id: string; conversationId: string; userId: string; role: string; content: string }[] = [];
+  const messages: { id: string; conversationId: string; userId: string; role: string; content: string; guardrail?: GuardrailStats | null }[] = [];
   const quota = new Map(Object.entries(used));
   let n = 0;
   const store: ChatStore = {
@@ -42,7 +43,7 @@ function memoryStore(limit = 30, used: Record<string, number> = {}) {
     },
     async saveAssistant(i) {
       const id = `a${++n}`;
-      messages.push({ id, conversationId: i.conversationId, userId: i.userId, role: 'assistant', content: i.content });
+      messages.push({ id, conversationId: i.conversationId, userId: i.userId, role: 'assistant', content: i.content, guardrail: i.guardrail ?? null });
       if (i.title) convs.get(i.conversationId)!.title = i.title;
       return id;
     },
@@ -53,9 +54,17 @@ function memoryStore(limit = 30, used: Record<string, number> = {}) {
   return { store, messages, convs, quota };
 }
 
-function setup(opts: { steps?: Step[]; whoami?: unknown; limit?: number; used?: Record<string, number>; noModel?: boolean; dataError?: boolean } = {}) {
+function setup(opts: { steps?: Step[]; whoami?: unknown; limit?: number; used?: Record<string, number>; noModel?: boolean; noGuard?: boolean; guardError?: Error; verdict?: GuardrailVerdict; dataError?: boolean } = {}) {
   const mem = memoryStore(opts.limit, opts.used);
   const { model, requests } = scriptedModel(opts.steps ?? [{ chunks: ['Hello ', 'there.\nFOLLOW_UPS: One? | Two?'] }]);
+  const guardSeen: string[] = [];
+  const guard: GuardrailApplier = {
+    async apply(text) {
+      guardSeen.push(text);
+      if (opts.guardError) throw opts.guardError;
+      return opts.verdict ?? { action: 'none' };
+    },
+  };
   const logs: Record<string, unknown>[] = [];
   const started: { statusCode: number; headers: Record<string, string> }[] = [];
   const rows = [row({ severity: 'critical', reply: `leak ${SECRET}` })];
@@ -64,6 +73,7 @@ function setup(opts: { steps?: Step[]; whoami?: unknown; limit?: number; used?: 
     service: async () => fakeDb({ app_config: [{ id: 'singleton', ai_model_id: 'us.anthropic.claude-sonnet-4-6', ai_max_tokens: 2048 }] }).db,
     store: async () => mem.store,
     model: opts.noModel ? undefined : model,
+    guard: opts.noGuard ? undefined : guard,
     data: async () => {
       if (opts.dataError) throw new Error('db_error');
       return { rows, insightsRun: null };
@@ -94,7 +104,7 @@ function setup(opts: { steps?: Step[]; whoami?: unknown; limit?: number; used?: 
     const text = chunks.join('');
     return { meta: started.at(-1)!, text, events: text.trim().split('\n').filter(Boolean).map((l) => JSON.parse(l) as ChatEvent) };
   };
-  return { call, mem, requests, logs, started };
+  return { call, mem, requests, logs, started, guardSeen };
 }
 const err = (r: { text: string }) => JSON.parse(r.text) as { error: string; used?: number; limit?: number };
 
@@ -127,6 +137,13 @@ describe('chat handler: before streaming', () => {
     const s = setup({ noModel: true });
     const r = await s.call();
     expect([r.meta.statusCode, err(r).error]).toEqual([503, 'ai_unavailable']);
+    expect(s.mem.quota.size).toBe(0);
+  });
+  it('503 when the guardrail is not configured, before reserving quota', async () => {
+    const s = setup({ noGuard: true });
+    const r = await s.call();
+    expect([r.meta.statusCode, err(r).error]).toEqual([503, 'ai_unavailable']);
+    expect(s.requests).toHaveLength(0);
     expect(s.mem.quota.size).toBe(0);
   });
   it('429 with used and limit when the daily quota is exceeded, with no model call and no assistant message', async () => {
@@ -165,6 +182,8 @@ describe('chat handler: streaming', () => {
     expect([...s.mem.convs.values()][0].title).toBe(QUESTION);
     expect(s.requests[0].modelId).toBe('us.anthropic.claude-sonnet-4-6');
     expect(JSON.stringify(s.requests[0].messages)).toContain('Today (UTC): 2026-02-01');
+    expect(s.requests[0].messages.at(-1)!.content).toEqual([{ text: 'Today (UTC): 2026-02-01' }, { guardContent: { text: { text: QUESTION } } }]);
+    expect(saved[0]).toMatchObject({ guardrail: null });
   });
   it('continues an existing conversation with its history', async () => {
     const s = setup({ steps: [{ text: 'First.' }, { text: 'Second.' }] });
@@ -234,7 +253,82 @@ describe('chat handler: streaming', () => {
   });
 });
 
+describe('chat handler: guardrail', () => {
+  const blockedEvent = (r: { events: ChatEvent[] }) => r.events.at(-1) as Extract<ChatEvent, { type: 'blocked' }>;
+
+  it.each([
+    ['input', GUARDRAIL_BLOCKED_INPUT_MESSAGE],
+    ['output', GUARDRAIL_BLOCKED_OUTPUT_MESSAGE],
+  ] as const)('ends a blocked %s turn with a blocked event, keeps the quota and stores counts only', async (direction, message) => {
+    const s = setup({ steps: [{ text: message, stopReason: 'guardrail_intervened' }], verdict: { action: 'blocked', policies: ['prompt_attack'] } });
+    const r = await s.call();
+    expect(r.events.some((e) => e.type === 'error')).toBe(false);
+    expect(blockedEvent(r)).toMatchObject({ type: 'blocked', direction, quota: { used: 1, limit: 30 } });
+    expect(s.requests).toHaveLength(1);
+    expect(s.mem.quota.get('u1')).toBe(1);
+    const saved = s.mem.messages.find((m) => m.role === 'assistant')!;
+    expect(saved.content).toBe(GUARDRAIL_ASSISTANT_BLOCKED_TEXT);
+    expect(saved.guardrail).toMatchObject(direction === 'input' ? { blockedInput: 1, policies: { prompt_attack: 1 } } : { blockedOutput: 1, policies: { unknown: 1 } });
+    expect(blockedEvent(r).messageId).toMatch(/^a\d+$/);
+    expect(JSON.stringify(saved)).not.toContain(QUESTION);
+    expect(s.mem.messages.filter((m) => m.role === 'assistant')).toHaveLength(1);
+    expect([...s.mem.convs.values()][0].title).toBe(QUESTION);
+    const entry = s.logs.find((l) => l.event === 'chat_guardrail');
+    expect(entry).toMatchObject({ direction, blockedInput: direction === 'input' ? 1 : 0, blockedOutput: direction === 'output' ? 1 : 0, modelId: 'us.anthropic.claude-sonnet-4-6' });
+    const all = JSON.stringify(s.logs);
+    for (const needle of [QUESTION, 'banana', SECRET, message]) expect(all).not.toContain(needle);
+    expect(s.logs.some((l) => l.event === 'chat_error')).toBe(false);
+  });
+
+  it('saves a masked tool result with stats.masked and leaves the turn normal', async () => {
+    const s = setup({ steps: [{ tools: [{ name: 'get_metrics_summary', input: {} }] }, { text: 'Total is 1.' }], verdict: { action: 'masked', text: 'MASKED' } });
+    const r = await s.call();
+    expect(r.events.at(-1)).toMatchObject({ type: 'done' });
+    const saved = s.mem.messages.find((m) => m.role === 'assistant')!;
+    expect(saved.guardrail).toMatchObject({ masked: 1, blockedInput: 0, blockedOutput: 0 });
+    expect(JSON.stringify(s.requests[1].messages)).toContain('MASKED');
+    expect(s.logs.find((l) => l.event === 'chat_turn')).toMatchObject({ guardrailMasked: 1 });
+  });
+
+  it('releases the quota and reports an error when ApplyGuardrail fails on a tool result', async () => {
+    const s = setup({ steps: [{ tools: [{ name: 'get_metrics_summary', input: {} }] }, { text: 'never' }], guardError: new AiError('throttled') });
+    const r = await s.call();
+    expect(r.events.at(-1)).toEqual({ type: 'error', code: 'throttled' });
+    expect(s.requests).toHaveLength(1);
+    expect(s.mem.quota.get('u1')).toBe(0);
+  });
+});
+
 describe('createChatStore', () => {
+  it('stores the guardrail counts on the assistant row', async () => {
+    const f = fakeDb({ chat_messages: [], chat_conversations: [{ id: 'c' }] });
+    const store = createChatStore(f.db, () => NOW);
+    const g = { blockedInput: 1, blockedOutput: 0, masked: 0, toolResultsWithheld: 0, policies: { prompt_attack: 1 } };
+    await store.saveAssistant({ conversationId: 'c', userId: 'u', content: 'x', modelId: 'm', inputTokens: 0, outputTokens: 0, toolCalls: 0, guardrail: g });
+    await store.saveAssistant({ conversationId: 'c', userId: 'u', content: 'y', modelId: 'm', inputTokens: 0, outputTokens: 0, toolCalls: 0 });
+    const rows = f.tables.chat_messages as { guardrail: unknown }[];
+    expect(rows.map((r) => r.guardrail)).toEqual([g, null]);
+  });
+  it('drops a blocked assistant message together with the question before it', async () => {
+    const t = (n: number) => `2026-01-01T00:00:0${n}Z`;
+    const exp = '2026-03-01T00:00:00Z';
+    const blocked = { blockedInput: 1, blockedOutput: 0, masked: 0, toolResultsWithheld: 0, policies: { unknown: 1 } };
+    const masked = { blockedInput: 0, blockedOutput: 0, masked: 1, toolResultsWithheld: 0, policies: {} };
+    const f = fakeDb({
+      chat_messages: [
+        { id: '1', conversation_id: 'c', user_id: 'u', role: 'user', content: 'q1', created_at: t(0), expires_at: exp },
+        { id: '2', conversation_id: 'c', user_id: 'u', role: 'assistant', content: 'a1', created_at: t(1), expires_at: exp, guardrail: masked },
+        { id: '3', conversation_id: 'c', user_id: 'u', role: 'user', content: 'ATTACK', created_at: t(2), expires_at: exp },
+        { id: '4', conversation_id: 'c', user_id: 'u', role: 'assistant', content: 'blocked text', created_at: t(3), expires_at: exp, guardrail: blocked },
+        { id: '5', conversation_id: 'c', user_id: 'u', role: 'user', content: 'q3', created_at: t(4), expires_at: exp },
+        { id: '6', conversation_id: 'c', user_id: 'u', role: 'assistant', content: 'a3', created_at: t(5), expires_at: exp, guardrail: null },
+      ],
+    });
+    const store = createChatStore(f.db, () => NOW);
+    const h = await store.loadHistory('u', 'c');
+    expect(h.map((m) => m.text)).toEqual(['q1', 'a1', 'q3', 'a3']);
+    expect(JSON.stringify(h)).not.toContain('ATTACK');
+  });
   it('maps the rpc results and throws a body-free error on failure', async () => {
     const db = {
       rpc: async (fn: string) =>

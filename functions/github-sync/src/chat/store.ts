@@ -1,4 +1,4 @@
-import { maskSecrets } from '@findingtrail/domain';
+import { maskSecrets, parseGuardrailStats, type GuardrailStats } from '@findingtrail/domain';
 import type { Db } from '../db';
 import { ok } from '../sync/db';
 import type { HistoryMessage } from './turn';
@@ -18,6 +18,8 @@ export interface SaveAssistant {
   toolCalls: number;
   /** First question of a new conversation, used as its title. */
   title?: string;
+  /** Interventions of the turn: counts and policy names only. Null (or absent) when there was none. */
+  guardrail?: GuardrailStats | null;
 }
 
 /** Everything the chat handler needs from the database. Writes use `service_role`; `userId` always comes from the verified token. */
@@ -63,6 +65,7 @@ export function createChatStore(db: Db, now: () => number = Date.now): ChatStore
           input_tokens: i.inputTokens,
           output_tokens: i.outputTokens,
           tool_calls: i.toolCalls,
+          guardrail: i.guardrail ?? null,
         }),
       );
       const patch: Record<string, unknown> = { updated_at: new Date(now()).toISOString() };
@@ -81,10 +84,20 @@ export function createChatStore(db: Db, now: () => number = Date.now): ChatStore
             .order('created_at', { ascending: false })
             .range(0, MAX_HISTORY_MESSAGES - 1),
         )) ?? [];
-      return rows
-        .filter((r) => typeof r.expires_at !== 'string' || Date.parse(r.expires_at) > now())
-        .reverse()
-        .map((r) => ({ role: r.role === 'assistant' ? ('assistant' as const) : ('user' as const), text: String(r.content ?? '') }));
+      const live = rows.filter((r) => typeof r.expires_at !== 'string' || Date.parse(r.expires_at) > now()).reverse();
+      // A blocked turn is never replayed: drop the blocked assistant message and the question right before it,
+      // so a question the guardrail refused does not reach the model again without the guard.
+      const out: HistoryMessage[] = [];
+      for (const r of live) {
+        const role = r.role === 'assistant' ? ('assistant' as const) : ('user' as const);
+        const g = role === 'assistant' ? parseGuardrailStats(r.guardrail) : null;
+        if (g && g.blockedInput + g.blockedOutput > 0) {
+          if (out.at(-1)?.role === 'user') out.pop();
+          continue;
+        }
+        out.push({ role, text: String(r.content ?? '') });
+      }
+      return out;
     },
   };
 }

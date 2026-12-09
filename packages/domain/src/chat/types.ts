@@ -33,6 +33,8 @@ export interface ChatUsage {
 /**
  * One event per line of the NDJSON body of `POST /chat/message`.
  * Order: `meta`, then any number of `tool` and `delta`, then `followups` (optional) and `done`; or `error` at any point.
+ * `blocked` is terminal like `done`: the guardrail stopped the turn, the friendly assistant message is stored under `messageId`
+ * and the quota use is kept.
  */
 export type ChatEvent =
   | { type: 'meta'; conversationId: string; quota: ChatQuota }
@@ -40,6 +42,7 @@ export type ChatEvent =
   | { type: 'delta'; text: string }
   | { type: 'followups'; items: string[] }
   | { type: 'done'; messageId: string; usage: ChatUsage; quota: ChatQuota }
+  | { type: 'blocked'; messageId: string; direction: 'input' | 'output'; quota: ChatQuota }
   | { type: 'error'; code: ChatErrorCode };
 
 export type ChatErrorCode =
