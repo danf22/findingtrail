@@ -165,7 +165,9 @@ function createAdminApi(client: BackendClientLike, sync: SyncEndpoint): AdminApi
     } catch {
       throw new Error(SYNC_ERROR);
     }
-    if (res.status === 401) notifySessionExpired();
+    // A 401 from the sync function means it could not verify the session with the backend.
+    // It must not end the app session: the Data API alone decides when the session expired.
+    if (res.status === 401) throw new Error(SYNC_ERROR);
     if (res.status === 403) throw new Error('Only admins can do this.');
     if (!res.ok) throw new Error(SYNC_ERROR);
     try {
