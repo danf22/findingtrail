@@ -1,6 +1,7 @@
-import type { ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { useDataSource } from '../data/DataProvider';
 import { BrandMark } from './BrandMark';
+import { ChatPanel } from './chat/ChatPanel';
 import { adminHref, developersHref, insightsHref, listHref, metricsHref } from './router';
 import { ThemeToggle } from './theme/ThemeToggle';
 export function AppShell({
@@ -14,7 +15,13 @@ export function AppShell({
   role?: 'admin' | 'viewer';
   children: ReactNode;
 }) {
-  const { mode } = useDataSource();
+  const { mode, chat } = useDataSource();
+  const [chatOpen, setChatOpen] = useState(false);
+  const launcher = useRef<HTMLButtonElement>(null);
+  const closeChat = () => {
+    setChatOpen(false);
+    launcher.current?.focus();
+  };
   return (
     <div className="shell">
       {mode === 'demo' ? (
@@ -35,12 +42,24 @@ export function AppShell({
           ) : null}
         </nav>
         <div className="topbar-actions">
+          {chat ? (
+            <button
+              ref={launcher}
+              type="button"
+              aria-expanded={chatOpen}
+              aria-haspopup="dialog"
+              onClick={() => (chatOpen ? closeChat() : setChatOpen(true))}
+            >
+              Assistant
+            </button>
+          ) : null}
           <ThemeToggle />
           {role ? <span className="role-badge">{role === 'admin' ? 'Admin' : 'Viewer'}</span> : null}
           {signOut ? <button type="button" onClick={signOut}>Sign out</button> : null}
         </div>
       </header>
       <main>{children}</main>
+      {chat ? <ChatPanel api={chat} open={chatOpen} onClose={closeChat} /> : null}
       <footer>
         Comments may contain sensitive information. Known credentials are masked as [REDACTED].
       </footer>

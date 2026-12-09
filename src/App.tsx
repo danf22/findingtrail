@@ -14,6 +14,7 @@ import './styles/base.css';
 import './styles/components.css';
 import './styles/explorer.css';
 import './styles/insights.css';
+import './styles/chat.css';
 export default function App() {
   const route = useRoute();
   // The GitHub App Setup URL is the site root, so the install return lands outside the hash routes.

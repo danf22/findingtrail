@@ -1,0 +1,256 @@
+// @vitest-environment jsdom
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import '../../test/setup';
+import { STARTER_QUESTIONS, type ChatEvent } from '@findingtrail/domain';
+import { createDemoSource } from '../../data/demoSource';
+import { DataProvider } from '../../data/DataProvider';
+import type { ChatApi, ChatConversation, ChatMessage, DataSource } from '../../data/types';
+import { AppShell } from '../AppShell';
+import { demoRows, renderApp, sourceFromRows } from '../testUtils';
+
+afterEach(() => {
+  cleanup();
+  window.location.hash = '#/';
+});
+
+type Script = (onEvent: (e: ChatEvent) => void, signal?: AbortSignal) => Promise<void>;
+function fakeChat(script: Script = async () => {}, over: Partial<ChatApi> = {}) {
+  const convs: ChatConversation[] = [{ id: 'c1', title: 'Earlier question', createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z' }];
+  const stored: ChatMessage[] = [
+    { id: 'm1', role: 'user', content: 'Earlier question', createdAt: '2026-01-01T00:00:00Z' },
+    { id: 'm2', role: 'assistant', content: 'Earlier answer', createdAt: '2026-01-01T00:00:01Z' },
+  ];
+  const sendMessage = vi.fn(async (_input: unknown, onEvent: (e: ChatEvent) => void, signal?: AbortSignal) => script(onEvent, signal));
+  const api: ChatApi = {
+    sample: false,
+    listConversations: vi.fn(async () => convs.map((c) => ({ ...c }))),
+    getMessages: vi.fn(async () => stored.map((m) => ({ ...m }))),
+    deleteConversation: vi.fn(async (id: string) => {
+      const i = convs.findIndex((c) => c.id === id);
+      if (i >= 0) convs.splice(i, 1);
+    }),
+    getUsage: vi.fn(async () => ({ used: 12 + sendMessage.mock.calls.length, limit: 30 })),
+    sendMessage: sendMessage as ChatApi['sendMessage'],
+    ...over,
+  };
+  return { api, sendMessage };
+}
+const quota = { used: 13, limit: 30 };
+const answer = (...parts: string[]): Script => async (on) => {
+  on({ type: 'meta', conversationId: 'c9', quota });
+  on({ type: 'tool', name: 'get_metrics_summary' });
+  for (const text of parts) on({ type: 'delta', text });
+  on({ type: 'followups', items: ['Show the backlog'] });
+  on({ type: 'done', messageId: 'm9', usage: { inputTokens: 1, outputTokens: 1, toolCalls: 1 }, quota });
+};
+function shell(api: ChatApi | undefined, role: 'admin' | 'viewer' = 'viewer') {
+  const source: DataSource = sourceFromRows(demoRows, api ? { chat: api } : {});
+  return (
+    <DataProvider source={source}>
+      <AppShell active="list" role={role}>
+        <p>page</p>
+      </AppShell>
+    </DataProvider>
+  );
+}
+const launcher = () => screen.getByRole('button', { name: 'Assistant' });
+async function openPanel() {
+  await userEvent.click(launcher());
+  return screen.findByRole('dialog', { name: 'Assistant' });
+}
+
+describe('assistant panel: access and focus', () => {
+  it.each(['viewer', 'admin'] as const)('opens for the %s role, focuses the input and shows usage', async (role) => {
+    render(shell(fakeChat().api, role));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(launcher()).toHaveAttribute('aria-expanded', 'false');
+    const dialog = await openPanel();
+    expect(launcher()).toHaveAttribute('aria-expanded', 'true');
+    expect(within(dialog).getByLabelText('Ask the assistant')).toHaveFocus();
+    expect(await within(dialog).findByText('12 of 30 messages used today')).toBeInTheDocument();
+    expect(within(dialog).getAllByRole('button', { name: /\?$|\.$/ }).length).toBeGreaterThanOrEqual(STARTER_QUESTIONS.length);
+  });
+  it('closes with Escape and returns focus to the launcher', async () => {
+    render(shell(fakeChat().api));
+    await openPanel();
+    await userEvent.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(launcher()).toHaveFocus();
+    expect(launcher()).toHaveAttribute('aria-expanded', 'false');
+  });
+  it('has no launcher when chat is unavailable', () => {
+    render(shell(undefined));
+    expect(screen.queryByRole('button', { name: 'Assistant' })).toBeNull();
+  });
+  it('opens from every route in the full app', async () => {
+    for (const hash of ['#/', '#/metrics', '#/insights', '#/developers', '#/admin']) {
+      const { unmount } = renderApp(createDemoSource(), hash);
+      await userEvent.click(await screen.findByRole('button', { name: 'Assistant' }));
+      expect(await screen.findByRole('dialog', { name: 'Assistant' })).toBeInTheDocument();
+      unmount();
+    }
+  });
+});
+
+describe('assistant panel: conversation', () => {
+  it('sends a starter question, streams the answer and announces it once at the end', async () => {
+    const { api, sendMessage } = fakeChat(answer('There are ', '**7** findings. ', 'See [metrics](#/metrics?severity=high).'));
+    render(shell(api));
+    const dialog = await openPanel();
+    await userEvent.click(within(dialog).getByRole('button', { name: STARTER_QUESTIONS[0] }));
+    expect(sendMessage.mock.calls[0][0]).toEqual({ text: STARTER_QUESTIONS[0] });
+    const list = await within(dialog).findByRole('list', { name: 'Conversation' });
+    expect(await within(list).findByText('findings.', { exact: false })).toBeInTheDocument();
+    expect(within(list).getByRole('link', { name: 'metrics' })).toHaveAttribute('href', '#/metrics?severity=high');
+    const live = within(dialog).getByRole('status');
+    await waitFor(() => expect(live).toHaveTextContent('There are 7 findings. See metrics.'));
+    expect(await within(dialog).findByRole('button', { name: 'Show the backlog' })).toBeInTheDocument();
+    expect(await within(dialog).findByText('13 of 30 messages used today')).toBeInTheDocument();
+    // The conversation id of the first turn is reused for the next one.
+    await userEvent.type(within(dialog).getByLabelText('Ask the assistant'), 'And now?{Enter}');
+    expect(sendMessage.mock.calls[1][0]).toEqual({ conversationId: 'c9', text: 'And now?' });
+  });
+  it('Enter sends and Shift+Enter adds a new line', async () => {
+    const { api, sendMessage } = fakeChat(answer('ok'));
+    render(shell(api));
+    const dialog = await openPanel();
+    const box = within(dialog).getByLabelText('Ask the assistant');
+    await userEvent.type(box, 'line one{Shift>}{Enter}{/Shift}line two');
+    expect(box).toHaveValue('line one\nline two');
+    expect(sendMessage).not.toHaveBeenCalled();
+    await userEvent.keyboard('{Enter}');
+    expect(sendMessage.mock.calls[0][0]).toEqual({ text: 'line one\nline two' });
+  });
+  it('shows the character counter and caps the input at 2000', async () => {
+    render(shell(fakeChat().api));
+    const dialog = await openPanel();
+    const box = within(dialog).getByLabelText('Ask the assistant');
+    expect(box).toHaveAttribute('maxlength', '2000');
+    await userEvent.type(box, 'abc');
+    expect(within(dialog).getByText('3/2000')).toBeInTheDocument();
+  });
+  it('shows the quota message with no retry for a stored-nothing failure and restores the input flow', async () => {
+    const { api } = fakeChat(async () => {
+      throw new Error("You reached today's limit of 30 messages. It resets at 00:00 UTC.");
+    });
+    render(shell(api));
+    const dialog = await openPanel();
+    await userEvent.type(within(dialog).getByLabelText('Ask the assistant'), 'hello{Enter}');
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent("You reached today's limit of 30 messages. It resets at 00:00 UTC.");
+    expect(within(dialog).queryByRole('list', { name: 'Conversation' })).toBeNull();
+  });
+  it('shows a stream error with Retry that sends the same question again', async () => {
+    let calls = 0;
+    const { api, sendMessage } = fakeChat(async (on) => {
+      calls += 1;
+      if (calls === 1) {
+        on({ type: 'meta', conversationId: 'c9', quota });
+        on({ type: 'delta', text: 'partial' });
+        on({ type: 'error', code: 'throttled' });
+        return;
+      }
+      await answer('Second try')(on);
+    });
+    render(shell(api));
+    const dialog = await openPanel();
+    await userEvent.type(within(dialog).getByLabelText('Ask the assistant'), 'question one{Enter}');
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('The assistant is busy. Try again in a moment.');
+    expect(within(dialog).queryByText('partial')).toBeNull();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Retry' }));
+    expect(await within(within(dialog).getByRole('list', { name: 'Conversation' })).findByText('Second try')).toBeInTheDocument();
+    expect(sendMessage.mock.calls[1][0]).toEqual({ conversationId: 'c9', text: 'question one' });
+    expect(within(dialog).queryByRole('alert')).toBeNull();
+  });
+  it('Stop aborts the request and keeps the partial answer marked as stopped', async () => {
+    const { api } = fakeChat(
+      (on, signal) =>
+        new Promise<void>((_resolve, reject) => {
+          on({ type: 'meta', conversationId: 'c9', quota });
+          on({ type: 'delta', text: 'Working on it' });
+          signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')));
+        }),
+    );
+    render(shell(api));
+    const dialog = await openPanel();
+    await userEvent.type(within(dialog).getByLabelText('Ask the assistant'), 'slow one{Enter}');
+    await within(dialog).findByText('Working on it');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Stop' }));
+    expect(await within(dialog).findByText('(stopped)')).toBeInTheDocument();
+    expect(within(dialog).queryByRole('alert')).toBeNull();
+    expect(within(dialog).getByRole('button', { name: 'Send' })).toBeDisabled();
+  });
+  it('opens a past conversation, starts a new chat and deletes with a confirm step', async () => {
+    const { api } = fakeChat();
+    render(shell(api));
+    const dialog = await openPanel();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'History' }));
+    await userEvent.click(await within(dialog).findByRole('button', { name: /^Earlier question/ }));
+    expect(await within(dialog).findByText('Earlier answer')).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'New chat' }));
+    expect(within(dialog).getByRole('heading', { name: 'Ask about your security findings' })).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'History' }));
+    await userEvent.click(await within(dialog).findByRole('button', { name: 'Delete conversation: Earlier question' }));
+    expect(api.deleteConversation).not.toHaveBeenCalled();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Confirm delete' }));
+    expect(api.deleteConversation).toHaveBeenCalledWith('c1');
+    expect(await within(dialog).findByText(/No conversations yet/)).toBeInTheDocument();
+  });
+});
+
+describe('assistant markdown safety', () => {
+  it('neutralizes scripts, javascript: links, images and external links; keeps app and GitHub links', async () => {
+    const md = [
+      '<script>window.__pwned = 1</script>',
+      '[bad](javascript:alert(1))',
+      '[ext](https://evil.example/x)',
+      '![img](https://evil.example/i.png)',
+      '[app](#/metrics?severity=critical)',
+      '[gh](https://github.com/acme/api/pull/1)',
+    ].join('\n\n');
+    const { api } = fakeChat(answer(md));
+    const { container } = render(shell(api));
+    const dialog = await openPanel();
+    await userEvent.type(within(dialog).getByLabelText('Ask the assistant'), 'x{Enter}');
+    const list = await within(dialog).findByRole('list', { name: 'Conversation' });
+    await within(list).findByRole('link', { name: 'app' });
+    expect(container.querySelector('script')).toBeNull();
+    expect(container.querySelector('img')).toBeNull();
+    expect(within(list).queryByRole('link', { name: 'bad' })).toBeNull();
+    expect(within(list).queryByRole('link', { name: 'ext' })).toBeNull();
+    expect(within(list).getByText('bad')).toBeInTheDocument();
+    expect(within(list).getByText('ext')).toBeInTheDocument();
+    const gh = within(list).getByRole('link', { name: 'gh' });
+    expect(gh).toHaveAttribute('href', 'https://github.com/acme/api/pull/1');
+    expect(gh).toHaveAttribute('rel', 'noopener noreferrer');
+    expect(gh).toHaveAttribute('target', '_blank');
+    await userEvent.click(within(list).getByRole('link', { name: 'app' }));
+    expect(window.location.hash).toBe('#/metrics?severity=critical');
+    expect(screen.getByRole('dialog', { name: 'Assistant' })).toBeInTheDocument();
+  });
+});
+
+describe('assistant in demo mode', () => {
+  it('labels the answer as a sample and replies deterministically from demo data', async () => {
+    const run = async () => {
+      const { unmount } = render(
+        <DataProvider source={createDemoSource()}>
+          <AppShell active="list" role="viewer"><p>page</p></AppShell>
+        </DataProvider>,
+      );
+      const dialog = await openPanel();
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Which critical findings were merged and are still unresolved?' }));
+      const list = await within(dialog).findByRole('list', { name: 'Conversation' });
+      await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Send' })).toBeInTheDocument());
+      await within(list).findByText(/^\d+ critical findings were merged/);
+      expect(within(list).getByText('Sample answer (no model call)')).toBeInTheDocument();
+      const text = list.querySelector('.chat-assistant')!.textContent;
+      unmount();
+      return text;
+    };
+    const first = await run();
+    cleanup();
+    expect(await run()).toBe(first);
+  });
+});
