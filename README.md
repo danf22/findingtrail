@@ -23,7 +23,7 @@ Only the comment formats observed in those repositories are parsed. Summary comm
 - **Admin**: Settings has a Scanner tools table to enable or disable each tool and edit its bot login pattern.
 - **Stored values**: the role value `aikido` and `resolved_by_kind = 'aikido'` are kept as the generic "scanner bot" value (no data migration). The UI shows the tool name.
 
-Live URL: https://findingtrail.amplify.app (sign-in requires an account created by an admin, see [Pending decision](#pending-decision-judge-access)).
+Live URL: https://findingtrail.amplify.app. Judges: see [Judge access](#judge-access).
 
 ## Features
 - Multi-tool: Aikido, Wiz Code, Snyk, SonarQube Cloud and Dependabot (see [Supported tools](#supported-tools)).
@@ -32,7 +32,7 @@ Live URL: https://findingtrail.amplify.app (sign-in requires an account created 
 - Thread detail: chronological conversation, sanitized Markdown, links to the comment and the PR on GitHub, credential masking.
 - Metrics dashboard: findings by type, severity and repo, weekly trend, reply and resolution rates, median time to first reply and to resolution, open backlog, merged PRs with open findings. Every metric drills down into the explorer.
 - CSV export of the active filters (UTF-8 with BOM, formula neutralization, credential masking). The audit row is written before the file is produced.
-- Sign-in with email and password plus mandatory TOTP (authenticator app) and backup codes; roles `admin` and `viewer`.
+- Sign-in with email and password plus mandatory TOTP (authenticator app) and backup codes; roles `admin` and `viewer`. One read-only demo account for judges skips MFA (see [Judge access](#judge-access)).
 - Light and dark themes with a persisted toggle.
 - AI analysis with Amazon Bedrock (see [Bedrock AI analysis](#bedrock-ai-analysis)):
   - **Insights** screen: a per-tool diagnosis (noise, response, resolution) with recommendations, based on server-computed numbers.
@@ -52,7 +52,7 @@ Live URL: https://findingtrail.amplify.app (sign-in requires an account created 
 
 ### Known limitation: MFA is enforced in the client
 
-Better Auth's two-factor is opt-in per user, and this environment found no setting that requires it. The backend also does not expose the two-factor flag to SQL (`permission denied for column twoFactorEnabled` on `auth."user"`) and the session JWT has no MFA claim. So MFA is enforced by the app: after sign-in the user must pass a TOTP or backup-code challenge, and a user without two-factor is blocked on an enrollment screen. The Data API alone does not stop a signed-in user whose two-factor is disabled; this was confirmed locally. Mitigations: sign-up is closed and only admin-created users exist. The setting lives in `src/config/auth.ts` (`MFA_POLICY`).
+Better Auth's two-factor is opt-in per user, and this environment found no setting that requires it. The backend also does not expose the two-factor flag to SQL (`permission denied for column twoFactorEnabled` on `auth."user"`) and the session JWT has no MFA claim. So MFA is enforced by the app: after sign-in the user must pass a TOTP or backup-code challenge, and a user without two-factor is blocked on an enrollment screen. The Data API alone does not stop a signed-in user whose two-factor is disabled; this was confirmed locally. Mitigations: sign-up is closed and only admin-created users exist. The setting lives in `src/config/auth.ts` (`MFA_POLICY`). The only exception is a viewer listed in `public.mfa_exempt_users` (see [Judge access](#judge-access)); `whoami` never reports an admin as exempt.
 
 ## Scripts
 
@@ -90,7 +90,7 @@ aws amplifygen3 local stop
 
 Notes: `local reset --yes` does not drop the `private` schema, so a replay fails with `is_admin already exists`; use `aws amplifygen3 local destroy --yes` and then `local run` for a clean start. Do not run `local init` or `local backend add`: they rewrite `amplify.jsonc`.
 
-What was validated with `local run`: `amplify.jsonc` accepted, the eight migrations applied (including `20260104000000_multi_tool.sql`, which adds `threads.tool` and `app_config.tools`, and `20260105000000_ai_insights.sql`, which adds the AI tables), `local backend seed` run twice with unchanged counts, `db lint --level error` returned no findings, anonymous requests got 401, a signed-in non-admin read the data but not `audit_log`, `whoami` and `log_export` worked, and the SDK flow sign-in, `twoFactor.enable`, `verifyTotp` and a TOTP challenge worked from a Node script. For the AI migration, a signed-in viewer read `ai_runs` and `reply_classifications` but could not write them, `correct_classification` raised 42501 for a non-admin, an admin correction kept `ai_label` on a second call, and `app_config.ai_max_tokens` rejected out-of-range values. `db lint` for that migration could not be run locally (it needs a deployed environment). What was **not** validated: the React screens in a real browser against a backend, `verifyBackupCode` against a real backend, lockout and rate-limit messages, and anything on a deployed backend.
+What was validated with `local run`: `amplify.jsonc` accepted, all migrations applied (including `20260104000000_multi_tool.sql`, which adds `threads.tool` and `app_config.tools`, and `20260105000000_ai_insights.sql`, which adds the AI tables), `local backend seed` run twice with unchanged counts, `db lint --level error` returned no findings, anonymous requests got 401, a signed-in non-admin read the data but not `audit_log`, `whoami` and `log_export` worked, and the SDK flow sign-in, `twoFactor.enable`, `verifyTotp` and a TOTP challenge worked from a Node script. For the AI migration, a signed-in viewer read `ai_runs` and `reply_classifications` but could not write them, `correct_classification` raised 42501 for a non-admin, an admin correction kept `ai_label` on a second call, and `app_config.ai_max_tokens` rejected out-of-range values. `db lint` for that migration could not be run locally (it needs a deployed environment). What was **not** validated: the React screens in a real browser against a backend, `verifyBackupCode` against a real backend, lockout and rate-limit messages, and anything on a deployed backend.
 
 ## Bedrock AI analysis
 The sync Lambda calls Amazon Bedrock (Converse API) to classify developer replies and to write per-tool insight reports. Reading results needs no Lambda: viewers and admins read `ai_runs` and `reply_classifications` through the backend (RLS `private.can_read()`). Only admins can start runs, change settings or correct a label.
@@ -127,30 +127,20 @@ Before the first run, enable access to each model you plan to use in the Amazon 
 ### Privacy
 Comment text is masked with `maskSecrets` right before it goes into a prompt, truncated per comment, and the whole prompt is capped at about 60,000 characters. Masked comment text is sent to Amazon Bedrock. Comment bodies and prompts are never logged or stored; logs hold only the event, kind, model, status, token counts and duration. Model output is validated and rendered as plain text, and the numbers shown next to AI text are computed by the server, not by the model.
 ## Deploy
-
-The existing Amplify app `findingtrail` was created without a backend. These commands change AWS resources, so run them yourself with an IAM identity for account `524419233997`:
-
+Production is the Amplify app `findingtrail` in account `524419233997`, `us-east-1`, connected to `github.com/danf22/findingtrail`:
+- **Push to `main`**: Amplify applies pending `migrations/` and then builds and publishes the SPA. Pull requests from forks never deploy (`--deploy-on-fork-pull-request disable` on both environments).
+- **Manual deploy** of the local checkout: `aws amplifygen3 deployment create --app findingtrail --env production`.
+- **Sync Lambda**: deployed separately with SAM, see [GitHub sync, step 3](#3-deploy-order).
+Build settings (stored in the app and in `amplify.jsonc`): install `npm install --no-audit --no-fund`, build `npm run build`, output directory `dist`. The SDK requires Node >= 22.12.
+To create the app from scratch in another account:
 ```bash
 export AWS_REGION=us-east-1
-
-# 1. Do not run preview deployments for pull requests from forks
+aws amplifygen3 create --git https://github.com/<owner>/<repo>   # reads amplify.jsonc and creates the backend
 aws amplifygen3 env edit --app findingtrail --env preview --deploy-on-fork-pull-request disable
-
-# 2. Create the backend for the existing app (either command)
-aws amplifygen3 app edit --app findingtrail --backend add
-# or:
-aws amplifygen3 deploy --env preview
-
-# 3. Deploy production
-aws amplifygen3 deploy --env production
+git push origin main                                             # first deployment applies the migrations
+aws amplifygen3 backend seed --app findingtrail --env production # optional demo data
 ```
-
-Check the exact flags with `aws amplifygen3 <subcommand> help`; none of the commands above were run or validated here.
-
-Console build settings (the console settings are used, not an `amplify.yml`): install `npm install --no-audit --no-fund`, build `npm run build`, output directory `dist`. `amplify.jsonc` carries the same values. The SDK requires Node >= 22.12; if the default build image has an older Node, set the version in the console.
-
-The free plan pauses an unused backend after 7 days; resume it with `aws amplifygen3 backend resume` (check `aws amplifygen3 backend resume help` for the flags).
-
+The free plan pauses an unused backend after 7 days; resume it with `aws amplifygen3 backend resume`.
 ## GitHub sync
 The admin connects the app to GitHub through a read-only GitHub App, then chooses in the **Admin** screen which repositories to track. Nothing is read from a repository until it is included. Demo data keeps working: the seeded repos are marked `source='demo'`, are shown by default, and are hidden with the **Show demo data** switch once real data exists.
 
@@ -191,7 +181,7 @@ aws amplifygen3 var set VITE_GITHUB_SYNC_URL <FunctionUrl> --env production   # 
 aws amplifygen3 deploy --env production                 # rebuild the SPA so it knows the Function URL
 ```
 Order for the AI analysis: deploy the backend first so the migration is applied, then `npm run build:function`, then `sam deploy` reusing the existing parameter values (pass the same `--parameter-overrides`; `AnalysisScheduleExpression` has a default), then enable model access in the Bedrock console and press **Test model** in Admin.
-Then set the GitHub App webhook URL to `<FunctionUrl>webhook`. Check exact flags with `aws amplifygen3 <subcommand> help`; none of these commands were run here. If the backend was paused (free plan, 7 days idle), resume it with `aws amplifygen3 backend resume` before using Admin.
+Then set the GitHub App webhook URL to `<FunctionUrl>webhook`. Pass `AppOrigin=https://findingtrail.amplify.app` (the default) so the Function URL CORS allows the SPA. These commands were run for production. If the backend was paused (free plan, 7 days idle), resume it with `aws amplifygen3 backend resume` before using Admin.
 
 ### 4. Use it
 Sign in as an admin, open **Admin**, press **Connect GitHub**, install the App on the account and return to the app. Press **Sync repository list**, tick the repositories to track, then **Run backfill**. Repos the App can no longer see show "No access" and cannot be included. Under Settings, the **Scanner tools** table lets you enable or disable each tool (Aikido, Snyk, Wiz Code, SonarQube Cloud, Dependabot) and edit its bot login pattern (a regular expression). Dependabot is marked Unverified and is off by default. Parser rules stay per tool in the stored config (`app_config.tools`) and are not edited in the UI. Without `VITE_GITHUB_SYNC_URL` the Connect button is disabled and the rest of the app, including demo data, is unaffected. Under **AI analysis** (admin only) you choose the model and max tokens, test it, classify replies, generate insights and toggle the scheduled analysis. A backfill that runs out of time stops with a "paused" message; run it again to continue.
@@ -222,6 +212,13 @@ aws amplifygen3 db query "insert into public.admins (user_id) values ('$id')" --
 
 Every user must enroll an authenticator app (TOTP) on first sign-in and save the 10 backup codes shown once.
 
+Let a viewer skip MFA (used only for the judges' demo account; it is ignored for admins):
+```bash
+id=$(aws amplifygen3 backend user get --app findingtrail --env production --email <email> --query Id --output text)
+aws amplifygen3 db query "insert into public.mfa_exempt_users (user_id, note) values ('$id', 'demo account')" --app findingtrail --env production
+```
+Remove the exemption with `delete from public.mfa_exempt_users where user_id = '<id>'`. The table has no grants to `authenticated`, so no signed-in user can read or change it.
+
 ## Seed demo data
 
 ```bash
@@ -240,16 +237,18 @@ aws amplifygen3 db query "select column_name from information_schema.columns whe
 
 The last query confirms that `twoFactorEnabled` exists on `auth."user"`. The app reads that flag from the sign-in response and `getSession()`, not from SQL. No database function depends on it (an earlier `private.mfa_ok()` gate was dropped because SQL cannot read the column). Then sign in to https://findingtrail.amplify.app with an admin user, complete TOTP enrollment, and open the explorer, a thread, the dashboard and the CSV export; the export should add a row visible to admins in `audit_log`.
 
-## Unverified
+## Verification status
+Verified in production (https://findingtrail.amplify.app):
+- Deployments from `main`, all migrations applied, `/health` 200, demo seed loaded.
+- Sign-in with mandatory TOTP in a browser, admin role, and the MFA-exempt viewer account (signs in without TOTP, reads data, cannot change `app_config`).
+- GitHub App install and webhook (`ping` delivered and accepted with a valid signature), repository list, public repositories outside the installation, backfill of real repositories (Aikido, Wiz, Snyk, SonarQube Cloud comments).
+- Amazon Bedrock with Amazon Ergo 1.0: model access enabled, IAM simulated for the Lambda role, a successful insights run (11,286 input and 12,507 output tokens, 30 s) and a reply classification run (150 threads, 54 s). Measured cost: about $0.05 per insights run and $0.11 per 150 classified threads.
 
-Not run in this environment: any deploy, sign-in and MFA in a browser against a real or local backend, seed on a deployed database, the public URL smoke test, dark theme and 360 px layouts in a real browser, and the commands in the Deploy, Create users, Seed and Verify sections. The GitHub sync (see "GitHub sync") ran only against mocked GitHub responses and the local backend: no real GitHub App, SigV4 writes to a deployed backend, SAM deploy, Function URL CORS, real bot login or browser run of the Admin screen with TOTP was done. For the AI analysis, no live Bedrock call was made (prompts, parsing, retries and errors ran only against mocked responses), model access was not enabled or checked in the console, long-running calls through the Function URL (classify and insights can take minutes) were not exercised, the schedule was never fired, and the Insights, Developers and Admin AI screens were not run in a browser. `sam validate` and `db lint` for the new migration were not run.
+Not verified: the weekly scheduled analysis (off by default), `verifyBackupCode` against the real backend, lockout and rate-limit messages, 360 px layouts on a phone, and `db lint` on the deployed database.
+## Judge access
+Judges sign in with a read-only demo account that does not ask for MFA:
+- URL: https://findingtrail.amplify.app
+- Email: `judges@findingtrail.demo`
+- Password: provided in the hackathon submission.
 
-## Pending decision: judge access
-
-Judges need to sign in, but MFA is mandatory. Options:
-
-- (a) Publish a demo user, password and TOTP secret (or backup codes) in the submission.
-- (b) A demo account without MFA while all other accounts require it.
-- (c) Let judges self-register and set up MFA (needs `emailAndPassword.disableSignUp` set to `false` in `amplify.jsonc`).
-
-Until this is decided, MFA stays mandatory and sign-up stays closed. The single config point is `src/config/auth.ts`, together with `private.can_read()` in `migrations/20260101000100_admins_and_read_gate.sql` (change it in a new migration, never edit an applied one).
+The account is a `viewer`: it can browse threads, metrics, Insights, Developers and export CSV, but it cannot change settings, connect GitHub, start syncs or run AI analysis. All other accounts, including admins, must use TOTP. The exemption is a row in `public.mfa_exempt_users` (migration `20260107000000_mfa_exempt_demo.sql`); the client gate is in `src/auth/authClient.ts` and the policy note in `src/config/auth.ts`.
