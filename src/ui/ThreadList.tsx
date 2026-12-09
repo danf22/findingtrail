@@ -1,5 +1,5 @@
 import type { Page } from '../data';
-import type { ThreadFilters, ThreadRow } from '@aikido-insights/domain';
+import type { ThreadFilters, ThreadRow } from '@findingtrail/domain';
 import { formatDate, PR_STATE_LABEL, relativeTime, SEVERITY_LABEL, typeLabel } from './labels';
 import { ToolBadge } from './ToolBadge';
 import { ResolutionPill } from './ResolutionPill';

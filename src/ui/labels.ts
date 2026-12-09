@@ -1,4 +1,4 @@
-import type { Severity } from '@aikido-insights/domain';
+import type { Severity } from '@findingtrail/domain';
 
 export const SEVERITY_LABEL: Record<Severity, string> = {
   critical: 'Critical',

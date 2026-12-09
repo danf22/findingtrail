@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { filtersFromSearch, filtersToSearch, type ThreadFilters } from '@aikido-insights/domain';
+import { filtersFromSearch, filtersToSearch, type ThreadFilters } from '@findingtrail/domain';
 export type Route =
   | { name: 'list'; filters: ThreadFilters }
   | { name: 'thread'; id: string; back: string }

@@ -1,4 +1,4 @@
-import { conversationThreadId as toolConversationThreadId, type GithubComment } from '@aikido-insights/domain';
+import { conversationThreadId as toolConversationThreadId, type GithubComment } from '@findingtrail/domain';
 /** Subset of the GitHub REST/webhook comment payloads that the sync reads. Bodies are never logged. */
 export interface ApiUser {
   login?: string;

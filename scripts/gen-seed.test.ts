@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { generateDemoDataset } from '@aikido-insights/domain';
+import { generateDemoDataset } from '@findingtrail/domain';
 import { buildSeedSql, sql } from './gen-seed';
 const ds = generateDemoDataset();
 describe('sql()', () => {

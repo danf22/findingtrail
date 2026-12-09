@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_TOOLS } from '@aikido-insights/domain';
+import { DEFAULT_TOOLS } from '@findingtrail/domain';
 import type { Ctx } from '../context';
 import { createGithubClient } from '../github/client';
 import { fakeDb } from '../testing/fakeDb';

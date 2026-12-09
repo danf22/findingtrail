@@ -1,4 +1,4 @@
-import type { DemoDataset } from '@aikido-insights/domain';
+import type { DemoDataset } from '@findingtrail/domain';
 import type { BackendClientLike, QueryLike } from './postgrestSource';
 type Rec = Record<string, unknown>;
 export interface FakeBackend {

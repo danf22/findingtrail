@@ -9,7 +9,7 @@ import {
   topDevs,
   topRepos,
   type ThreadFilters,
-} from '@aikido-insights/domain';
+} from '@findingtrail/domain';
 import { useDataSource } from '../data/DataProvider';
 import { BarList, TrendChart } from './charts';
 import { formatDate, SEVERITY_LABEL, toolLabel, typeLabel } from './labels';

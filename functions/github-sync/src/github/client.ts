@@ -56,7 +56,7 @@ export function createGithubClient(opts: GithubClientOptions): GithubClient {
           authorization: `Bearer ${await opts.token()}`,
           accept: 'application/vnd.github+json',
           'x-github-api-version': '2022-11-28',
-          'user-agent': 'aikido-pr-insights',
+          'user-agent': 'findingtrail',
           ...(body === undefined ? {} : { 'content-type': 'application/json' }),
         },
         body: body === undefined ? undefined : JSON.stringify(body),

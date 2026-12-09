@@ -2,7 +2,7 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { aggregateSnapshots, applyFilters, buildSnapshots } from '@aikido-insights/domain';
+import { aggregateSnapshots, applyFilters, buildSnapshots } from '@findingtrail/domain';
 import { createDemoSource } from './data/demoSource';
 import { demoRows, renderApp, setupUi } from './ui/testUtils';
 setupUi();

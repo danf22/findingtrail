@@ -1,10 +1,32 @@
-# Aikido PR Insights
+# FindingTrail
 
-Web app for the AWS "Amplify Your Ideas" hackathon (category `#workplace-efficiency`). It collects the comments that the Aikido Security bot leaves on GitHub pull requests, groups them into threads with the developers' replies, classifies them by finding type and severity, and shows resolution and response metrics. The UI is in English.
+FindingTrail tracks every security finding that scanners post on pull requests and what developers answered. Web app for the AWS "Amplify Your Ideas" hackathon (category `#workplace-efficiency`). It collects the comments that security scanner bots leave on GitHub pull requests, groups them into threads with the developers' replies, classifies them by tool, finding type and severity, and shows resolution and response metrics. The UI is in English.
+
+Formerly "Aikido PR Insights"; see [Names kept until after the hackathon](#names-kept-until-after-the-hackathon).
+
+## Supported tools
+| Tool | Status | What is parsed | Verified against |
+| --- | --- | --- | --- |
+| Aikido | Verified | Inline findings (type, severity) and conversation comments | The original target of the app |
+| Wiz Code | Verified | Inline findings and the summary comment; bot logins are per tenant, so set the login pattern in Admin | wiz-demo/sorcery-solutions-frontend, m0n7i-Labs/insecure-java-app, mrichardson-wiz/juice-shop, Andrew-Klaas/juice-shop, sunnyg-ux/Vulnerabilities, aluiziod/juice-shop-test-sast, maheshwarigithub/testmahijuiceshop |
+| Snyk | Verified | Summary comment only, with counts per engine | kt-npm-modules/svelte-adapter-azure-swa, Astainba/juice-shop, AfikApprisk/juiceshop15.3.0, didik-snyk/juice-shop-16, GoogleChrome/lighthouse |
+| SonarQube Cloud | Verified | Quality Gate summary only | timothe/demo-java-security, ansible/ansible-ui, plus private repositories |
+| Dependabot | **Unverified** | Rule-based only: no severity or CVE text was observed in its comments. Off by default | Aikido-demo-apps/vulnerable-demo-app-1 |
+
+Only the comment formats observed in those repositories are parsed. Summary comments from Snyk, SonarQube Cloud and Wiz carry counts, not individual findings.
+
+### How tools are handled
+- **Tool filter**: the explorer filter bar and the URL carry a `tool` filter. The dashboard has a "By tool" panel.
+- **CSV**: the export has a `tool` column.
+- **Threading**: an inline thread is rooted at a scanner comment and belongs to that tool. There is one conversation thread per PR and tool. A comment from a non-bot author goes to the latest preceding tool thread (a comment can belong to only one thread). Thread ids are `repo#pr:inline:<rootId>`, plus `repo#pr:conversation` for Aikido (so existing ids stay valid) or `repo#pr:conversation:<tool>` for the other tools.
+- **`scan_passed`**: summaries that report a passing scan get the type `scan_passed`. Like `zen_update`, it is excluded from findings.
+- **Admin**: Settings has a Scanner tools table to enable or disable each tool and edit its bot login pattern.
+- **Stored values**: the role value `aikido` and `resolved_by_kind = 'aikido'` are kept as the generic "scanner bot" value (no data migration). The UI shows the tool name.
 
 Live URL: https://aikido-review-tracker.amplify.app (sign-in requires an account created by an admin, see [Pending decision](#pending-decision-judge-access)).
 
 ## Features
+- Multi-tool: Aikido, Wiz Code, Snyk, SonarQube Cloud and Dependabot (see [Supported tools](#supported-tools)).
 
 - Thread explorer with filters: repo, date range, finding type, severity, resolved or not, with or without a developer reply, PR author, PR state, free text.
 - Thread detail: chronological conversation, sanitized Markdown, links to the comment and the PR on GitHub, credential masking.
@@ -63,7 +85,7 @@ aws amplifygen3 local stop
 
 Notes: `local reset --yes` does not drop the `private` schema, so a replay fails with `is_admin already exists`; use `aws amplifygen3 local destroy --yes` and then `local run` for a clean start. Do not run `local init` or `local backend add`: they rewrite `amplify.jsonc`.
 
-What was validated with `local run`: `amplify.jsonc` accepted, the four migrations applied, `local backend seed` run twice with unchanged counts, `db lint --level error` returned no findings, anonymous requests got 401, a signed-in non-admin read the data but not `audit_log`, `whoami` and `log_export` worked, and the SDK flow sign-in, `twoFactor.enable`, `verifyTotp` and a TOTP challenge worked from a Node script. What was **not** validated: the React screens in a real browser against a backend, `verifyBackupCode` against a real backend, lockout and rate-limit messages, and anything on a deployed backend.
+What was validated with `local run`: `amplify.jsonc` accepted, the seven migrations applied (including `20260104000000_multi_tool.sql`, which adds `threads.tool` and `app_config.tools`), `local backend seed` run twice with unchanged counts, `db lint --level error` returned no findings, anonymous requests got 401, a signed-in non-admin read the data but not `audit_log`, `whoami` and `log_export` worked, and the SDK flow sign-in, `twoFactor.enable`, `verifyTotp` and a TOTP challenge worked from a Node script. What was **not** validated: the React screens in a real browser against a backend, `verifyBackupCode` against a real backend, lockout and rate-limit messages, and anything on a deployed backend.
 
 ## Deploy
 
@@ -97,7 +119,7 @@ Architecture: the SPA calls the `github-sync` Lambda (`functions/github-sync`, d
 
 ### 1. Create the GitHub App
 In GitHub, go to Settings > Developer settings > GitHub Apps > New GitHub App (use the organization's settings if the repos belong to an organization):
-- GitHub App name: for example `Aikido PR Insights <your-org>`. The URL slug (`github.com/apps/<slug>`) becomes `GithubAppSlug` below.
+- GitHub App name: for example `FindingTrail <your-org>` (an existing app may keep its old name and slug). The URL slug (`github.com/apps/<slug>`) becomes `GithubAppSlug` below.
 - Homepage URL: `https://aikido-review-tracker.amplify.app`
 - Callback URL: leave empty. Expire user authorization tokens and Request user authorization: off.
 - Setup URL: `https://aikido-review-tracker.amplify.app/` (the site root, not a `#/` route). Enable **Redirect on update**. The app detects `installation_id` in the query string on load and moves to `#/admin`.
@@ -134,6 +156,15 @@ Then set the GitHub App webhook URL to `<FunctionUrl>webhook`. Check exact flags
 ### 4. Use it
 Sign in as an admin, open **Admin**, press **Connect GitHub**, install the App on the account and return to the app. Press **Sync repository list**, tick the repositories to track, then **Run backfill**. Repos the App can no longer see show "No access" and cannot be included. Under Settings, the **Scanner tools** table lets you enable or disable each tool (Aikido, Snyk, Wiz Code, SonarQube Cloud, Dependabot) and edit its bot login pattern (a regular expression). Dependabot is marked Unverified and is off by default. Parser rules stay per tool in the stored config (`app_config.tools`) and are not edited in the UI. Without `VITE_GITHUB_SYNC_URL` the Connect button is disabled and the rest of the app, including demo data, is unaffected. A backfill that runs out of time stops with a "paused" message; run it again to continue.
 
+### Multi-tool migration and production backfill
+`migrations/20260104000000_multi_tool.sql` adds `threads.tool` (`not null default 'aikido'`) and `app_config.tools` (jsonb; null means the code defaults, and the legacy `bot_pattern` and `parser_rules` still feed the Aikido tool). The column default already tags every existing production row as `aikido`, so no data migration is needed. To re-derive threads for other tools from comments already stored, run a backfill from the Admin screen.
+## Names kept until after the hackathon
+These identifiers still use the old product name and are intentionally unchanged, so nothing deployed breaks. Do not rename them before the hackathon ends:
+- Amplify app name and URL: `aikido-review-tracker` / https://aikido-review-tracker.amplify.app
+- GitHub App slug (the `GithubAppSlug` parameter)
+- SSM parameter prefix `/aikido-pr-insights/production/github`
+- The browser localStorage key
+- The GitHub repository name and the local directory
 ## Create users
 
 Sign-up is closed. Create every user. The password needs at least 12 characters (`minPasswordLength`):

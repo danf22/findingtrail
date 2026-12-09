@@ -1,5 +1,5 @@
-import { isParserRules, resolveTools } from '@aikido-insights/domain';
-import type { MetricsSnapshot, RowComment, RowPullRequest, RowThread, ThreadRow } from '@aikido-insights/domain';
+import { isParserRules, resolveTools } from '@findingtrail/domain';
+import type { MetricsSnapshot, RowComment, RowPullRequest, RowThread, ThreadRow } from '@findingtrail/domain';
 import { createDataSource } from './createDataSource';
 import { isExpiredSessionError, notifySessionExpired } from './sessionExpired';
 import type { AdminApi, DataSource, RepoSetting, SyncRunInfo } from './types';

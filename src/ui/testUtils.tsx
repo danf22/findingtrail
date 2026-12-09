@@ -1,7 +1,7 @@
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, beforeEach } from 'vitest';
 import '../test/setup';
-import { datasetToRows, generateDemoDataset, type ThreadRow } from '@aikido-insights/domain';
+import { datasetToRows, generateDemoDataset, type ThreadRow } from '@findingtrail/domain';
 import App from '../App';
 import { createDataSource } from '../data/createDataSource';
 import { DataProvider } from '../data/DataProvider';

@@ -2,7 +2,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { applyFilters, type ThreadRow } from '@aikido-insights/domain';
+import { applyFilters, type ThreadRow } from '@findingtrail/domain';
 import { createDemoSource } from '../data/demoSource';
 import { demoRows, renderApp, setupUi, sourceFromRows } from './testUtils';
 setupUi();

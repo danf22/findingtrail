@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { NON_FINDING_TYPES, generateDemoDataset } from '@aikido-insights/domain';
+import { NON_FINDING_TYPES, generateDemoDataset } from '@findingtrail/domain';
 import { createDataSource } from './createDataSource';
 import { createDemoSource } from './demoSource';
 import { createBackendSource } from './postgrestSource';
@@ -62,7 +62,7 @@ describe('masking in the data layer', () => {
   const sources: [string, DataSource][] = [
     ['demo', createDataSource({
       mode: 'demo',
-      loadRows: async () => (await import('@aikido-insights/domain')).datasetToRows(leaky),
+      loadRows: async () => (await import('@findingtrail/domain')).datasetToRows(leaky),
       loadSnapshots: async () => [],
       loadAppConfig: async () => ({ demoMode: true }),
     })],

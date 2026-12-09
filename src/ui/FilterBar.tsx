@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { Severity, ThreadFilters } from '@aikido-insights/domain';
+import type { Severity, ThreadFilters } from '@findingtrail/domain';
 import { PR_STATE_LABEL, SEVERITIES, SEVERITY_LABEL, toolLabel, typeLabel } from './labels';
 export interface FilterOptions {
   repos: string[];

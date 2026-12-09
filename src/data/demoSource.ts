@@ -1,4 +1,4 @@
-import { datasetToRows, generateDemoDataset, resolveTools, type DemoOptions } from '@aikido-insights/domain';
+import { datasetToRows, generateDemoDataset, resolveTools, type DemoOptions } from '@findingtrail/domain';
 import { createDataSource } from './createDataSource';
 import type { AdminApi, DataSource, RepoSetting } from './types';
 

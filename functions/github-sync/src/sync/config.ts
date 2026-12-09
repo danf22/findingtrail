@@ -1,4 +1,4 @@
-import { isParserRules, resolveTools, type ToolConfig } from '@aikido-insights/domain';
+import { isParserRules, resolveTools, type ToolConfig } from '@findingtrail/domain';
 import type { Ctx } from '../context';
 import type { GithubClient } from '../github/client';
 export interface SyncConfig {

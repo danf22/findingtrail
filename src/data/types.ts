@@ -1,4 +1,4 @@
-import type { MetricsSnapshot, ThreadFilters, ThreadRow, ToolConfig } from '@aikido-insights/domain';
+import type { MetricsSnapshot, ThreadFilters, ThreadRow, ToolConfig } from '@findingtrail/domain';
 export type DataMode = 'demo' | 'amplify';
 export interface PageRequest {
   /** Base 0. */

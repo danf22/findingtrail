@@ -7,7 +7,7 @@ import {
   datasetToRows,
   generateDemoDataset,
   type ThreadFilters,
-} from '@aikido-insights/domain';
+} from '@findingtrail/domain';
 import { createDataSource } from '../../src/data/createDataSource';
 
 const TARGET_COMMENTS = 50_000;

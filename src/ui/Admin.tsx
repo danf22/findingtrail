@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import type { Role } from '../auth/authClient';
 import { useDataSource } from '../data/DataProvider';
 import type { AdminApi, RepoSetting } from '../data/types';
-import type { ToolConfig } from '@aikido-insights/domain';
+import type { ToolConfig } from '@findingtrail/domain';
 import { hasInstallReturn } from './router';
 import { EmptyState, ErrorState, Loading } from './states';
 import { ToolBadge } from './ToolBadge';

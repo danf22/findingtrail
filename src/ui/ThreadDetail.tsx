@@ -1,5 +1,5 @@
 import { useDataSource } from '../data/DataProvider';
-import { filtersFromSearch } from '@aikido-insights/domain';
+import { filtersFromSearch } from '@findingtrail/domain';
 import { formatDateTime, toolLabel, PR_STATE_LABEL, SEVERITY_LABEL, safeUrl, typeLabel } from './labels';
 import { ToolBadge } from './ToolBadge';
 import { Markdown } from './Markdown';

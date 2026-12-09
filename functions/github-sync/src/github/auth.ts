@@ -37,7 +37,7 @@ export function createInstallationTokens(opts: {
         headers: {
           authorization: `Bearer ${createAppJwt(opts.appId, opts.privateKey, now())}`,
           accept: 'application/vnd.github+json',
-          'user-agent': 'aikido-pr-insights',
+          'user-agent': 'findingtrail',
         },
       });
       if (!res.ok) throw new Error(`installation_token_${res.status}`);

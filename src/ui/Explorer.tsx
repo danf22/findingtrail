@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import type { ThreadFilters } from '@aikido-insights/domain';
+import type { ThreadFilters } from '@findingtrail/domain';
 import { useDataSource } from '../data/DataProvider';
 import { ExportButton } from './ExportButton';
 import { FilterBar, type FilterOptions } from './FilterBar';

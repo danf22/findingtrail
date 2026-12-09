@@ -1,4 +1,4 @@
-import type { Bucket } from '@aikido-insights/domain';
+import type { Bucket } from '@findingtrail/domain';
 import { listHref } from './router';
 export function BarList({
   title,

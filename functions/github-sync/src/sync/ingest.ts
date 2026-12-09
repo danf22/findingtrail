@@ -6,7 +6,7 @@ import {
   withPrTitleSeverity,
   type GithubComment,
   type Thread,
-} from '@aikido-insights/domain';
+} from '@findingtrail/domain';
 import type { Ctx } from '../context';
 import { GithubError } from '../github/client';
 import type { SyncEnv } from './config';

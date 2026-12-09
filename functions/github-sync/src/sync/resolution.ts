@@ -1,4 +1,4 @@
-import { classifyAuthor, type ToolConfig } from '@aikido-insights/domain';
+import { classifyAuthor, type ToolConfig } from '@findingtrail/domain';
 import type { Ctx } from '../context';
 import type { SyncEnv } from './config';
 import { ok, upsertBatches } from './db';

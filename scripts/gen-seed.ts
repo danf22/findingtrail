@@ -1,5 +1,5 @@
 import { fileURLToPath } from 'node:url';
-import { generateDemoDataset, type DemoDataset } from '@aikido-insights/domain';
+import { generateDemoDataset, type DemoDataset } from '@findingtrail/domain';
 /** SQL literal for a JS value: strings are single-quote escaped, objects become jsonb. */
 export function sql(v: unknown): string {
   if (v === null || v === undefined) return 'null';

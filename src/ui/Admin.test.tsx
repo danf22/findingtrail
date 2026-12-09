@@ -3,7 +3,7 @@ import { cleanup, render, screen, waitFor, within } from '@testing-library/react
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '../test/setup';
-import { DEFAULT_TOOLS } from '@aikido-insights/domain';
+import { DEFAULT_TOOLS } from '@findingtrail/domain';
 import { DataProvider } from '../data/DataProvider';
 import type { AdminApi, DataSource, RepoSetting } from '../data/types';
 import { Admin } from './Admin';

@@ -6,7 +6,7 @@ import {
   type MetricsSnapshot,
   type ThreadFilters,
   type ThreadRow,
-} from '@aikido-insights/domain';
+} from '@findingtrail/domain';
 import type { AdminApi, AppSettings, DataMode, DataSource, Page, PageRequest, ThreadDetail } from './types';
 /** Single point that masks the text reaching the UI. */
 export function maskRow(row: ThreadRow): ThreadRow {
