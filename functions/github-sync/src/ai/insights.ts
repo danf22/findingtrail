@@ -4,6 +4,7 @@ import {
   buildInsightsPrompt,
   buildToolAggregates,
   effectiveMaxTokens,
+  ERGO_INSIGHTS_MIN_TOKENS,
   parseInsightsOutput,
   type InsightsReport,
   type ThreadFilters,
@@ -47,12 +48,12 @@ export async function runInsights(ctx: Ctx, bedrock: BedrockInvoker, opts: RunOp
     const scoped = applyFilters(rows, { ...filters, findingsOnly: true });
     const prompt = buildInsightsPrompt(scoped, aggregates, dev);
     const allowed = { tools: prompt.tools, logins: prompt.logins };
-    const maxTokens = effectiveMaxTokens(config.modelId, config.maxTokens);
+    const maxTokens = effectiveMaxTokens(config.modelId, config.maxTokens, ERGO_INSIGHTS_MIN_TOKENS);
     for (const user of [prompt.user, prompt.user + REPAIR]) {
       const system = user === prompt.user ? prompt.system : prompt.system + REPAIR;
       let res;
       try {
-        res = await bedrock.invokeModel({ modelId: config.modelId, system, user, maxTokens });
+        res = await bedrock.invokeModel({ modelId: config.modelId, system, user, maxTokens, reasoningEffort: 'low' });
       } catch (e) {
         if (!isAiError(e)) throw e;
         return await fail(errorCodeOf(e));

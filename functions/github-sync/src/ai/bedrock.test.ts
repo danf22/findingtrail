@@ -16,6 +16,23 @@ describe('invokeModel', () => {
     ]);
     expect(r).toEqual({ text: 'hello', inputTokens: 7, outputTokens: 3, latencyMs: 50, stopReason: 'end_turn' });
   });
+  it('sends reasoning.effort to Ergo only', async () => {
+    const send = async () => ({ output: { message: { content: [{ text: 'x' }] } }, stopReason: 'end_turn', usage: {} });
+    const reqs: unknown[] = [];
+    const inv = createBedrockInvoker({ send: async (r) => (reqs.push(r), send()) });
+    await inv.invokeModel({ ...input, reasoningEffort: 'low' });
+    await inv.invokeModel({ ...input, modelId: 'us.anthropic.claude-sonnet-4-6', reasoningEffort: 'low' });
+    expect((reqs[0] as { additionalModelRequestFields?: unknown }).additionalModelRequestFields).toEqual({ reasoning: { effort: 'low' } });
+    expect((reqs[1] as { additionalModelRequestFields?: unknown }).additionalModelRequestFields).toBeUndefined();
+  });
+  it('counts cached input tokens as input', async () => {
+    const send = async () => ({
+      output: { message: { content: [{ text: 'x' }] } },
+      stopReason: 'end_turn',
+      usage: { inputTokens: 4, outputTokens: 2, cacheReadInputTokens: 10, cacheWriteInputTokens: 900 },
+    });
+    expect((await createBedrockInvoker({ send }).invokeModel(input)).inputTokens).toBe(914);
+  });
   it('ignores reasoning blocks and keeps only text blocks', async () => {
     const send = async () => ({
       output: { message: { content: [{ reasoningContent: { reasoningText: { text: 'thinking' } } }, { text: '{"a":1}' }] } },

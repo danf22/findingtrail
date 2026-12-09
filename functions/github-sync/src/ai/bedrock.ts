@@ -12,6 +12,8 @@ export interface InvokeInput {
   system: string;
   user: string;
   maxTokens: number;
+  /** Reasoning effort for models that accept it (Amazon Ergo: `reasoning.effort`). Ignored for other models. */
+  reasoningEffort?: 'low' | 'medium' | 'high';
 }
 export interface InvokeResult {
   text: string;
@@ -29,12 +31,13 @@ export interface ConverseRequest {
   system: { text: string }[];
   messages: { role: 'user'; content: { text: string }[] }[];
   inferenceConfig: { maxTokens: number };
+  additionalModelRequestFields?: { reasoning: { effort: string } };
 }
 /** Subset of the Converse response that this module reads. */
 export interface ConverseResponse {
   output?: { message?: { content?: { text?: string; reasoningContent?: unknown }[] } };
   stopReason?: string;
-  usage?: { inputTokens?: number; outputTokens?: number };
+  usage?: { inputTokens?: number; outputTokens?: number; cacheReadInputTokens?: number; cacheWriteInputTokens?: number };
   metrics?: { latencyMs?: number };
 }
 export interface InvokerOptions {
@@ -62,6 +65,7 @@ function toAiError(e: unknown): AiError {
       return new AiError('model_error');
   }
 }
+const supportsReasoningEffort = (modelId: string) => /(^|\.)amazon\.ergo-/.test(modelId);
 const realSleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 /**
  * Converse wrapper. `maxTokens` is always sent; sampling parameters are not (newer models reject some).
@@ -72,12 +76,14 @@ export function createBedrockInvoker(opts: InvokerOptions): BedrockInvoker {
   const random = opts.random ?? Math.random;
   const now = opts.now ?? Date.now;
   return {
-    async invokeModel({ modelId, system, user, maxTokens }) {
+    async invokeModel({ modelId, system, user, maxTokens, reasoningEffort }) {
       const request: ConverseRequest = {
         modelId,
         system: [{ text: system }],
         messages: [{ role: 'user', content: [{ text: user }] }],
         inferenceConfig: { maxTokens },
+        // Verified live: Ergo reads `reasoning.effort` through Converse (it rejects 'none', so the field is recognized).
+        ...(reasoningEffort && supportsReasoningEffort(modelId) ? { additionalModelRequestFields: { reasoning: { effort: reasoningEffort } } } : {}),
       };
       const started = now();
       for (let attempt = 1; ; attempt++) {
@@ -89,7 +95,8 @@ export function createBedrockInvoker(opts: InvokerOptions): BedrockInvoker {
             .join('');
           return {
             text,
-            inputTokens: res.usage?.inputTokens ?? 0,
+            // With prompt caching, `inputTokens` excludes the cached part: count all input that was billed.
+            inputTokens: (res.usage?.inputTokens ?? 0) + (res.usage?.cacheReadInputTokens ?? 0) + (res.usage?.cacheWriteInputTokens ?? 0),
             outputTokens: res.usage?.outputTokens ?? 0,
             latencyMs: res.metrics?.latencyMs ?? Math.max(0, now() - started),
             stopReason: res.stopReason ?? null,

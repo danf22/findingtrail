@@ -67,7 +67,7 @@ export async function runClassify(ctx: Ctx, bedrock: BedrockInvoker, opts: RunOp
       }
       let res;
       try {
-        res = await bedrock.invokeModel({ modelId: config.modelId, system: prompt.system, user: prompt.user, maxTokens });
+        res = await bedrock.invokeModel({ modelId: config.modelId, system: prompt.system, user: prompt.user, maxTokens, reasoningEffort: 'low' });
       } catch (e) {
         if (!isAiError(e)) throw e;
         errorCode = errorCodeOf(e);

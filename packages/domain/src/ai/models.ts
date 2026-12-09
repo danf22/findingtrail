@@ -39,8 +39,13 @@ export function clampMaxTokens(value: unknown): number {
   return Math.min(MAX_AI_MAX_TOKENS, Math.max(MIN_AI_MAX_TOKENS, n));
 }
 
-/** Ergo always reasons first and reasoning uses output tokens, so it never gets less than the default budget. */
-export function effectiveMaxTokens(modelId: string, configured: unknown): number {
+/** Output budget for Ergo's insights report: reasoning plus a multi-tool JSON report did not fit in 8192 tokens. */
+export const ERGO_INSIGHTS_MIN_TOKENS = MAX_AI_MAX_TOKENS;
+/**
+ * Ergo always reasons first and reasoning uses output tokens, so it never gets less than the default budget,
+ * or less than `floor` when the caller needs more (the insights report).
+ */
+export function effectiveMaxTokens(modelId: string, configured: unknown, floor: number = DEFAULT_AI_MAX_TOKENS): number {
   const n = clampMaxTokens(configured);
-  return modelId === ERGO_ID ? Math.max(n, DEFAULT_AI_MAX_TOKENS) : n;
+  return modelId === ERGO_ID ? Math.max(n, floor) : n;
 }
