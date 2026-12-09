@@ -1,5 +1,5 @@
 import { buildInlineThreads } from '../threads';
-import { parseFinding } from '../parser';
+import { parseFinding, withPrTitleSeverity } from '../parser';
 import type { GithubComment, Severity } from '../types';
 
 /** 100% synthetic data: no real repos, people or text. */
@@ -258,7 +258,8 @@ export function generateDemoDataset(options: DemoOptions = {}): DemoDataset {
   const comments: DemoComment[] = [];
   for (const th of built) {
     const m = meta.get(th.id)!;
-    const finding = parseFinding(th.comments[0].body);
+    const prTitle = prs.find((p) => p.repo === th.repo && p.number === th.prNumber)?.title;
+    const finding = withPrTitleSeverity(parseFinding(th.comments[0].body), prTitle);
     threads.push({
       id: th.id,
       repo: th.repo,
@@ -294,7 +295,7 @@ export function generateDemoDataset(options: DemoOptions = {}): DemoDataset {
   for (const pr of prs) {
     pr.mergedWithOpenFinding =
       pr.mergedAt !== null &&
-      threads.some((t) => t.repo === pr.repo && t.prNumber === pr.number && !t.resolved);
+      threads.some((t) => t.repo === pr.repo && t.prNumber === pr.number && t.kind === 'inline' && !t.resolved);
   }
 
   return {

@@ -1,4 +1,4 @@
-import type { RowPullRequest, RowThread } from '../query/types';
+import { isResolvable, type RowPullRequest, type RowThread } from '../query/types';
 import { isoWeekKey } from './weeks';
 export interface MetricsSnapshot {
   repo: string;
@@ -7,6 +7,8 @@ export interface MetricsSnapshot {
   countsBySeverity: Record<string, number>;
   threadsTotal: number;
   threadsWithReply: number;
+  /** Threads that can be resolved (inline); the denominator of the resolved percentage. */
+  threadsResolvable: number;
   threadsResolved: number;
   /** Milliseconds from the first comment to the first dev reply. */
   replyDurations: number[];
@@ -28,6 +30,7 @@ export function buildSnapshots(threads: RowThread[], _prs: RowPullRequest[] = []
         countsBySeverity: {},
         threadsTotal: 0,
         threadsWithReply: 0,
+        threadsResolvable: 0,
         threadsResolved: 0,
         replyDurations: [],
         resolutionDurations: [],
@@ -42,7 +45,8 @@ export function buildSnapshots(threads: RowThread[], _prs: RowPullRequest[] = []
       s.threadsWithReply++;
       s.replyDurations.push(Date.parse(t.firstDevReplyAt) - created);
     }
-    if (t.resolved) {
+    if (isResolvable(t)) s.threadsResolvable++;
+    if (isResolvable(t) && t.resolved) {
       s.threadsResolved++;
       if (t.resolvedAt) s.resolutionDurations.push(Date.parse(t.resolvedAt) - created);
     }

@@ -2,6 +2,7 @@ import {
   buildConversationThreads,
   buildInlineThreads,
   parseFinding,
+  withPrTitleSeverity,
   type GithubComment,
   type Thread,
 } from '@aikido-insights/domain';
@@ -57,9 +58,9 @@ function fromRow(row: Rec, repo: string, pr: number, kind: 'inline' | 'conversat
   };
 }
 const NEW_THREAD_DEFAULTS = { resolved: false, resolved_state: 'open', resolved_by: null, resolved_by_kind: null, outdated: false, resolved_at: null, classification: null };
-function threadRow(t: Thread, existing: Rec | undefined, env: SyncEnv): Rec {
+function threadRow(t: Thread, existing: Rec | undefined, env: SyncEnv, prTitle: string | null): Rec {
   const first = t.comments.find((c) => c.role === 'aikido') ?? t.comments[0]!;
-  const finding = parseFinding(first.body, env.rules, t.path);
+  const finding = withPrTitleSeverity(parseFinding(first.body, env.rules, t.path), prTitle);
   return {
     ...NEW_THREAD_DEFAULTS,
     ...existing,
@@ -128,7 +129,8 @@ export async function ingestComments(ctx: Ctx, repo: string, input: IngestInput,
       ...buildConversationThreads(all, env.botPattern).filter((t) => t.prNumber === pr),
     ].filter((t) => touched.has(t.id));
     if (!threads.length) continue;
-    await upsertBatches(ctx.service, 'threads', threads.map((t) => threadRow(t, threadById.get(t.id), env)), 'id');
+    const pull = input.pulls?.get(pr) ?? (await env.gh.request<ApiPull>('GET', `/repos/${repo}/pulls/${pr}`));
+    await upsertBatches(ctx.service, 'threads', threads.map((t) => threadRow(t, threadById.get(t.id), env, pull.title ?? null)), 'id');
     const commentRows = threads.flatMap((t) =>
       t.comments.map((c) => ({
         github_id: c.id,
@@ -145,7 +147,6 @@ export async function ingestComments(ctx: Ctx, repo: string, input: IngestInput,
     await upsertBatches(ctx.service, 'comments', commentRows, 'github_id');
     result.threads += threads.length;
     result.comments += commentRows.length;
-    const pull = input.pulls?.get(pr) ?? (await env.gh.request<ApiPull>('GET', `/repos/${repo}/pulls/${pr}`));
     result.prs.set(pr, prRow(repo, pull));
   }
   return result;

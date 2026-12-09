@@ -65,3 +65,16 @@ export function parseFinding(
     severity: label ?? ((firstMatch(text, rules.severities) ?? 'unknown') as Severity),
   };
 }
+
+/** Severity named in an AutoFix PR title, as in "Fix 1 critical issue in ..."; null when the title gives none. */
+const TITLE_SEVERITY = /\bfix\s+\d+\s+(critical|high|medium|low)\s+issues?\b/i;
+export function severityFromPrTitle(title: string | null | undefined): Severity | null {
+  if (typeof title !== 'string') return null;
+  return (TITLE_SEVERITY.exec(title)?.[1]?.toLowerCase() as Severity | undefined) ?? null;
+}
+/** For AutoFix findings whose comment gives no severity, falls back to the severity in the PR title. */
+export function withPrTitleSeverity(finding: ParsedFinding, prTitle: string | null | undefined): ParsedFinding {
+  if (finding.type !== 'autofix' || finding.severity !== 'unknown') return finding;
+  const fromTitle = severityFromPrTitle(prTitle);
+  return fromTitle ? { ...finding, severity: fromTitle } : finding;
+}

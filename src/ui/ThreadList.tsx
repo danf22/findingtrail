@@ -1,6 +1,7 @@
 import type { Page } from '../data';
 import type { ThreadFilters, ThreadRow } from '@aikido-insights/domain';
 import { formatDate, PR_STATE_LABEL, relativeTime, SEVERITY_LABEL, typeLabel } from './labels';
+import { ResolutionPill } from './ResolutionPill';
 import { threadHref } from './router';
 import { EmptyState, ErrorState, Loading } from './states';
 import type { AsyncState } from './useAsync';
@@ -43,7 +44,7 @@ export function ThreadList({
                 <td data-label="Type"><span className="type-chip">{typeLabel(t.findingType)}</span></td>
                 <td data-label="Severity"><span className={`sev sev-${t.severity}`}>{SEVERITY_LABEL[t.severity]}</span></td>
                 <td data-label="Status">
-                  <span className={`pill ${t.resolved ? 'pill-ok' : 'pill-open'}`}>{t.resolved ? 'Resolved' : 'Open'}</span>
+                  <ResolutionPill thread={t} />
                 </td>
                 <td data-label="Reply">
                   <span className={`pill ${t.firstDevReplyAt ? 'pill-ok' : 'pill-muted'}`}>{t.firstDevReplyAt ? 'With reply' : 'No reply'}</span>

@@ -2,6 +2,7 @@ import { useDataSource } from '../data/DataProvider';
 import { filtersFromSearch } from '@aikido-insights/domain';
 import { formatDateTime, PR_STATE_LABEL, SEVERITY_LABEL, safeUrl, typeLabel } from './labels';
 import { Markdown } from './Markdown';
+import { ResolutionPill } from './ResolutionPill';
 import { listHref } from './router';
 import { ErrorState, Loading } from './states';
 import { useAsync } from './useAsync';
@@ -33,7 +34,7 @@ export function ThreadDetail({ id, back }: { id: string; back: string }) {
         <div className="badges">
           <span className={`sev sev-${t.severity}`}>{SEVERITY_LABEL[t.severity]}</span>
           <span className="type-chip">{typeLabel(t.findingType)}</span>
-          <span className={`pill ${t.resolved ? 'pill-ok' : 'pill-open'}`}>{t.resolved ? 'Resolved' : 'Open'}</span>
+          <ResolutionPill thread={t} />
         </div>
         <dl className="meta">
           {t.path ? (<><dt>File</dt><dd className="mono">{t.path}{t.line ? `:${t.line}` : ''}</dd></>) : null}

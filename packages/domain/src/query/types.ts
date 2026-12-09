@@ -17,6 +17,8 @@ export interface RowThread {
   resolvedAt: string | null;
   createdAt: string;
 }
+/** GitHub only lets inline review threads be resolved; conversation comments have no resolution state. */
+export const isResolvable = (t: Pick<RowThread, 'kind'>): boolean => t.kind === 'inline';
 export interface RowPullRequest {
   repo: string;
   number: number;
@@ -52,6 +54,7 @@ export interface ThreadFilters {
   to?: string;
   type?: string;
   severity?: Severity;
+  /** Only resolvable (inline) threads match; conversation threads are excluded whenever this is set. */
   resolved?: boolean;
   hasDevReply?: boolean;
   prAuthor?: string;

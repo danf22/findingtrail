@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseFinding } from './parser';
+import { parseFinding, severityFromPrTitle, withPrTitleSeverity } from './parser';
 import noTypeSeverity from '../tests/fixtures/no-type-severity.json';
 import inline from '../tests/fixtures/inline-with-replies.json';
 describe('parseFinding', () => {
@@ -78,5 +78,23 @@ describe('parseFinding on real Aikido comment formats', () => {
   ];
   it.each(cases)('%s', (body, path, expected) => {
     expect(parseFinding(body, undefined, path)).toEqual(expected);
+  });
+});
+
+describe('PR title severity fallback', () => {
+  it('reads the severity from an AutoFix title', () => {
+    expect(severityFromPrTitle('[Aikido] Fix 1 critical issue in cross-spawn and 6 other issues')).toBe('critical');
+    expect(severityFromPrTitle('[Aikido] Fix 3 high issues in lodash')).toBe('high');
+  });
+  it('returns null when the title names no severity', () => {
+    expect(severityFromPrTitle('[Aikido] Fix 12 security issues in cross-spawn')).toBeNull();
+    expect(severityFromPrTitle(null)).toBeNull();
+  });
+  it('only fills in unknown severity of autofix findings', () => {
+    const title = '[Aikido] Fix 1 critical issue in x';
+    expect(withPrTitleSeverity({ type: 'autofix', severity: 'unknown' }, title)).toEqual({ type: 'autofix', severity: 'critical' });
+    expect(withPrTitleSeverity({ type: 'autofix', severity: 'low' }, title)).toEqual({ type: 'autofix', severity: 'low' });
+    expect(withPrTitleSeverity({ type: 'sast', severity: 'unknown' }, title)).toEqual({ type: 'sast', severity: 'unknown' });
+    expect(withPrTitleSeverity({ type: 'autofix', severity: 'unknown' }, '[Aikido] Fix 12 security issues')).toEqual({ type: 'autofix', severity: 'unknown' });
   });
 });

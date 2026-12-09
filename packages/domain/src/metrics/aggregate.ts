@@ -8,7 +8,7 @@ export interface Bucket {
   drillDown: ThreadFilters;
 }
 export interface RatioMetric {
-  /** 0 to 100; 0 if there are no threads. */
+  /** 0 to 100; 0 if there are no threads. `total` is the denominator (resolved: resolvable threads only). */
   pct: number;
   count: number;
   total: number;
@@ -70,6 +70,7 @@ export function aggregateSnapshots(
   const resolution: number[] = [];
   let total = 0;
   let withReply = 0;
+  let resolvable = 0;
   let resolved = 0;
   for (const s of used) {
     sumInto(byType, s.countsByType);
@@ -80,19 +81,20 @@ export function aggregateSnapshots(
     resolution.push(...s.resolutionDurations);
     total += s.threadsTotal;
     withReply += s.threadsWithReply;
+    resolvable += s.threadsResolvable;
     resolved += s.threadsResolved;
   }
-  const ratio = (count: number, drill: ThreadFilters): RatioMetric => ({
-    pct: total === 0 ? 0 : Math.round((count / total) * 1000) / 10,
+  const ratio = (count: number, drill: ThreadFilters, of = total): RatioMetric => ({
+    pct: of === 0 ? 0 : Math.round((count / of) * 1000) / 10,
     count,
-    total,
+    total: of,
     drillDown: { ...base, ...drill },
   });
   return {
     filters: base,
     total: { key: 'total', count: total, drillDown: { ...base } },
     withReply: ratio(withReply, { hasDevReply: true }),
-    resolved: ratio(resolved, { resolved: true }),
+    resolved: ratio(resolved, { resolved: true }, resolvable),
     medianReply: { medianMs: median(reply), count: reply.length, drillDown: { ...base, hasDevReply: true } },
     medianResolution: {
       medianMs: median(resolution),

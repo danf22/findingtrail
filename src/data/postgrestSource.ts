@@ -116,6 +116,8 @@ export function mapSnapshot(r: Rec): MetricsSnapshot {
     countsBySeverity: bySeverity,
     threadsTotal: Object.values(bySeverity).reduce((a, b) => a + b, 0),
     threadsWithReply: Number(r.threads_with_reply ?? 0),
+    // Stored snapshots carry no conversation/inline split; none are written today, so all threads count.
+    threadsResolvable: Object.values(bySeverity).reduce((a, b) => a + b, 0),
     threadsResolved: Number(r.threads_resolved ?? 0),
     replyDurations: json(r.reply_durations, []),
     resolutionDurations: json(r.resolution_durations, []),

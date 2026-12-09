@@ -108,6 +108,24 @@ describe('backfill', () => {
     expect(prs.find((p) => p.number === 7)).toMatchObject({ state: 'merged', base_ref: 'main', merged_with_open_finding: true });
     expect(prs.find((p) => p.number === 8)).toMatchObject({ state: 'open', merged_with_open_finding: false });
   });
+  it('takes the severity of an AutoFix conversation thread from the PR title', async () => {
+    const autofix = "Aikido's automated cron job opened a newer AutoFix. It fixes more: [\\[Aikido\\] Fix 12 security issues in x](https://github.com/acme/a/pull/55)";
+    const s = setup({
+      issue: () => jsonRes([issueComment(201, 7, 'pull', BOT, autofix, '2026-01-10T00:00:00Z')]),
+      extra: { 'GET /repos/acme/a/pulls/7': () => jsonRes({ ...pull(7, 'closed'), title: '[Aikido] Fix 1 critical issue in cross-spawn and 6 other issues' }) },
+    });
+    await run(s);
+    expect(s.db.rows('threads').find((x) => x.id === 'acme/a#7:conversation')).toMatchObject({ finding_type: 'autofix', severity: 'critical', resolved: false });
+  });
+  it('keeps unknown severity when the AutoFix PR title names none', async () => {
+    const autofix = "Aikido's automated cron job opened a newer AutoFix. It fixes more: [\\[Aikido\\] Fix 12 security issues in x](https://github.com/acme/a/pull/55)";
+    const s = setup({
+      issue: () => jsonRes([issueComment(201, 7, 'pull', BOT, autofix, '2026-01-10T00:00:00Z')]),
+      extra: { 'GET /repos/acme/a/pulls/7': () => jsonRes({ ...pull(7, 'closed'), title: '[Aikido] Fix 12 security issues in x' }) },
+    });
+    await run(s);
+    expect(s.db.rows('threads').find((x) => x.id === 'acme/a#7:conversation')).toMatchObject({ finding_type: 'autofix', severity: 'unknown' });
+  });
   it('is idempotent: a second run leaves identical rows', async () => {
     const s = setup();
     await run(s);

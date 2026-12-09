@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { datasetToRows } from '../demo/rows';
 import { generateDemoDataset } from '../demo/generate';
 import { applyFilters, searchText } from './filters';
+import type { ThreadRow } from './types';
 import { filtersFromSearch, filtersToSearch } from './serialize';
 const rows = datasetToRows(generateDemoDataset());
 describe('applyFilters', () => {
@@ -36,6 +37,15 @@ describe('applyFilters', () => {
     const noReply = applyFilters(rows, { hasDevReply: false });
     expect(replied.length + noReply.length).toBe(rows.length);
     expect(replied.every((r) => r.thread.firstDevReplyAt !== null)).toBe(true);
+  });
+  it('resolution filters exclude conversation threads', () => {
+    const conv: ThreadRow = { ...rows[0], thread: { ...rows[0].thread, id: 'x#1:conversation', kind: 'conversation', resolved: false } };
+    const all = [...rows, conv];
+    expect(applyFilters(all, { resolved: false }).some((r) => r.thread.kind === 'conversation')).toBe(false);
+    expect(applyFilters(all, { resolved: true }).some((r) => r.thread.kind === 'conversation')).toBe(false);
+    expect(applyFilters(all, {})).toContain(conv);
+    const merged = { ...conv, pr: { ...rows[0].pr!, mergedWithOpenFinding: true } };
+    expect(applyFilters([merged], { mergedWithOpenFinding: true })).toHaveLength(0);
   });
   it('PR author, PR state and responding dev', () => {
     const author = rows[0].pr!.author;

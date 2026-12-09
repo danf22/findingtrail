@@ -1,5 +1,5 @@
 import { maskSecrets } from '../masking';
-import type { ThreadFilters, ThreadRow } from './types';
+import { isResolvable, type ThreadFilters, type ThreadRow } from './types';
 /** Searches the already-masked body, the path, the type and the PR title. */
 export function searchText(row: ThreadRow, text: string): boolean {
   const terms = text.toLowerCase().split(/\s+/).filter(Boolean);
@@ -22,7 +22,7 @@ export function matchesFilters(row: ThreadRow, f: ThreadFilters): boolean {
   if (f.to && day > f.to) return false;
   if (f.type !== undefined && t.findingType !== f.type) return false;
   if (f.severity !== undefined && t.severity !== f.severity) return false;
-  if (f.resolved !== undefined && t.resolved !== f.resolved) return false;
+  if (f.resolved !== undefined && (!isResolvable(t) || t.resolved !== f.resolved)) return false;
   if (f.hasDevReply !== undefined && (t.firstDevReplyAt !== null) !== f.hasDevReply) return false;
   if (f.prAuthor !== undefined && pr?.author !== f.prAuthor) return false;
   if (f.devResponder !== undefined && !row.comments.some((c) => c.role === 'dev' && !c.deleted && c.author === f.devResponder)) {
@@ -30,7 +30,7 @@ export function matchesFilters(row: ThreadRow, f: ThreadFilters): boolean {
   }
   if (f.prState !== undefined && pr?.state !== f.prState) return false;
   if (f.mergedWithOpenFinding !== undefined) {
-    const flagged = !!pr?.mergedWithOpenFinding && !t.resolved;
+    const flagged = !!pr?.mergedWithOpenFinding && isResolvable(t) && !t.resolved;
     if (flagged !== f.mergedWithOpenFinding) return false;
   }
   if (f.pr !== undefined && t.prNumber !== f.pr) return false;

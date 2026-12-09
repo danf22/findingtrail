@@ -76,6 +76,18 @@ describe('buildSnapshots', () => {
     expect(agg.withReply.pct).toBe(66.7);
     expect(agg.resolved.pct).toBe(33.3);
   });
+  it('conversation threads are excluded from the resolution metrics but counted in totals', () => {
+    const t0 = '2025-01-06T10:00:00.000Z';
+    const s = buildSnapshots([
+      mk('a', t0, { resolved: true, resolvedAt: new Date(Date.parse(t0) + HOUR).toISOString() }),
+      mk('b', t0, {}),
+      mk('c', t0, { kind: 'conversation' }),
+    ]);
+    expect(s[0]).toMatchObject({ threadsTotal: 3, threadsResolvable: 2, threadsResolved: 1 });
+    const agg = aggregateSnapshots(s, {});
+    expect(agg.total.count).toBe(3);
+    expect(agg.resolved).toMatchObject({ pct: 50, count: 1, total: 2 });
+  });
   it('an empty total gives 0% and a null median', () => {
     const agg = aggregateSnapshots([], {});
     expect(agg.total.count).toBe(0);
