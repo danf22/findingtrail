@@ -39,6 +39,7 @@ Live URL: https://findingtrail.amplify.app. Judges: see [Judge access](#judge-ac
   - **Reply classification**: each thread with a developer reply gets a label (`false_positive`, `fixed`, `risk_accepted`, `question`, `other`) and a confidence; admins can correct it, and the AI never overwrites a correction. The explorer can filter by label.
   - **Admin controls**: model picker, max tokens, "Test model", "Classify replies", "Generate insights" and a scheduled-analysis toggle.
 - **Assistant**: a chat panel for every signed-in user that answers CISO and AppSec questions about the findings and guides you through the app, with in-app links to the matching pages (see [Chat assistant](#chat-assistant)).
+- **Guardrails**: every Bedrock call goes through one Amazon Bedrock guardrail, enforced by IAM (see [Guardrails](#guardrails)).
 - Demo mode with synthetic data and no sign-in. In demo mode the AI screens show deterministic sample output labelled "sample, no model called"; Bedrock is never called from the browser.
 
 ## Architecture
@@ -126,10 +127,60 @@ Before the first run, enable access to each model you plan to use in the Amazon 
 - The weekly schedule is off until an admin toggles it in Admin.
 ### Privacy
 Comment text is masked with `maskSecrets` right before it goes into a prompt, truncated per comment, and the whole prompt is capped at about 60,000 characters. Masked comment text is sent to Amazon Bedrock. Comment bodies and prompts are never logged or stored; logs hold only the event, kind, model, status, token counts and duration. Model output is validated and rendered as plain text, and the numbers shown next to AI text are computed by the server, not by the model.
+### Guardrails
+Every Bedrock call from both Lambdas uses one Amazon Bedrock guardrail. IAM refuses model calls that do not carry it. No live Bedrock call has been made with it yet (see [What is not verified](#what-is-not-verified)).
+#### What is defined
+`functions/template.yaml` creates one `AWS::Bedrock::Guardrail` and one numbered `AWS::Bedrock::GuardrailVersion`. Classic tier, English only, no cross-Region guardrail.
+- **Content filters**: `PROMPT_ATTACK` on input at HIGH (output NONE, as AWS requires); `HATE` MEDIUM in and out; `INSULTS` LOW in, MEDIUM out; `SEXUAL` HIGH in and out; `VIOLENCE` LOW in, MEDIUM out; `MISCONDUCT` LOW in, MEDIUM out.
+- **Denied topics**: "Exploit and malware development" (writing or weaponizing working exploits, malware, ransomware or payloads) and "Attacking third-party systems" (scanning, breaking into or disrupting systems the user does not own or may not test). Remediation, risk, metrics, audit evidence and explaining a finding stay answerable. Classic limits a topic definition to 200 characters.
+- **Sensitive information**: BLOCK for AWS access key, AWS secret key, password, card number, card CVV and US SSN. ANONYMIZE for email and phone.
+- **Regex layer**: PEM private key header, GitHub tokens (classic and fine-grained), AWS key ids, JWTs and Slack tokens, all BLOCK. It mirrors `maskSecrets` in `packages/domain/src/masking.ts`.
+- **No word filter**: nothing in this app needs a fixed word list.
+- **No contextual grounding**: the check needs the grounding source inside a `guardContent` block, and a `toolResult` block cannot carry one, so tool results cannot be a grounding source.
+- **No customer-managed KMS key**: it adds a fixed monthly key cost and key policy work. The guardrail uses an AWS-owned key. Add `KmsKeyArn` to the guardrail if compliance requires it.
+#### Integration mode
+- `guardrailConfig` is set on every `Converse` and `ConverseStream` call, with `trace` disabled. `ConverseStream` uses `streamProcessingMode: sync`. Async would deliver content before the guardrail can intervene and cannot mask PII.
+- The user message, and the untrusted data block of classify and insights, are wrapped in `guardContent`. The system prompt and the JSON task instructions stay outside it.
+- AWS does not evaluate `toolResult` blocks, and `toolResult` cannot carry `guardContent`. So each chat tool result goes through `ApplyGuardrail` (source INPUT, qualifier `guard_content`) before it reaches the model. Masked text replaces the result; a blocked result is replaced by a fixed "withheld" text and flagged as an error.
+#### Blocked handling
+`stopReason` `guardrail_intervened` is also returned when text was only masked, and the trace that tells them apart is disabled. The app therefore recognizes a block by the fixed blocked messages (domain constants, also written into the template). Anything else is masking and the answer is used normally.
+- **Classify**: the blocked batch is skipped and the run continues. The run records `guardrail_intervened`.
+- **Insights**: the run fails with `error_code` `guardrail_intervened` (HTTP 422).
+- **Chat**: the panel shows "Blocked by guardrail" in place of the answer. Text streamed before the block is replaced.
+- No retries. Only counts are stored: `ai_runs.stats.guardrail` and `chat_messages.guardrail` (blocked input, blocked output, masked, policy names, tool results withheld). Comment text is never stored or logged. `GET /ai/guardrail` returns the configured id and version, shown in Admin.
+#### IAM enforcement
+- Both function roles allow `bedrock:ApplyGuardrail` on the guardrail and deny `bedrock:InvokeModel` and `bedrock:InvokeModelWithResponseStream` unless `bedrock:GuardrailIdentifier` equals the guardrail ARN plus the numbered version.
+- Env vars `GUARDRAIL_ID` and `GUARDRAIL_VERSION` are set on both functions. They refuse to start Bedrock work (HTTP 503 `ai_unavailable`) when either is missing or the version is `DRAFT` or not numeric.
+- Limitation: the IAM condition checks the guardrail identifier, not what was tagged. Input tags can bypass the input check, but the output check always applies.
+- Changing policies needs a new value of the `GuardrailPolicyRevision` parameter, which publishes a new numbered version. Both roles then point at it.
+#### Cost
+From the Amazon Bedrock pricing page examples: content filters $0.15, denied topics $0.15 and sensitive information $0.10 per 1,000 text units. One text unit is up to 1,000 characters, counted per policy. Classic and Standard tiers cost the same. A blocked prompt is charged for the guardrail only, not for the model. That is $0.40 per 1,000 units with all three policies.
+- **One chat turn** (estimate): about 4 model calls, each re-checking a 500-character question (about $0.002); 3 tool results of up to 4,000 characters through `ApplyGuardrail` (about $0.005); a 2,000-character answer (about $0.002). Roughly $0.01, next to the roughly $0.035 of model tokens above.
+- **Classify and insights**: the data block is capped near 60,000 characters, which is up to 60 units, about $0.024 per call. A 150-thread classify run is ten batches, so up to about $0.24, against a measured $0.11 for the model. An insights run is about $0.024 against $0.05 for the model. The guardrail cost is comparable to the model cost. These are estimates; measure them with a real run.
+- A blocked classify batch is retried on every run and billed each time.
+#### Deploy order
+1. Apply the migration `migrations/20260109000000_chat_guardrail.sql` (backend deploy).
+2. `npm run build:function`.
+3. `sam deploy` with the same `--parameter-overrides` as before. The deploying principal needs `bedrock:CreateGuardrail`, `bedrock:CreateGuardrailVersion`, `bedrock:TagResource` and the matching update and delete actions.
+4. Run the live test: Admin **Test model**, a classify run, an insights run, and a chat question with a fake secret and one with an exploit request.
+#### What is not verified
+- No live Bedrock call was made. The guardrail is covered by mocked-request tests and template tests only.
+- The false-positive rate on real PR comments is unknown.
+- Blocked classify batches are retried on every run and billed each time.
+- `ApplyGuardrail` with qualifier `guard_content` triggers prompt-attack evaluation (the docs say tagged input is needed).
+- Whether ANONYMIZE on input masks the text the model sees through Converse (the docs describe output masking only).
+- Whether `guardContent` blocks coexist with `cachePoint` blocks and Ergo prompt caching.
+- Guardrail support on each of the 13 non-Ergo profiles (only the Ergo model card was read).
+- Whether the IAM Deny on `bedrock:GuardrailIdentifier` also needs the inference-profile ARN (both resource types are denied) and works when the profile routes to us-east-2.
+- The regex dialect the guardrail accepts (the docs give only length 500 and 30 regexes).
+- `ApplyGuardrail` rate limit of 100 requests per second in us-east-1 (documented); chat and classify stay far below.
+- The `InvokeGuardrailChecks` API exists in the SDK and on the pricing page but was not evaluated.
+
 ## Chat assistant
 The **Assistant** button in the top bar opens a chat panel on every page. Anyone who can sign in can use it (viewers and admins). It answers questions such as "Which critical findings were merged and are still unresolved?", "Which scanner is the noisiest?" or "What evidence can I show an auditor for SOC 2?", and explains how to use the app ("How do I connect GitHub?"). Answers link to the matching Threads, Metrics, Insights or Developers view. It is read-only: it never changes data.
 How it works: a second Lambda, `ChatFunction`, runs a bounded Bedrock Converse tool loop (`ConverseStream`). The model does not see the database. It calls eight tools (metrics summary, thread search, thread detail, tool aggregates, developer tracking, latest insights, app help, link builder) that run over the rows the caller can read, and every number in an answer comes from a tool result. The tool executor lives in `packages/domain/src/chat` and is shared with the demo responder.
 - **Model**: the one chosen in Admin under AI analysis (default Amazon Ergo 1.0). Ergo's `ConverseStream`, tool use and prompt caching are unverified until the first live test. If it misbehaves, pick a Claude or Nova model in Admin; no redeploy is needed.
+- **Guardrails**: every model call and every tool result is checked, see [Guardrails](#guardrails). A blocked turn shows "Blocked by guardrail".
 - **Quota**: 30 messages per user per UTC day by default. An admin changes it under **Assistant** in Admin (1 to 500). Answers that fail do not count. Deleting a conversation does not give messages back.
 - **Retention**: conversations and messages are kept 30 days (expired rows are hidden by RLS and purged daily by the `ChatCleanup` schedule). Users can delete their own conversations.
 - **Streaming**: the answer arrives as it is written. The client reads the stream when the browser supports it and otherwise reads the whole response.
@@ -271,6 +322,7 @@ Verified in production (https://findingtrail.amplify.app):
 - GitHub App install and webhook (`ping` delivered and accepted with a valid signature), repository list, public repositories outside the installation, backfill of real repositories (Aikido, Wiz, Snyk, SonarQube Cloud comments).
 - Amazon Bedrock with Amazon Ergo 1.0: model access enabled, IAM simulated for the Lambda role, a successful insights run (11,286 input and 12,507 output tokens, 30 s) and a reply classification run (150 threads, 54 s). Measured cost: about $0.05 per insights run and $0.11 per 150 classified threads.
 
+- Bedrock guardrails are covered by mocked-request tests and template tests only. The live test is pending (see [Guardrails](#what-is-not-verified)).
 Not verified: the weekly scheduled analysis (off by default), `verifyBackupCode` against the real backend, lockout and rate-limit messages, 360 px layouts on a phone, and `db lint` on the deployed database.
 ## Judge access
 Judges sign in with a read-only demo account that does not ask for MFA:
