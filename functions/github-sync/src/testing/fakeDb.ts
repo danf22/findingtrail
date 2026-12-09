@@ -1,7 +1,7 @@
 import type { Db, DbQuery, DbResult } from '../db';
 
 type Rec = Record<string, unknown>;
-const PK: Record<string, string> = { repos: 'full_name', github_installations: 'installation_id', webhook_deliveries: 'delivery_id' };
+const PK: Record<string, string> = { repos: 'full_name', github_installations: 'installation_id', webhook_deliveries: 'delivery_id', ai_runs: 'id', reply_classifications: 'thread_id' };
 const same = (a: Rec, b: Rec, cols: string) => cols.split(',').every((c) => a[c] === b[c]);
 
 /** In-memory backend with PostgREST-like insert/upsert (merge) semantics for the tables the Lambda writes. */
@@ -11,14 +11,34 @@ export function fakeDb(seed: Record<string, Rec[]> = {}, opts: { whoami?: unknow
   const writes: string[] = [];
   const rows = (t: string) => (tables[t] ??= []);
 
+  const cmp = (a: unknown, b: unknown) => (a === b ? 0 : a == null ? -1 : b == null ? 1 : (a as string | number) < (b as string | number) ? -1 : 1);
   function query<T>(run: (eqs: [string, unknown][]) => DbResult<T>): DbQuery<T> {
     const eqs: [string, unknown][] = [];
+    const orders: [string, boolean][] = [];
+    let window: [number, number] | null = null;
     const q: DbQuery<T> = {
       eq(c, v) {
         eqs.push([c, v]);
         return q;
       },
-      then: (ok, bad) => Promise.resolve(run(eqs)).then(ok, bad),
+      order(c, o) {
+        orders.push([c, o?.ascending !== false]);
+        return q;
+      },
+      range(from, to) {
+        window = [from, to];
+        return q;
+      },
+      then: (ok, bad) => {
+        const res = run(eqs);
+        if (Array.isArray(res.data)) {
+          let list = res.data as Rec[];
+          if (orders.length) list = [...list].sort((a, b) => orders.reduce((d, [c, asc]) => d || (asc ? 1 : -1) * cmp(a[c], b[c]), 0));
+          if (window) list = list.slice(window[0], window[1] + 1);
+          res.data = list as unknown as T;
+        }
+        return Promise.resolve(res).then(ok, bad);
+      },
     };
     return q;
   }

@@ -6,6 +6,9 @@ export interface DbResult<T = unknown> {
 /** Awaitable query that can be narrowed with `eq`. */
 export interface DbQuery<T = Rec[]> extends PromiseLike<DbResult<T>> {
   eq(column: string, value: string | number | boolean): DbQuery<T>;
+  order(column: string, opts?: { ascending?: boolean }): DbQuery<T>;
+  /** Inclusive row window, like PostgREST `range`. */
+  range(from: number, to: number): DbQuery<T>;
 }
 /** The subset of the backend client the Lambda uses; tests inject an in-memory fake. */
 export interface Db {

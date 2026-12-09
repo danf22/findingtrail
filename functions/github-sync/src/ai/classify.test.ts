@@ -1,0 +1,85 @@
+import { describe, expect, it } from 'vitest';
+import { aiCtx, aiSeed, comment, COMMENT_TEXT, fakeModel, hashOf, invokerFor, NOW, promptIds, SECRET, thread } from '../testing/aiFixtures';
+import { runClassify } from './classify';
+const answer = (user: string, label = 'fixed') =>
+  JSON.stringify({ classifications: promptIds(user).map((id) => ({ id, label, confidence: 0.9 })) });
+const opts = { trigger: 'manual' as const, requestedBy: 'u1', deadline: NOW + 250_000 };
+function seeded() {
+  const base = aiSeed();
+  return aiSeed({
+    reply_classifications: [
+      { thread_id: 't2', label: 'other', confidence: 0.5, source: 'ai', ai_label: 'other', input_hash: hashOf(base, 't2') },
+      { thread_id: 't3', label: 'risk_accepted', confidence: 1, source: 'admin', ai_label: 'fixed', input_hash: 'stale' },
+      { thread_id: 't4', label: 'question', confidence: 0.5, source: 'ai', ai_label: 'question', input_hash: 'stale' },
+    ],
+  });
+}
+describe('runClassify', () => {
+  it('classifies only new or changed threads, keeps admin rows, sends masked text, records tokens', async () => {
+    const model = fakeModel((r) => {
+      const ids = promptIds(r.messages[0].content[0].text);
+      return JSON.stringify({
+        classifications: [
+          { id: ids[0], label: 'false_positive', confidence: 0.8 },
+          { id: ids[1], label: 'not-a-label', confidence: 0.8 },
+          { id: 'unknown', label: 'fixed', confidence: 1 },
+        ],
+      });
+    });
+    const { ctx, backend } = aiCtx(seeded(), model);
+    const out = await runClassify(ctx, ctx.bedrock!, opts);
+    const user = model.requests[0].messages[0].content[0].text;
+    expect(promptIds(user).sort()).toEqual(['t1', 't4']);
+    expect(user).toContain('[REDACTED]');
+    expect(user).not.toContain(SECRET);
+    expect(out.stats).toEqual({ classified: 1, skipped: 1, remaining: 0 });
+    expect(out.status).toBe('succeeded');
+    const rc = Object.fromEntries(backend.rows('reply_classifications').map((r) => [r.thread_id, r]));
+    expect(rc.t1).toMatchObject({ label: 'false_positive', source: 'ai', model_id: 'us.amazon.ergo-1.0' });
+    expect(rc.t3).toMatchObject({ label: 'risk_accepted', source: 'admin', input_hash: 'stale' });
+    expect(rc.t4).toMatchObject({ label: 'question', input_hash: 'stale' });
+    expect(backend.rows('ai_runs')[0]).toMatchObject({ kind: 'classify', status: 'succeeded', input_tokens: 100, output_tokens: 20, trigger: 'manual', requested_by: 'u1' });
+  });
+  it('stops as partial when less than 60 s remain before the deadline', async () => {
+    const model = fakeModel((r) => answer(r.messages[0].content[0].text));
+    const { ctx, backend } = aiCtx(aiSeed(), model);
+    const out = await runClassify(ctx, ctx.bedrock!, { ...opts, deadline: NOW + 30_000 });
+    expect(model.requests).toHaveLength(0);
+    expect(out.status).toBe('partial');
+    expect(out.stats.remaining).toBe(4);
+    expect(backend.rows('ai_runs')[0]).toMatchObject({ status: 'partial' });
+  });
+  it('caps one invocation at 150 threads in batches of 15', async () => {
+    const seed = aiSeed();
+    for (let i = 0; i < 160; i++) {
+      seed.threads.push(thread(`n${i}`));
+      seed.comments.push(comment(`n${i}`, 'dev', `reply ${i}`));
+    }
+    const model = fakeModel((r) => answer(r.messages[0].content[0].text));
+    const { ctx, backend } = aiCtx(seed, model);
+    const out = await runClassify(ctx, ctx.bedrock!, opts);
+    expect(model.requests).toHaveLength(10);
+    expect(out.stats).toEqual({ classified: 150, skipped: 0, remaining: 14 });
+    expect(out.status).toBe('partial');
+    expect(backend.rows('reply_classifications')).toHaveLength(150);
+  });
+  it('gives Ergo at least 8192 output tokens and other models at most 2000', async () => {
+    const model = fakeModel((r) => answer(r.messages[0].content[0].text));
+    const a = aiCtx(aiSeed(), model);
+    await runClassify(a.ctx, a.ctx.bedrock!, opts);
+    expect(model.requests[0].inferenceConfig.maxTokens).toBeGreaterThanOrEqual(8192);
+    const other = fakeModel((r) => answer(r.messages[0].content[0].text));
+    const seed = aiSeed({ app_config: [{ id: 'singleton', ai_model_id: 'us.anthropic.claude-sonnet-4-6', ai_max_tokens: 6000 }] });
+    const b = aiCtx(seed, other);
+    await runClassify(b.ctx, invokerFor(other), opts);
+    expect(other.requests[0].inferenceConfig.maxTokens).toBe(2000);
+  });
+  it('records a failed run with an error code when the first call is denied', async () => {
+    const model = fakeModel(() => Object.assign(new Error('x'), { name: 'AccessDeniedException' }));
+    const { ctx, backend, logs } = aiCtx(aiSeed(), model);
+    const out = await runClassify(ctx, ctx.bedrock!, opts);
+    expect(out).toMatchObject({ status: 'failed', errorCode: 'model_access_denied' });
+    expect(backend.rows('ai_runs')[0]).toMatchObject({ status: 'failed', error_code: 'model_access_denied' });
+    expect(JSON.stringify(logs)).not.toContain(COMMENT_TEXT);
+  });
+});

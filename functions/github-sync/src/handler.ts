@@ -1,9 +1,11 @@
 import { randomUUID } from 'node:crypto';
+import { defaultBedrock, type BedrockInvoker } from './ai/bedrock';
 import { createConfigLoader, ssmParamGetter, type AppSecrets } from './config';
 import { reply, type Ctx, type Reply } from './context';
 import { serviceDb, userDb, type Db } from './db';
 import { createAppJwt, createInstallationTokens } from './github/auth';
 import { createGithubClient } from './github/client';
+import { aiClassify, aiInsights, aiScheduled, aiTest } from './routes/ai';
 import { connectComplete, connectStart, connectStatus } from './routes/connect';
 import { addPublicRepo, listInstallationIds, removePublicRepo, reposSync, syncInstallationRepos } from './routes/repos';
 import { syncBackfill, syncReconcile } from './routes/sync';
@@ -16,6 +18,8 @@ export interface FunctionUrlEvent {
   body?: string | null;
   isBase64Encoded?: boolean;
   source?: string;
+  /** Scheduler payload: `insights` runs the AI analysis instead of the reconcile. */
+  task?: string;
 }
 
 /** Subset of the Lambda context used for the time budget. */
@@ -30,6 +34,8 @@ export interface Deps {
   user(token: string): Promise<Db>;
   fetch: typeof fetch;
   appSlug: string;
+  /** Model access; optional so tests and deployments without Bedrock keep working. */
+  bedrock?: BedrockInvoker;
   now(): number;
   log(entry: Record<string, unknown>): void;
 }
@@ -68,6 +74,7 @@ function buildCtx(deps: Deps, secrets: AppSecrets, service: Db): Ctx {
     appClient: apps(),
     installationClient: (id) => createGithubClient({ fetch: deps.fetch, now: deps.now, token: () => tokens.get(id) }),
     appSlug: deps.appSlug,
+    bedrock: deps.bedrock,
     now: deps.now,
     log: deps.log,
   };
@@ -89,6 +96,9 @@ export function createHandler(deps: Deps) {
 }
 
 async function route(event: FunctionUrlEvent, deps: Deps, deadline: number): Promise<Reply> {
+  if (event.source === 'aws.scheduler' && event.task === 'insights') {
+    return aiScheduled(buildCtx(deps, await deps.secrets(), await deps.service()), deadline);
+  }
   if (event.source === 'aws.scheduler') {
     const ctx = buildCtx(deps, await deps.secrets(), await deps.service());
     for (const id of await listInstallationIds(ctx)) await syncInstallationRepos(ctx, id);
@@ -115,7 +125,7 @@ async function route(event: FunctionUrlEvent, deps: Deps, deadline: number): Pro
     return handleWebhook(buildCtx(deps, secrets, await deps.service()), headers['x-github-event'], headers['x-github-delivery'], raw);
   }
 
-  const known = ['/connect/start', '/connect/complete', '/connect/status', '/repos/sync', '/repos/public', '/repos/public/remove', '/sync/backfill'];
+  const known = ['/connect/start', '/connect/complete', '/connect/status', '/repos/sync', '/repos/public', '/repos/public/remove', '/sync/backfill', '/ai/test', '/ai/classify', '/ai/insights'];
   if (!known.includes(path)) return reply(404, { error: 'not_found' });
   const expected = path === '/connect/status' ? 'GET' : 'POST';
   if (method !== expected) return reply(405, { error: 'method_not_allowed' });
@@ -146,6 +156,14 @@ async function route(event: FunctionUrlEvent, deps: Deps, deadline: number): Pro
       const input = parseBody(raw);
       return input ? syncBackfill(ctx, input, deadline) : reply(400, { error: 'invalid_request' });
     }
+    case '/ai/classify':
+      return aiClassify(ctx, userId, deadline);
+    case '/ai/test':
+    case '/ai/insights': {
+      const input = parseBody(raw);
+      if (!input) return reply(400, { error: 'invalid_request' });
+      return path === '/ai/test' ? aiTest(ctx, userId, input) : aiInsights(ctx, userId, input, deadline);
+    }
     default: {
       const input = parseBody(raw);
       return input ? connectComplete(ctx, userId, input) : reply(400, { error: 'invalid_request' });
@@ -168,6 +186,7 @@ function defaultDeps(): Deps {
     user: (token) => userDb(backendUrl, key, token),
     fetch,
     appSlug: env.GITHUB_APP_SLUG ?? '',
+    bedrock: defaultBedrock(),
     now: Date.now,
     log: (entry) => console.log(JSON.stringify(entry)),
   };

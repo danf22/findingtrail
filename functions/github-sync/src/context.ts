@@ -1,3 +1,4 @@
+import type { BedrockInvoker } from './ai/bedrock';
 import type { AppSecrets } from './config';
 import type { Db } from './db';
 import type { GithubClient } from './github/client';
@@ -12,6 +13,8 @@ export interface Ctx {
   /** GitHub client authenticated as an installation. */
   installationClient(installationId: number): GithubClient;
   appSlug: string;
+  /** Model access; absent when AI is not configured (AI routes then answer 503). */
+  bedrock?: BedrockInvoker;
   now(): number;
   log(entry: Record<string, unknown>): void;
 }

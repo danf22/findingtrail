@@ -1,0 +1,117 @@
+/** Machine-readable failure of a model call. Upstream messages are never kept: they could echo the prompt. */
+export type AiErrorCode = 'access_denied' | 'throttled' | 'model_error' | 'invalid_request' | 'invalid_output';
+export class AiError extends Error {
+  constructor(readonly code: AiErrorCode) {
+    super(code);
+    this.name = 'AiError';
+  }
+}
+export const isAiError = (e: unknown): e is AiError => e instanceof AiError;
+export interface InvokeInput {
+  modelId: string;
+  system: string;
+  user: string;
+  maxTokens: number;
+}
+export interface InvokeResult {
+  text: string;
+  inputTokens: number;
+  outputTokens: number;
+  latencyMs: number;
+  stopReason: string | null;
+}
+export interface BedrockInvoker {
+  invokeModel(input: InvokeInput): Promise<InvokeResult>;
+}
+/** Subset of the Converse request that this module builds. */
+export interface ConverseRequest {
+  modelId: string;
+  system: { text: string }[];
+  messages: { role: 'user'; content: { text: string }[] }[];
+  inferenceConfig: { maxTokens: number };
+}
+/** Subset of the Converse response that this module reads. */
+export interface ConverseResponse {
+  output?: { message?: { content?: { text?: string; reasoningContent?: unknown }[] } };
+  stopReason?: string;
+  usage?: { inputTokens?: number; outputTokens?: number };
+  metrics?: { latencyMs?: number };
+}
+export interface InvokerOptions {
+  send(request: ConverseRequest): Promise<ConverseResponse>;
+  sleep?(ms: number): Promise<void>;
+  random?(): number;
+  now?(): number;
+}
+const MAX_ATTEMPTS = 4;
+const BASE_DELAY_MS = 500;
+const MAX_DELAY_MS = 8000;
+const RETRYABLE = new Set(['ThrottlingException', 'ServiceUnavailableException', 'ModelTimeoutException', 'InternalServerException']);
+const errName = (e: unknown): string => (e && typeof e === 'object' && typeof (e as { name?: unknown }).name === 'string' ? (e as { name: string }).name : '');
+function toAiError(e: unknown): AiError {
+  if (isAiError(e)) return e;
+  switch (errName(e)) {
+    case 'AccessDeniedException':
+      return new AiError('access_denied');
+    case 'ThrottlingException':
+    case 'ServiceQuotaExceededException':
+      return new AiError('throttled');
+    case 'ValidationException':
+      return new AiError('invalid_request');
+    default:
+      return new AiError('model_error');
+  }
+}
+const realSleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+/**
+ * Converse wrapper. `maxTokens` is always sent; sampling parameters are not (newer models reject some).
+ * The SDK client must be built with `maxAttempts: 1`: retries happen here, with full-jitter exponential backoff.
+ */
+export function createBedrockInvoker(opts: InvokerOptions): BedrockInvoker {
+  const sleep = opts.sleep ?? realSleep;
+  const random = opts.random ?? Math.random;
+  const now = opts.now ?? Date.now;
+  return {
+    async invokeModel({ modelId, system, user, maxTokens }) {
+      const request: ConverseRequest = {
+        modelId,
+        system: [{ text: system }],
+        messages: [{ role: 'user', content: [{ text: user }] }],
+        inferenceConfig: { maxTokens },
+      };
+      const started = now();
+      for (let attempt = 1; ; attempt++) {
+        try {
+          const res = await opts.send(request);
+          // Reasoning models (Amazon Ergo) put `reasoningContent` blocks before the answer; only `text` blocks count.
+          const text = (res.output?.message?.content ?? [])
+            .map((b) => (typeof b.text === 'string' ? b.text : ''))
+            .join('');
+          return {
+            text,
+            inputTokens: res.usage?.inputTokens ?? 0,
+            outputTokens: res.usage?.outputTokens ?? 0,
+            latencyMs: res.metrics?.latencyMs ?? Math.max(0, now() - started),
+            stopReason: res.stopReason ?? null,
+          };
+        } catch (e) {
+          if (!RETRYABLE.has(errName(e)) || attempt >= MAX_ATTEMPTS) throw toAiError(e);
+          await sleep(Math.floor(random() * Math.min(MAX_DELAY_MS, BASE_DELAY_MS * 2 ** (attempt - 1))));
+        }
+      }
+    },
+  };
+}
+/** Real client, built on the first call so tests and cold starts that never use AI do not load the SDK. */
+export function defaultBedrock(): BedrockInvoker {
+  let client: Promise<{ send(request: ConverseRequest): Promise<ConverseResponse> }> | null = null;
+  return createBedrockInvoker({
+    send: async (request) => {
+      client ??= import('@aws-sdk/client-bedrock-runtime').then(({ BedrockRuntimeClient, ConverseCommand }) => {
+        const c = new BedrockRuntimeClient({ region: process.env.AWS_REGION, maxAttempts: 1 });
+        return { send: (r: ConverseRequest) => c.send(new ConverseCommand(r)) as Promise<ConverseResponse> };
+      });
+      return (await client).send(request);
+    },
+  });
+}

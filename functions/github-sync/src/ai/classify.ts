@@ -1,0 +1,104 @@
+import { createHash } from 'node:crypto';
+import {
+  buildClassifyPrompt,
+  devReplyText,
+  effectiveMaxTokens,
+  parseClassificationOutput,
+  type ThreadRow,
+} from '@findingtrail/domain';
+import type { Ctx } from '../context';
+import { upsertBatches } from '../sync/db';
+import { isAiError, type BedrockInvoker } from './bedrock';
+import { loadConfig, loadRows } from './load';
+import { errorCodeOf, finishRun, startRun, type RunStatus } from './runs';
+export const CLASSIFY_BATCH = 15;
+export const CLASSIFY_CAP = 150;
+/** Stop starting new batches when less than this is left before the Lambda deadline. */
+export const DEADLINE_MARGIN_MS = 60_000;
+const CLASSIFY_MAX_TOKENS = 2000;
+export interface ClassifyOutcome {
+  runId: string;
+  status: Exclude<RunStatus, 'running'>;
+  errorCode: string | null;
+  stats: { classified: number; skipped: number; remaining: number };
+}
+export interface RunOptions {
+  trigger: 'manual' | 'schedule';
+  requestedBy: string | null;
+  deadline: number;
+}
+const sha256 = (s: string) => createHash('sha256').update(s).digest('hex');
+/**
+ * Labels the developer replies of threads that have none yet, or whose replies changed since the AI last looked.
+ * Rows an admin corrected (`source='admin'`) are never touched.
+ */
+export async function runClassify(ctx: Ctx, bedrock: BedrockInvoker, opts: RunOptions): Promise<ClassifyOutcome> {
+  const config = await loadConfig(ctx);
+  const run = { kind: 'classify' as const, trigger: opts.trigger, modelId: config.modelId, requestedBy: opts.requestedBy };
+  const runId = await startRun(ctx, run);
+  let inputTokens = 0;
+  let outputTokens = 0;
+  let latencyMs = 0;
+  const stats = { classified: 0, skipped: 0, remaining: 0 };
+  try {
+    const { rows, stored } = await loadRows(ctx, config);
+    const candidates: { row: ThreadRow; hash: string }[] = [];
+    for (const row of rows) {
+      const text = devReplyText(row);
+      if (!text) continue;
+      const hash = sha256(text);
+      const prev = stored.get(row.thread.id);
+      if (!prev || (prev.hash !== hash && prev.source !== 'admin')) candidates.push({ row, hash });
+    }
+    const work = candidates.slice(0, CLASSIFY_CAP);
+    const hashes = new Map(work.map((c) => [c.row.thread.id, c.hash]));
+    const maxTokens = effectiveMaxTokens(config.modelId, Math.min(config.maxTokens, CLASSIFY_MAX_TOKENS));
+    let done = 0;
+    let errorCode: string | null = null;
+    while (done < work.length) {
+      if (opts.deadline - ctx.now() < DEADLINE_MARGIN_MS) break;
+      const batch = work.slice(done, done + CLASSIFY_BATCH).map((c) => c.row);
+      const prompt = buildClassifyPrompt(batch);
+      if (prompt.ids.length === 0) {
+        // A single thread larger than the prompt cap: skip it so the run cannot stall.
+        stats.skipped++;
+        done++;
+        continue;
+      }
+      let res;
+      try {
+        res = await bedrock.invokeModel({ modelId: config.modelId, system: prompt.system, user: prompt.user, maxTokens });
+      } catch (e) {
+        if (!isAiError(e)) throw e;
+        errorCode = errorCodeOf(e);
+        break;
+      }
+      inputTokens += res.inputTokens;
+      outputTokens += res.outputTokens;
+      latencyMs += res.latencyMs;
+      const parsed = res.stopReason === 'max_tokens' ? new Map() : parseClassificationOutput(res.text, prompt.ids);
+      const at = new Date(ctx.now()).toISOString();
+      const upserts = [...parsed].map(([id, v]) => ({
+        thread_id: id,
+        label: v.label,
+        confidence: v.confidence,
+        source: 'ai',
+        ai_label: v.label,
+        model_id: config.modelId,
+        input_hash: hashes.get(id) ?? null,
+        classified_at: at,
+      }));
+      await upsertBatches(ctx.service, 'reply_classifications', upserts, 'thread_id');
+      stats.classified += upserts.length;
+      stats.skipped += prompt.ids.length - upserts.length;
+      done += prompt.ids.length;
+    }
+    stats.remaining = candidates.length - stats.classified - stats.skipped;
+    const status = errorCode && stats.classified === 0 ? 'failed' : stats.remaining > 0 || errorCode ? 'partial' : 'succeeded';
+    await finishRun(ctx, runId, run, { status, inputTokens, outputTokens, latencyMs, errorCode, stats });
+    return { runId, status, errorCode, stats };
+  } catch (e) {
+    await finishRun(ctx, runId, run, { status: 'failed', inputTokens, outputTokens, latencyMs, errorCode: 'internal_error', stats }).catch(() => undefined);
+    throw e;
+  }
+}
