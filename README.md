@@ -34,7 +34,12 @@ Live URL: https://findingtrail.amplify.app (sign-in requires an account created 
 - CSV export of the active filters (UTF-8 with BOM, formula neutralization, credential masking). The audit row is written before the file is produced.
 - Sign-in with email and password plus mandatory TOTP (authenticator app) and backup codes; roles `admin` and `viewer`.
 - Light and dark themes with a persisted toggle.
-- Demo mode with synthetic data and no sign-in.
+- AI analysis with Amazon Bedrock (see [Bedrock AI analysis](#bedrock-ai-analysis)):
+  - **Insights** screen: a per-tool diagnosis (noise, response, resolution) with recommendations, based on server-computed numbers.
+  - **Developers** screen: open findings, time to first reply and time to resolution per engineer, with drill-downs into the explorer.
+  - **Reply classification**: each thread with a developer reply gets a label (`false_positive`, `fixed`, `risk_accepted`, `question`, `other`) and a confidence; admins can correct it, and the AI never overwrites a correction. The explorer can filter by label.
+  - **Admin controls**: model picker, max tokens, "Test model", "Classify replies", "Generate insights" and a scheduled-analysis toggle.
+- Demo mode with synthetic data and no sign-in. In demo mode the AI screens show deterministic sample output labelled "sample, no model called"; Bedrock is never called from the browser.
 
 ## Architecture
 
@@ -85,8 +90,42 @@ aws amplifygen3 local stop
 
 Notes: `local reset --yes` does not drop the `private` schema, so a replay fails with `is_admin already exists`; use `aws amplifygen3 local destroy --yes` and then `local run` for a clean start. Do not run `local init` or `local backend add`: they rewrite `amplify.jsonc`.
 
-What was validated with `local run`: `amplify.jsonc` accepted, the seven migrations applied (including `20260104000000_multi_tool.sql`, which adds `threads.tool` and `app_config.tools`), `local backend seed` run twice with unchanged counts, `db lint --level error` returned no findings, anonymous requests got 401, a signed-in non-admin read the data but not `audit_log`, `whoami` and `log_export` worked, and the SDK flow sign-in, `twoFactor.enable`, `verifyTotp` and a TOTP challenge worked from a Node script. What was **not** validated: the React screens in a real browser against a backend, `verifyBackupCode` against a real backend, lockout and rate-limit messages, and anything on a deployed backend.
+What was validated with `local run`: `amplify.jsonc` accepted, the eight migrations applied (including `20260104000000_multi_tool.sql`, which adds `threads.tool` and `app_config.tools`, and `20260105000000_ai_insights.sql`, which adds the AI tables), `local backend seed` run twice with unchanged counts, `db lint --level error` returned no findings, anonymous requests got 401, a signed-in non-admin read the data but not `audit_log`, `whoami` and `log_export` worked, and the SDK flow sign-in, `twoFactor.enable`, `verifyTotp` and a TOTP challenge worked from a Node script. For the AI migration, a signed-in viewer read `ai_runs` and `reply_classifications` but could not write them, `correct_classification` raised 42501 for a non-admin, an admin correction kept `ai_label` on a second call, and `app_config.ai_max_tokens` rejected out-of-range values. `db lint` for that migration could not be run locally (it needs a deployed environment). What was **not** validated: the React screens in a real browser against a backend, `verifyBackupCode` against a real backend, lockout and rate-limit messages, and anything on a deployed backend.
 
+## Bedrock AI analysis
+The sync Lambda calls Amazon Bedrock (Converse API) to classify developer replies and to write per-tool insight reports. Reading results needs no Lambda: viewers and admins read `ai_runs` and `reply_classifications` through the backend (RLS `private.can_read()`). Only admins can start runs, change settings or correct a label.
+### Routes
+All routes are `POST` on the Function URL, require the signed-in user's bearer token and pass the admin check (`whoami`).
+| Route | Body | Result |
+| --- | --- | --- |
+| `/ai/test` | `{modelId?}` | One small call to the chosen model: `{modelId, latencyMs, inputTokens, outputTokens}` |
+| `/ai/classify` | `{}` | Labels threads with new or changed developer replies, up to 150 threads per call in batches of 15: `{runId, status, stats:{classified, skipped, remaining}}`. `status` is `partial` when threads remain; run it again. |
+| `/ai/insights` | `{repo?, from?, to?}` | Builds the per-tool report: `{runId, status}` |
+Errors return a generic `{error}` code: 400 `invalid_request` or `no_data`, 409 `run_in_progress`, 424 `model_access_denied`, 429 `throttled`, 502 `invalid_model_output` or `model_error`, 503 `ai_unavailable`.
+The scheduled task is the EventBridge Scheduler event `{"source":"aws.scheduler","task":"insights"}` (SAM event `Analysis`). It runs classify and then insights only when `app_config.ai_schedule_enabled` is true; otherwise it returns `{skipped:true}`. The existing 6-hour reconcile event has no `task` and is unchanged.
+### SAM parameter
+`AnalysisScheduleExpression` (default `rate(7 days)`) sets when the scheduled analysis fires. The schedule exists after deploy, but it does nothing until an admin turns on **Scheduled analysis** in Admin, so no redeploy is needed to enable or disable it.
+### IAM statements added to the Lambda role
+Both are `bedrock:InvokeModel` (see `functions/template.yaml`):
+1. On `arn:${AWS::Partition}:bedrock:${AWS::Region}:${AWS::AccountId}:inference-profile/<profile id>` for each of the 14 allow-listed `us.*` profiles (Amazon Ergo 1.0, Claude Haiku/Sonnet/Opus and Nova models listed in `packages/domain/src/ai/models.ts`).
+2. On `arn:${AWS::Partition}:bedrock:*::foundation-model/<model id>` for the same models, with the condition `ArnLike bedrock:InferenceProfileArn = arn:${AWS::Partition}:bedrock:${AWS::Region}:${AWS::AccountId}:inference-profile/*`. The Region wildcard is needed because cross-Region profiles run the model in another Region (Ergo from us-east-1 runs in us-east-2); the condition limits it to calls made through this account's profiles.
+A test (`functions/github-sync/src/template.test.ts`) fails if a model in the allow-list is missing from the template.
+### Database
+`migrations/20260105000000_ai_insights.sql` adds:
+- `app_config.ai_model_id` (text), `app_config.ai_max_tokens` (integer, 256 to 16000) and `app_config.ai_schedule_enabled` (boolean, default false). Admins already have update on `app_config`. The Lambda uses `ai_model_id` only if it is in the allow-list, otherwise the default.
+- `ai_runs`: one row per run (kind, trigger, model, status, token counts, latency, error code, report, stats). It never stores prompts or comment bodies.
+- `reply_classifications`: one row per thread (label, confidence, source `ai` or `admin`, original `ai_label`, `input_hash`, who corrected and when).
+- `public.correct_classification(p_thread_id, p_label)`: admin-only security definer function used by the correction select.
+### Enable model access
+Before the first run, enable access to each model you plan to use in the Amazon Bedrock console (Model access) in `us-east-1` and in the other Regions of the `us.` profile. For the default Amazon Ergo 1.0, cross-Region only, that means `us-east-1` and `us-east-2`. Without it, runs fail with `model_access_denied` (HTTP 424). Use **Test model** in Admin to check a model before generating anything.
+### Cost notes
+- Every run records its `input_tokens` and `output_tokens` in `ai_runs`, so cost can be estimated from the table.
+- `maxTokens` is always set, never left to the model default. The admin value is clamped to 256 to 16000.
+- Default model: Amazon Ergo 1.0 (`us.amazon.ergo-1.0`). US price is $1.10 per 1M input tokens and $3.30 per 1M output tokens, with zero data retention. It always reasons before answering and reasoning tokens count as output, so for Ergo the effective `maxTokens` is at least 8192. It is cross-Region only, so model access must cover `us-east-1` and `us-east-2`.
+- Claude and Nova models are priced differently (Nova Micro and Lite are the cheapest; Opus the most expensive). Check the Amazon Bedrock pricing page before switching.
+- The weekly schedule is off until an admin toggles it in Admin.
+### Privacy
+Comment text is masked with `maskSecrets` right before it goes into a prompt, truncated per comment, and the whole prompt is capped at about 60,000 characters. Masked comment text is sent to Amazon Bedrock. Comment bodies and prompts are never logged or stored; logs hold only the event, kind, model, status, token counts and duration. Model output is validated and rendered as plain text, and the numbers shown next to AI text are computed by the server, not by the model.
 ## Deploy
 
 The existing Amplify app `findingtrail` was created without a backend. These commands change AWS resources, so run them yourself with an IAM identity for account `524419233997`:
@@ -143,7 +182,7 @@ Delete `key.pem` locally afterwards. Add `--overwrite` to rotate a value.
 
 ### 3. Deploy order
 ```bash
-aws amplifygen3 deploy --env production                 # backend and migrations
+aws amplifygen3 deploy --env production                 # backend and migrations (includes the AI migration)
 aws amplifygen3 backend info --env production           # BackendUrl, PublishableKey, BranchArn
 npm run build:function                                  # bundles functions/github-sync/dist/index.mjs
 sam deploy --template-file functions/template.yaml --stack-name aikido-github-sync --capabilities CAPABILITY_IAM \
@@ -151,10 +190,11 @@ sam deploy --template-file functions/template.yaml --stack-name aikido-github-sy
 aws amplifygen3 var set VITE_GITHUB_SYNC_URL <FunctionUrl> --env production   # FunctionUrl is a stack output
 aws amplifygen3 deploy --env production                 # rebuild the SPA so it knows the Function URL
 ```
+Order for the AI analysis: deploy the backend first so the migration is applied, then `npm run build:function`, then `sam deploy` reusing the existing parameter values (pass the same `--parameter-overrides`; `AnalysisScheduleExpression` has a default), then enable model access in the Bedrock console and press **Test model** in Admin.
 Then set the GitHub App webhook URL to `<FunctionUrl>webhook`. Check exact flags with `aws amplifygen3 <subcommand> help`; none of these commands were run here. If the backend was paused (free plan, 7 days idle), resume it with `aws amplifygen3 backend resume` before using Admin.
 
 ### 4. Use it
-Sign in as an admin, open **Admin**, press **Connect GitHub**, install the App on the account and return to the app. Press **Sync repository list**, tick the repositories to track, then **Run backfill**. Repos the App can no longer see show "No access" and cannot be included. Under Settings, the **Scanner tools** table lets you enable or disable each tool (Aikido, Snyk, Wiz Code, SonarQube Cloud, Dependabot) and edit its bot login pattern (a regular expression). Dependabot is marked Unverified and is off by default. Parser rules stay per tool in the stored config (`app_config.tools`) and are not edited in the UI. Without `VITE_GITHUB_SYNC_URL` the Connect button is disabled and the rest of the app, including demo data, is unaffected. A backfill that runs out of time stops with a "paused" message; run it again to continue.
+Sign in as an admin, open **Admin**, press **Connect GitHub**, install the App on the account and return to the app. Press **Sync repository list**, tick the repositories to track, then **Run backfill**. Repos the App can no longer see show "No access" and cannot be included. Under Settings, the **Scanner tools** table lets you enable or disable each tool (Aikido, Snyk, Wiz Code, SonarQube Cloud, Dependabot) and edit its bot login pattern (a regular expression). Dependabot is marked Unverified and is off by default. Parser rules stay per tool in the stored config (`app_config.tools`) and are not edited in the UI. Without `VITE_GITHUB_SYNC_URL` the Connect button is disabled and the rest of the app, including demo data, is unaffected. Under **AI analysis** (admin only) you choose the model and max tokens, test it, classify replies, generate insights and toggle the scheduled analysis. A backfill that runs out of time stops with a "paused" message; run it again to continue.
 
 ### Multi-tool migration and production backfill
 `migrations/20260104000000_multi_tool.sql` adds `threads.tool` (`not null default 'aikido'`) and `app_config.tools` (jsonb; null means the code defaults, and the legacy `bot_pattern` and `parser_rules` still feed the Aikido tool). The column default already tags every existing production row as `aikido`, so no data migration is needed. To re-derive threads for other tools from comments already stored, run a backfill from the Admin screen.
@@ -202,7 +242,7 @@ The last query confirms that `twoFactorEnabled` exists on `auth."user"`. The app
 
 ## Unverified
 
-Not run in this environment: any deploy, sign-in and MFA in a browser against a real or local backend, seed on a deployed database, the public URL smoke test, dark theme and 360 px layouts in a real browser, and the commands in the Deploy, Create users, Seed and Verify sections. The GitHub sync (see "GitHub sync") ran only against mocked GitHub responses and the local backend: no real GitHub App, SigV4 writes to a deployed backend, SAM deploy, Function URL CORS, real bot login or browser run of the Admin screen with TOTP was done.
+Not run in this environment: any deploy, sign-in and MFA in a browser against a real or local backend, seed on a deployed database, the public URL smoke test, dark theme and 360 px layouts in a real browser, and the commands in the Deploy, Create users, Seed and Verify sections. The GitHub sync (see "GitHub sync") ran only against mocked GitHub responses and the local backend: no real GitHub App, SigV4 writes to a deployed backend, SAM deploy, Function URL CORS, real bot login or browser run of the Admin screen with TOTP was done. For the AI analysis, no live Bedrock call was made (prompts, parsing, retries and errors ran only against mocked responses), model access was not enabled or checked in the console, long-running calls through the Function URL (classify and insights can take minutes) were not exercised, the schedule was never fired, and the Insights, Developers and Admin AI screens were not run in a browser. `sam validate` and `db lint` for the new migration were not run.
 
 ## Pending decision: judge access
 
