@@ -62,7 +62,6 @@ button:disabled { cursor: not-allowed; opacity: 0.55; }
 .sev-info { background: var(--sev-info-soft); color: var(--sev-info-text); }
 .sev-unknown { background: var(--sev-unknown-soft); color: var(--sev-unknown-text); }
 .tool-badge { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.1rem 0.6rem; border-radius: 6px; font-size: 0.78rem; font-weight: 700; white-space: nowrap; }
-.tool-badge::before { content: ''; width: 0.5rem; height: 0.5rem; border-radius: 2px; background: currentColor; }
 .tool-aikido { background: var(--tool-aikido-bg); color: var(--tool-aikido-text); }
 .tool-snyk { background: var(--tool-snyk-bg); color: var(--tool-snyk-text); }
 .tool-wiz { background: var(--tool-wiz-bg); color: var(--tool-wiz-text); }

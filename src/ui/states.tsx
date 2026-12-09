@@ -22,14 +22,17 @@ export function Loading({ label, rows = 6, cards = 0 }: { label: string; rows?: 
     </div>
   );
 }
-export function EmptyState({ message, action }: { message: string; action?: { label: string; onClick: () => void } }) {
+export function EmptyState({ message, hint, action }: { message: string; hint?: string; action?: { label: string; onClick: () => void } }) {
   return (
-    <div className="state-card" role="status">
-      <Icon>
-        <circle cx="11" cy="11" r="7" />
-        <path d="m20 20-3.5-3.5" />
-      </Icon>
+    <div className="state-card state-empty" role="status">
+      <span className="radar" aria-hidden="true">
+        <Icon>
+          <circle cx="11" cy="11" r="7" />
+          <path d="m20 20-3.5-3.5" />
+        </Icon>
+      </span>
       <p className="state-title">{message}</p>
+      {hint ? <p className="state-hint">{hint}</p> : null}
       {action ? <button type="button" onClick={action.onClick}>{action.label}</button> : null}
     </div>
   );

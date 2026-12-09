@@ -10,6 +10,7 @@ import { ThemeProvider } from './ui/theme/ThemeProvider';
 import './styles/tokens.css';
 import './styles/base.css';
 import './styles/components.css';
+import './styles/explorer.css';
 export default function App() {
   const route = useRoute();
   // The GitHub App Setup URL is the site root, so the install return lands outside the hash routes.

@@ -4,13 +4,38 @@ import { useDataSource } from '../data/DataProvider';
 import { ExportButton } from './ExportButton';
 import { FilterBar, type FilterOptions } from './FilterBar';
 import { listHref, navigate } from './router';
-import { ThreadList } from './ThreadList';
+import { KpiStrip } from './KpiStrip';
+import { CardsIcon, TableIcon } from './icons';
+import { ThreadList, type ViewMode } from './ThreadList';
 import { useAsync } from './useAsync';
 const PAGE_SIZE = 25;
+const VIEW_KEY = 'findingtrail.explorer.view';
+function loadView(): ViewMode {
+  try {
+    return window.localStorage.getItem(VIEW_KEY) === 'table' ? 'table' : 'cards';
+  } catch {
+    return 'cards';
+  }
+}
 const uniq = (xs: string[]) => [...new Set(xs)].sort();
 export function Explorer({ filters }: { filters: ThreadFilters }) {
   const source = useDataSource();
   const key = JSON.stringify(filters);
+  const [view, setViewState] = useState<ViewMode>(loadView);
+  const setView = (v: ViewMode) => {
+    setViewState(v);
+    try {
+      window.localStorage.setItem(VIEW_KEY, v);
+    } catch {
+      /* storage unavailable: the choice just is not remembered */
+    }
+  };
+  const change = (f: ThreadFilters) => navigate(listHref(f), true);
+  const patch = (p: Partial<ThreadFilters>) => {
+    const next = { ...filters, ...p };
+    for (const k of Object.keys(next) as (keyof ThreadFilters)[]) if (next[k] === undefined) delete next[k];
+    change(next);
+  };
   const [pageState, setPageState] = useState({ key, page: 0 });
   const page = pageState.key === key ? pageState.page : 0;
   const options = useAsync(async () => {
@@ -30,14 +55,22 @@ export function Explorer({ filters }: { filters: ThreadFilters }) {
     <section aria-labelledby="explorer-title">
       <div className="page-head">
         <h2 id="explorer-title">Thread explorer</h2>
-        <ExportButton filters={filters} />
+        <div className="page-tools">
+          <div className="view-toggle" role="group" aria-label="View">
+            <button type="button" aria-pressed={view === 'cards'} onClick={() => setView('cards')}><CardsIcon /> Cards</button>
+            <button type="button" aria-pressed={view === 'table'} onClick={() => setView('table')}><TableIcon /> Table</button>
+          </div>
+          <ExportButton filters={filters} />
+        </div>
       </div>
-      <FilterBar filters={filters} options={opts} onChange={(f) => navigate(listHref(f), true)} />
+      <KpiStrip filters={filters} onChange={patch} />
+      <FilterBar filters={filters} options={opts} onChange={change} />
       <ThreadList
         state={list.state}
         retry={list.retry}
         onClear={() => navigate(listHref({}), true)}
         filters={filters}
+        view={view}
         onPage={(p) => setPageState({ key, page: p })}
       />
     </section>

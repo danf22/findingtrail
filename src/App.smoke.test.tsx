@@ -20,7 +20,7 @@ describe('end-to-end smoke in demo mode (no credentials)', () => {
     expect(screen.getByText('Demo mode: synthetic data')).toBeInTheDocument();
 
     // Filter
-    await userEvent.selectOptions(screen.getByLabelText('Severity'), 'critical');
+    await userEvent.click(within(screen.getByRole('group', { name: 'Severity' })).getByRole('button', { name: 'Critical' }));
     const crit = demoRows.filter((r) => r.thread.severity === 'critical').length;
     expect(await screen.findByText(`${crit} threads`)).toBeInTheDocument();
 

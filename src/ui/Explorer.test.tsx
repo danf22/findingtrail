@@ -1,25 +1,28 @@
 // @vitest-environment jsdom
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { applyFilters, type ThreadRow } from '@findingtrail/domain';
 import { createDemoSource } from '../data/demoSource';
 import { demoRows, renderApp, setupUi, sourceFromRows } from './testUtils';
 setupUi();
 const bodyRows = (n = 1) => within(screen.getAllByRole('table')[0]).getAllByRole('row').slice(n);
+const quick = (group: string, name: string) => within(screen.getByRole('group', { name: group })).getByRole('button', { name });
+const cardItems = () => within(screen.getByRole('list', { name: 'Threads' })).getAllByRole('listitem');
 describe('Explorer', () => {
   it('shows the demo mode banner, the paginated list and the total', async () => {
     renderApp(createDemoSource());
     expect(await screen.findByText(`${demoRows.length} threads`)).toBeInTheDocument();
     expect(screen.getByText('Demo mode: synthetic data')).toBeInTheDocument();
-    expect(bodyRows()).toHaveLength(25);
+    expect(cardItems()).toHaveLength(25);
     await userEvent.click(screen.getByRole('button', { name: 'Next' }));
     expect(await screen.findByText(/Page 2 of/)).toBeInTheDocument();
   });
   it('filtering by severity reduces the rows', async () => {
     renderApp(createDemoSource());
     await screen.findByText(`${demoRows.length} threads`);
-    await userEvent.selectOptions(screen.getByLabelText('Severity'), 'critical');
+    await userEvent.click(quick('Severity', 'Critical'));
+    expect(quick('Severity', 'Critical')).toHaveAttribute('aria-pressed', 'true');
     const expected = demoRows.filter((r) => r.thread.severity === 'critical').length;
     expect(await screen.findByText(`${expected} threads`)).toBeInTheDocument();
     expect(window.location.hash).toContain('severity=critical');
@@ -28,7 +31,7 @@ describe('Explorer', () => {
     renderApp(createDemoSource());
     await screen.findByText(`${demoRows.length} threads`);
     expect(screen.getAllByText('Aikido', { selector: '.tool-badge' }).length).toBeGreaterThan(0);
-    await userEvent.selectOptions(screen.getByLabelText('Tool'), 'aikido');
+    await userEvent.click(quick('Tool', 'Aikido'));
     expect(window.location.hash).toContain('tool=aikido');
     expect(screen.getByText('Tool: Aikido')).toBeInTheDocument();
   });
@@ -44,7 +47,8 @@ describe('Explorer', () => {
     renderApp(createDemoSource(), '#/?resolved=0&severity=high');
     const expected = applyFilters(demoRows, { resolved: false, severity: 'high' }).length;
     expect(await screen.findByText(`${expected} threads`)).toBeInTheDocument();
-    expect(screen.getByLabelText('Severity')).toHaveValue('high');
+    expect(quick('Severity', 'High')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByText('Severity: High')).toBeInTheDocument();
   });
   it('shows the loading state', async () => {
     const never = sourceFromRows(demoRows, { listThreadRows: () => new Promise(() => {}) });
@@ -66,7 +70,103 @@ describe('Explorer', () => {
     expect(await screen.findByRole('heading', { level: 2, name: /PR #/ })).toBeInTheDocument();
     expect(screen.getByRole('list', { name: 'Conversation' })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('link', { name: /Back to list/ }));
-    await waitFor(() => expect(screen.getByLabelText('Severity')).toHaveValue('critical'));
+    await waitFor(() => expect(quick('Severity', 'Critical')).toHaveAttribute('aria-pressed', 'true'));
+  });
+
+  it('removes one active filter chip and clears all', async () => {
+    renderApp(createDemoSource(), '#/?severity=high&resolved=0');
+    await screen.findByRole('group', { name: 'Active filters' });
+    await userEvent.click(screen.getByRole('button', { name: 'Remove filter Severity: High' }));
+    expect(window.location.hash).not.toContain('severity');
+    expect(window.location.hash).toContain('resolved=0');
+    await userEvent.click(screen.getByRole('button', { name: 'Clear all' }));
+    expect(screen.queryByRole('group', { name: 'Active filters' })).toBeNull();
+  });
+
+  it('the More filters panel applies the secondary filters and counts them', async () => {
+    renderApp(createDemoSource());
+    await screen.findByText(`${demoRows.length} threads`);
+    const toggle = screen.getByRole('button', { name: /More filters/ });
+    expect(screen.queryByRole('region', { name: 'More filters' })).toBeNull();
+    await userEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    await userEvent.selectOptions(await screen.findByLabelText('PR state'), 'merged');
+    expect(window.location.hash).toContain('prState=merged');
+    expect(await screen.findByRole('button', { name: /More filters\s*1/ })).toBeInTheDocument();
+    await userEvent.keyboard('{Escape}');
+    expect(screen.queryByRole('region', { name: 'More filters' })).toBeNull();
+  });
+});
+
+describe('KPI strip', () => {
+  it('shows live figures and the severity distribution for the filters', async () => {
+    renderApp(createDemoSource());
+    const kpis = await screen.findByRole('region', { name: /Key figures/ });
+    const crit = demoRows.filter((r) => r.thread.severity === 'critical').length;
+    await waitFor(() => expect(within(kpis).getByRole('button', { name: `Critical: ${crit}` })).toBeInTheDocument());
+    expect(within(kpis).getByText(String(demoRows.length))).toBeInTheDocument();
+  });
+
+  it('clicking a KPI or a distribution segment applies the filter', async () => {
+    renderApp(createDemoSource());
+    const kpis = await screen.findByRole('region', { name: /Key figures/ });
+    await userEvent.click(await within(kpis).findByRole('button', { name: /^Open/ }));
+    expect(window.location.hash).toContain('resolved=0');
+    const open = applyFilters(demoRows, { resolved: false }).length;
+    expect(await screen.findByText(`${open} threads`)).toBeInTheDocument();
+    const crit = applyFilters(demoRows, { resolved: false, severity: 'critical' }).length;
+    await userEvent.click(within(kpis).getByRole('button', { name: /^Critical: \d+$/ }));
+    expect(window.location.hash).toContain('severity=critical');
+    expect(await screen.findByText(`${crit} threads`)).toBeInTheDocument();
+    await userEvent.click(within(kpis).getByRole('button', { name: /^With dev reply/ }));
+    expect(window.location.hash).toContain('hasDevReply=1');
+  });
+});
+
+describe('View toggle and keyboard navigation', () => {
+  beforeEach(() => window.localStorage.clear());
+
+  it('switches between cards and the dense table and remembers the choice', async () => {
+    const { unmount } = renderApp(createDemoSource());
+    await screen.findByText(`${demoRows.length} threads`);
+    expect(screen.queryByRole('table')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Table' }));
+    expect(bodyRows()).toHaveLength(25);
+    expect(screen.getByRole('button', { name: 'Table' })).toHaveAttribute('aria-pressed', 'true');
+    unmount();
+    renderApp(createDemoSource());
+    await screen.findByText(`${demoRows.length} threads`);
+    expect(screen.getByRole('table')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Cards' }));
+    expect(screen.queryByRole('table')).toBeNull();
+  });
+
+  it('cards show owner/name, accessible status labels and a GitHub link', async () => {
+    renderApp(createDemoSource());
+    await screen.findByText(`${demoRows.length} threads`);
+    const first = cardItems()[0];
+    expect(within(first).getByText(/^Status: /)).toBeInTheDocument();
+    expect(within(first).getByText(/^Dev reply: /)).toBeInTheDocument();
+    const gh = within(first).getByRole('link', { name: /Open on GitHub/ });
+    expect(gh).toHaveAttribute('rel', 'noopener noreferrer');
+  });
+
+  it.each(['Cards', 'Table'])('arrow keys move focus between threads and Enter opens one (%s)', async (view) => {
+    renderApp(createDemoSource());
+    await screen.findByText(`${demoRows.length} threads`);
+    await userEvent.click(screen.getByRole('button', { name: view }));
+    const links = screen.getAllByRole('link', { name: /Open thread/ });
+    links[0].focus();
+    await userEvent.keyboard('{ArrowDown}');
+    expect(links[1]).toHaveFocus();
+    await userEvent.keyboard('{ArrowDown}{ArrowUp}');
+    expect(links[1]).toHaveFocus();
+    await userEvent.keyboard('{End}');
+    expect(links[links.length - 1]).toHaveFocus();
+    await userEvent.keyboard('{Home}');
+    expect(links[0]).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    expect(await screen.findByRole('heading', { level: 2, name: /PR #/ })).toBeInTheDocument();
   });
 });
 describe('Detail', () => {
