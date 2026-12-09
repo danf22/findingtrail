@@ -1,0 +1,54 @@
+export type ChatRole = 'user' | 'assistant';
+
+export const CHAT_TOOL_NAMES = [
+  'get_metrics_summary',
+  'search_threads',
+  'get_thread',
+  'get_tool_aggregates',
+  'get_developer_tracking',
+  'get_latest_insights',
+  'get_app_help',
+  'make_app_link',
+] as const;
+export type ChatToolName = (typeof CHAT_TOOL_NAMES)[number];
+export const isChatToolName = (v: unknown): v is ChatToolName => typeof v === 'string' && (CHAT_TOOL_NAMES as readonly string[]).includes(v);
+
+export const MAX_CHAT_MESSAGE_CHARS = 2000;
+
+export interface ChatQuota {
+  used: number;
+  limit: number;
+}
+
+export interface ChatUsage {
+  inputTokens: number;
+  outputTokens: number;
+  toolCalls: number;
+}
+
+/**
+ * One event per line of the NDJSON body of `POST /chat/message`.
+ * Order: `meta`, then any number of `tool` and `delta`, then `followups` (optional) and `done`; or `error` at any point.
+ */
+export type ChatEvent =
+  | { type: 'meta'; conversationId: string; quota: ChatQuota }
+  | { type: 'tool'; name: string }
+  | { type: 'delta'; text: string }
+  | { type: 'followups'; items: string[] }
+  | { type: 'done'; messageId: string; usage: ChatUsage; quota: ChatQuota }
+  | { type: 'error'; code: ChatErrorCode };
+
+export type ChatErrorCode =
+  | 'model_access_denied'
+  | 'throttled'
+  | 'model_error'
+  | 'invalid_tool_use'
+  | 'turn_limit'
+  | 'internal_error';
+
+/** Body of the 4xx/5xx answers sent before streaming starts. */
+export interface ChatErrorBody {
+  error: 'unauthorized' | 'invalid_request' | 'not_found' | 'method_not_allowed' | 'quota_exceeded' | 'ai_unavailable' | 'internal_error';
+  used?: number;
+  limit?: number;
+}
