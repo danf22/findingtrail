@@ -23,3 +23,4 @@ export * from './chat/tools';
 export * from './chat/execute';
 export * from './chat/prompt';
 export * from './chat/suggestions';
+export * from './chat/demo';

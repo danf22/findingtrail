@@ -1,5 +1,8 @@
 import {
   clampMaxTokens,
+  DEFAULT_CHAT_DAILY_LIMIT,
+  MAX_CHAT_DAILY_LIMIT,
+  MIN_CHAT_DAILY_LIMIT,
   isParserRules,
   mapClassification,
   mapComment,
@@ -11,6 +14,7 @@ import {
 import type { InsightsReport, InsightsRun, MetricsSnapshot, ReplyClassification, RowComment, ThreadRow } from '@findingtrail/domain';
 
 export { mapThread, mapPullRequest, mapComment };
+import { createChatApi } from './chatClient';
 import { createDataSource } from './createDataSource';
 import { isExpiredSessionError, notifySessionExpired } from './sessionExpired';
 import type { AdminApi, AiSettings, DataSource, RepoSetting, SyncRunInfo } from './types';
@@ -27,13 +31,15 @@ export interface QueryLike extends PromiseLike<Result<Rec[]>> {
 }
 /** Subset of the `createClient()` client from @aws-amplifygen3/backend-client-js used by the app; allows injecting a fake. */
 export interface BackendClientLike {
-  from(table: string): { select(columns: string): QueryLike; update(values: Rec): QueryLike };
+  from(table: string): { select(columns: string): QueryLike; update(values: Rec): QueryLike; delete(): QueryLike };
   rpc(fn: string, args?: Rec): PromiseLike<Result<unknown>>;
 }
 /** Where the admin UI reaches the github-sync Lambda. */
 export interface SyncEndpoint {
   /** Function URL (build-time `VITE_GITHUB_SYNC_URL`); empty when none was deployed. */
   url: string;
+  /** Function URL of the streaming chat Lambda (build-time `VITE_CHAT_URL`); empty or missing when none was deployed. */
+  chatUrl?: string;
   /** The signed-in user's access token, or null without a session. */
   getToken(): Promise<string | null>;
 }
@@ -300,6 +306,26 @@ function createAdminApi(client: BackendClientLike, sync: SyncEndpoint): AdminApi
       if (isExpiredSessionError(error)) notifySessionExpired();
       if (error) throw new Error(SAVE_ERROR);
     },
+    async getChatLimit() {
+      const c = await config();
+      const n = Number(c.chat_daily_limit);
+      return Number.isInteger(n) && n >= MIN_CHAT_DAILY_LIMIT && n <= MAX_CHAT_DAILY_LIMIT ? n : DEFAULT_CHAT_DAILY_LIMIT;
+    },
+    setChatLimit: (limit) =>
+      updateRow(client, 'app_config', { chat_daily_limit: Math.min(MAX_CHAT_DAILY_LIMIT, Math.max(MIN_CHAT_DAILY_LIMIT, Math.round(limit))) }, 'id', 'singleton'),
+    async getChatUsage() {
+      const { data, error } = await client.rpc('chat_usage_admin');
+      if (isExpiredSessionError(error)) notifySessionExpired();
+      if (error || data === null || data === undefined) throw new Error(LOAD_ERROR);
+      const v = json<unknown>(Array.isArray(data) ? data[0] : data, {});
+      const r = isObject(v) ? v : {};
+      return {
+        messagesToday: Number(r.messages_today ?? 0),
+        usersToday: Number(r.users_today ?? 0),
+        inputTokens30d: Number(r.input_tokens_30d ?? 0),
+        outputTokens30d: Number(r.output_tokens_30d ?? 0),
+      };
+    },
     async listSyncRuns() {
       const { data, error } = await client.from('sync_runs').select('*').order('started_at', { ascending: false }).range(0, 49);
       if (error || !data) loadFailed(error);
@@ -312,9 +338,11 @@ function createAdminApi(client: BackendClientLike, sync: SyncEndpoint): AdminApi
 
 /** Source backed by the Amplify backend data API (PostgREST). Not tested against a deployed backend. */
 export function createBackendSource(client: BackendClientLike, sync?: SyncEndpoint): DataSource {
+  const endpoint = sync ?? { url: '', getToken: async () => null };
   return createDataSource({
     mode: 'amplify',
-    admin: createAdminApi(client, sync ?? { url: '', getToken: async () => null }),
+    admin: createAdminApi(client, endpoint),
+    ...(endpoint.chatUrl ? { chat: createChatApi(client, endpoint) } : {}),
     async loadRepoSources() {
       return (await listAll(client, 'repos', ['full_name'])).map((r) => ({ fullName: str(r.full_name), source: str(r.source, 'github') }));
     },

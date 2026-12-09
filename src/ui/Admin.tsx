@@ -6,6 +6,8 @@ import {
   AI_MODELS,
   clampMaxTokens,
   DEMO_MODEL_ID,
+  MAX_CHAT_DAILY_LIMIT,
+  MIN_CHAT_DAILY_LIMIT,
   MAX_AI_MAX_TOKENS,
   MIN_AI_MAX_TOKENS,
   type ToolConfig,
@@ -72,6 +74,9 @@ function AdminPanel({ api }: { api: AdminApi }) {
       </Section>
       <Section title="AI analysis">
         <AiSection api={api} />
+      </Section>
+      <Section title="Assistant">
+        <AssistantSection api={api} />
       </Section>
     </div>
   );
@@ -512,6 +517,61 @@ function AiSection({ api }: { api: AdminApi }) {
             ))}
           </tbody>
         </table>
+      ) : null}
+    </>
+  );
+}
+function AssistantSection({ api }: { api: AdminApi }) {
+  const [version, setVersion] = useState(0);
+  const limit = useAsync(() => api.getChatLimit(), `chat-limit:${version}`);
+  const usage = useAsync(() => api.getChatUsage(), `chat-usage:${version}`);
+  const [edit, setEdit] = useState<number | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
+  if (limit.state.status === 'loading') return <Loading label="Loading assistant settings" rows={1} />;
+  if (limit.state.status === 'error') return <ErrorState message="Could not load the assistant settings." retry={limit.retry} />;
+  const value = edit ?? limit.state.data;
+  const valid = Number.isInteger(value) && value >= MIN_CHAT_DAILY_LIMIT && value <= MAX_CHAT_DAILY_LIMIT;
+  async function save() {
+    setBusy(true);
+    setNotice(null);
+    try {
+      await api.setChatLimit(value);
+      setEdit(null);
+      setNotice({ ok: true, text: 'Assistant limit saved.' });
+      setVersion((v) => v + 1);
+    } catch (e) {
+      setNotice({ ok: false, text: message(e) });
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <>
+      <p className="panel-note">Every signed-in user can chat with the assistant. The limit counts questions per user per UTC day; failed answers do not count.</p>
+      <div className="admin-field">
+        <label htmlFor="chat-limit">Messages per user per day</label>
+        <input
+          id="chat-limit"
+          type="number"
+          min={MIN_CHAT_DAILY_LIMIT}
+          max={MAX_CHAT_DAILY_LIMIT}
+          value={Number.isFinite(value) ? value : ''}
+          aria-invalid={!valid}
+          onChange={(e) => setEdit(e.target.value === '' ? NaN : Number(e.target.value))}
+        />
+        {!valid ? <p role="alert" className="status-error">Enter a whole number from {MIN_CHAT_DAILY_LIMIT} to {MAX_CHAT_DAILY_LIMIT}.</p> : null}
+      </div>
+      <p className="admin-actions">
+        <button type="button" className="btn-primary" onClick={() => void save()} disabled={busy || !valid}>{busy ? 'Saving…' : 'Save assistant limit'}</button>
+      </p>
+      {notice ? <p role={notice.ok ? 'status' : 'alert'} className={notice.ok ? 'status-ok' : 'status-error'}>{notice.text}</p> : null}
+      {usage.state.status === 'ready' ? (
+        <p className="panel-note" data-testid="chat-admin-usage">
+          Today: {usage.state.data.messagesToday} messages from {usage.state.data.usersToday} users. Last 30 days: {usage.state.data.inputTokens30d} tokens in, {usage.state.data.outputTokens30d} tokens out.
+        </p>
+      ) : usage.state.status === 'error' ? (
+        <p className="panel-note">Usage is not available right now.</p>
       ) : null}
     </>
   );

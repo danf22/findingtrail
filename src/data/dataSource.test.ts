@@ -349,3 +349,101 @@ describe('AI data (demo source)', () => {
     expect(after.classification).toMatchObject({ label: 'question', source: 'admin', confidence: 1 });
   });
 });
+
+describe('chat API (backend source)', () => {
+  const sse = (lines: object[]) => lines.map((l) => JSON.stringify(l)).join('\n') + '\n';
+  const make = (chatUrl = 'https://chat.example') => {
+    const fake = fakeBackendClient(ds);
+    const source = createBackendSource(fake.client, { url: '', chatUrl, getToken: async () => 'tok' });
+    return { fake, source };
+  };
+  const body = (text: string, chunkSize = 7) => {
+    const bytes = new TextEncoder().encode(text);
+    let i = 0;
+    return new ReadableStream<Uint8Array>({
+      pull(c) {
+        if (i >= bytes.length) return c.close();
+        c.enqueue(bytes.slice(i, (i += chunkSize)));
+      },
+    });
+  };
+  afterEach(() => vi.unstubAllGlobals());
+  it('is absent without a chat URL', () => {
+    expect(make('').source.chat).toBeUndefined();
+    expect(make().source.chat).toBeDefined();
+  });
+  it('reads usage, conversations and messages, and deletes a conversation', async () => {
+    const { fake, source } = make();
+    fake.tables.chat_conversations.push({ id: 'c1', title: 'Hello', created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z' });
+    fake.tables.chat_messages.push({ id: 'm1', conversation_id: 'c1', role: 'user', content: 'hi', created_at: '2026-01-01T00:00:00Z' });
+    expect(await source.chat!.getUsage()).toEqual({ used: 3, limit: 30 });
+    expect(await source.chat!.listConversations()).toEqual([{ id: 'c1', title: 'Hello', createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z' }]);
+    expect(await source.chat!.getMessages('c1')).toEqual([{ id: 'm1', role: 'user', content: 'hi', createdAt: '2026-01-01T00:00:00Z' }]);
+    await source.chat!.deleteConversation('c1');
+    expect(fake.deletes).toEqual([{ table: 'chat_conversations', eqs: [['id', 'c1']] }]);
+  });
+  it('streams NDJSON events across chunk boundaries with the bearer token', async () => {
+    const { source } = make();
+    const text = sse([
+      { type: 'meta', conversationId: 'c1', quota: { used: 1, limit: 30 } },
+      { type: 'tool', name: 'get_metrics_summary' },
+      { type: 'delta', text: 'Hel' },
+      { type: 'delta', text: 'lo' },
+      { type: 'followups', items: ['a', 'b'] },
+      { type: 'done', messageId: 'm2', usage: { inputTokens: 1, outputTokens: 2, toolCalls: 1 }, quota: { used: 1, limit: 30 } },
+    ]);
+    const fetchMock = vi.fn(async () => new Response(body(text), { status: 200, headers: { 'content-type': 'application/x-ndjson' } }));
+    vi.stubGlobal('fetch', fetchMock);
+    const events: string[] = [];
+    await source.chat!.sendMessage({ text: 'hi' }, (e) => events.push(e.type === 'delta' ? `delta:${e.text}` : e.type));
+    expect(events).toEqual(['meta', 'tool', 'delta:Hel', 'delta:lo', 'followups', 'done']);
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe('https://chat.example/chat/message');
+    expect(init.headers).toMatchObject({ authorization: 'Bearer tok' });
+    expect(JSON.parse(init.body as string)).toEqual({ message: 'hi' });
+  });
+  it('maps quota, availability and failure statuses to fixed messages', async () => {
+    const { source } = make();
+    const send = () => source.chat!.sendMessage({ text: 'hi' }, () => {});
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ error: 'quota_exceeded', used: 30, limit: 30 }), { status: 429 })));
+    await expect(send()).rejects.toThrow("You reached today's limit of 30 messages. It resets at 00:00 UTC.");
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('{"error":"ai_unavailable"}', { status: 503 })));
+    await expect(send()).rejects.toThrow('The assistant is not available in this deployment.');
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('secret server text', { status: 500 })));
+    await expect(send()).rejects.toThrow('The assistant could not answer. Try again.');
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(body(sse([{ type: 'meta', conversationId: 'c', quota: { used: 1, limit: 30 } }])), { status: 200 })));
+    await expect(send()).rejects.toThrow('The answer was interrupted. Try again.');
+  });
+  it('reads the admin limit and usage and clamps the saved limit', async () => {
+    const fake = fakeBackendClient(ds);
+    const admin = createBackendSource(fake.client).admin!;
+    expect(await admin.getChatLimit()).toBe(30);
+    expect(await admin.getChatUsage()).toEqual({ messagesToday: 5, usersToday: 2, inputTokens30d: 1200, outputTokens30d: 340 });
+    await admin.setChatLimit(9999);
+    expect(fake.updates.at(-1)?.values).toEqual({ chat_daily_limit: 500 });
+  });
+});
+describe('chat API (demo source)', () => {
+  it('streams a labelled sample answer, counts usage and enforces the limit', async () => {
+    const s = createDemoSource();
+    expect(s.chat!.sample).toBe(true);
+    const events: string[] = [];
+    let text = '';
+    await s.chat!.sendMessage({ text: 'Which critical findings were merged and are still unresolved?' }, (e) => {
+      events.push(e.type);
+      if (e.type === 'delta') text += e.text;
+    });
+    expect(events[0]).toBe('meta');
+    expect(events.at(-1)).toBe('done');
+    expect(text).toMatch(/critical findings were merged/);
+    expect(await s.chat!.getUsage()).toEqual({ used: 1, limit: 30 });
+    const [conv] = await s.chat!.listConversations();
+    const messages = await s.chat!.getMessages(conv.id);
+    expect(messages.map((m) => m.role)).toEqual(['user', 'assistant']);
+    expect(messages[1].sample).toBe(true);
+    await s.admin!.setChatLimit(1);
+    await expect(s.chat!.sendMessage({ text: 'again' }, () => {})).rejects.toThrow("You reached today's limit of 1 messages.");
+    await s.chat!.deleteConversation(conv.id);
+    expect(await s.chat!.listConversations()).toEqual([]);
+  });
+});

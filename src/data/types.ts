@@ -1,4 +1,4 @@
-import type { InsightsRun, MetricsSnapshot, ReplyLabel, ThreadFilters, ThreadRow, ToolConfig } from '@findingtrail/domain';
+import type { ChatEvent, ChatQuota, InsightsRun, MetricsSnapshot, ReplyLabel, ThreadFilters, ThreadRow, ToolConfig } from '@findingtrail/domain';
 export type DataMode = 'demo' | 'amplify';
 export interface PageRequest {
   /** Base 0. */
@@ -90,6 +90,44 @@ export interface InsightsScope {
 export interface GenerateResult {
   status: 'succeeded' | 'partial';
 }
+export interface ChatConversation {
+  id: string;
+  title: string;
+  createdAt: string;
+  updatedAt: string;
+}
+export interface ChatMessage {
+  id: string;
+  role: 'user' | 'assistant';
+  content: string;
+  createdAt: string;
+  /** true for demo-mode answers: templated from sample data, no model call. */
+  sample?: boolean;
+}
+export interface ChatSendInput {
+  conversationId?: string;
+  text: string;
+}
+/** Chat assistant for any signed-in user. Rows are read under RLS; sending streams NDJSON events from the chat Lambda. */
+export interface ChatApi {
+  /** true when answers are templated sample answers (demo mode). */
+  readonly sample: boolean;
+  listConversations(): Promise<ChatConversation[]>;
+  getMessages(conversationId: string): Promise<ChatMessage[]>;
+  deleteConversation(id: string): Promise<void>;
+  getUsage(): Promise<ChatQuota>;
+  /**
+   * Sends one question and reports events as they arrive. Resolves after `done` or `error`.
+   * Rejects with a short user-facing message on request failures; rejects with an AbortError when `signal` aborts.
+   */
+  sendMessage(input: ChatSendInput, onEvent: (event: ChatEvent) => void, signal?: AbortSignal): Promise<void>;
+}
+export interface ChatAdminUsage {
+  messagesToday: number;
+  usersToday: number;
+  inputTokens30d: number;
+  outputTokens30d: number;
+}
 /** Admin capabilities. Only the signed-in admin UI calls them; the Lambda and RLS enforce it again. */
 export interface AdminApi {
   listRepoSettings(): Promise<RepoSetting[]>;
@@ -114,12 +152,18 @@ export interface AdminApi {
   generateInsights(scope: InsightsScope): Promise<GenerateResult>;
   classifyReplies(): Promise<ClassifyResult>;
   correctClassification(threadId: string, label: ReplyLabel): Promise<void>;
+  /** Assistant messages allowed per user per UTC day. */
+  getChatLimit(): Promise<number>;
+  setChatLimit(limit: number): Promise<void>;
+  getChatUsage(): Promise<ChatAdminUsage>;
 }
 /** Single contract used by the UI and the tests; implemented by demoSource and postgrestSource. */
 export interface DataSource {
   readonly mode: DataMode;
   /** Present when the source supports admin actions. */
   readonly admin?: AdminApi;
+  /** Present when the chat assistant is available (demo mode, or a backend with a chat URL). */
+  readonly chat?: ChatApi;
   listRepos(): Promise<string[]>;
   listThreadRows(filters: ThreadFilters, page: PageRequest): Promise<Page<ThreadRow>>;
   /** All rows matching the filters (dashboard and export). */

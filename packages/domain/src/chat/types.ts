@@ -14,6 +14,10 @@ export type ChatToolName = (typeof CHAT_TOOL_NAMES)[number];
 export const isChatToolName = (v: unknown): v is ChatToolName => typeof v === 'string' && (CHAT_TOOL_NAMES as readonly string[]).includes(v);
 
 export const MAX_CHAT_MESSAGE_CHARS = 2000;
+/** Bounds of `app_config.chat_daily_limit` (messages per user per UTC day) and its default. */
+export const MIN_CHAT_DAILY_LIMIT = 1;
+export const MAX_CHAT_DAILY_LIMIT = 500;
+export const DEFAULT_CHAT_DAILY_LIMIT = 30;
 
 export interface ChatQuota {
   used: number;

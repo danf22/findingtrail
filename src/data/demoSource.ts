@@ -1,5 +1,9 @@
 import {
   DEFAULT_AI_MAX_TOKENS,
+  DEFAULT_CHAT_DAILY_LIMIT,
+  MAX_CHAT_DAILY_LIMIT,
+  MIN_CHAT_DAILY_LIMIT,
+  demoChatReply,
   DEFAULT_AI_MODEL_ID,
   DEMO_MODEL_ID,
   buildDemoReport,
@@ -16,18 +20,85 @@ import {
   type ReplyClassification,
   type ThreadRow,
 } from '@findingtrail/domain';
+import { quotaMessage } from './chatClient';
 import { createDataSource } from './createDataSource';
-import type { AdminApi, AiSettings, DataSource, RepoSetting } from './types';
+import type { AdminApi, AiSettings, ChatApi, ChatConversation, ChatMessage, DataSource, RepoSetting } from './types';
 
 interface DemoAi {
   classes: Map<string, ReplyClassification>;
   runs: InsightsRun[];
   rows(): ThreadRow[];
 }
+interface DemoChatState {
+  limit: number;
+  used: number;
+}
+const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+const abortError = () => new DOMException('Aborted', 'AbortError');
+/** Splits an answer into small pieces so the demo streams like the live assistant. */
+function chunks(text: string, size = 24): string[] {
+  const out: string[] = [];
+  for (let i = 0; i < text.length; i += size) out.push(text.slice(i, i + size));
+  return out;
+}
+/** In-memory assistant: deterministic templated answers over the demo rows. No model is called. */
+function createDemoChat(rows: () => ThreadRow[], state: DemoChatState): ChatApi {
+  const conversations: (ChatConversation & { messages: ChatMessage[] })[] = [];
+  let counter = 0;
+  const nextId = (kind: string) => `demo-${kind}-${++counter}`;
+  return {
+    sample: true,
+    async listConversations() {
+      return conversations
+        .map(({ messages: _m, ...c }) => ({ ...c }))
+        .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt) || b.id.localeCompare(a.id));
+    },
+    async getMessages(id) {
+      return (conversations.find((c) => c.id === id)?.messages ?? []).map((m) => ({ ...m }));
+    },
+    async deleteConversation(id) {
+      const i = conversations.findIndex((c) => c.id === id);
+      if (i >= 0) conversations.splice(i, 1);
+    },
+    async getUsage() {
+      return { used: state.used, limit: state.limit };
+    },
+    async sendMessage(input, onEvent, signal) {
+      if (signal?.aborted) throw abortError();
+      if (state.used >= state.limit) throw new Error(quotaMessage(state.limit));
+      const now = new Date();
+      let conv = conversations.find((c) => c.id === input.conversationId);
+      if (!conv) {
+        conv = { id: nextId('conv'), title: input.text.slice(0, 60), createdAt: now.toISOString(), updatedAt: now.toISOString(), messages: [] };
+        conversations.push(conv);
+      }
+      state.used += 1;
+      conv.messages.push({ id: nextId('msg'), role: 'user', content: input.text, createdAt: now.toISOString() });
+      onEvent({ type: 'meta', conversationId: conv.id, quota: { used: state.used, limit: state.limit } });
+      const reply = demoChatReply(input.text, rows(), now);
+      for (const name of reply.tools) {
+        await sleep(10);
+        if (signal?.aborted) throw abortError();
+        onEvent({ type: 'tool', name });
+      }
+      for (const text of chunks(reply.answer)) {
+        await sleep(8);
+        if (signal?.aborted) throw abortError();
+        onEvent({ type: 'delta', text });
+      }
+      const id = nextId('msg');
+      const done = new Date().toISOString();
+      conv.messages.push({ id, role: 'assistant', content: reply.answer, createdAt: done, sample: true });
+      conv.updatedAt = done;
+      if (reply.followUps.length) onEvent({ type: 'followups', items: reply.followUps });
+      onEvent({ type: 'done', messageId: id, usage: { inputTokens: 0, outputTokens: 0, toolCalls: reply.tools.length }, quota: { used: state.used, limit: state.limit } });
+    },
+  };
+}
 const CONNECT_DISABLED = 'Connecting GitHub is disabled in demo mode.';
 
 /** In-memory admin API over the synthetic repos. GitHub connection is unavailable. */
-function createDemoAdmin(repos: RepoSetting[], ai: DemoAi): AdminApi {
+function createDemoAdmin(repos: RepoSetting[], ai: DemoAi, chat: DemoChatState): AdminApi {
   const settings = { tools: resolveTools(null), demoMode: true };
   let aiSettings: AiSettings = { modelId: DEFAULT_AI_MODEL_ID, maxTokens: DEFAULT_AI_MAX_TOKENS, scheduleEnabled: false };
   return {
@@ -118,6 +189,16 @@ function createDemoAdmin(repos: RepoSetting[], ai: DemoAi): AdminApi {
     async listSyncRuns() {
       return [];
     },
+    async getChatLimit() {
+      return chat.limit;
+    },
+    async setChatLimit(limit) {
+      chat.limit = Math.min(MAX_CHAT_DAILY_LIMIT, Math.max(MIN_CHAT_DAILY_LIMIT, Math.round(limit)));
+    },
+    // Sample numbers: nothing is measured in demo mode.
+    async getChatUsage() {
+      return { messagesToday: chat.used, usersToday: chat.used > 0 ? 1 : 0, inputTokens30d: 0, outputTokens30d: 0 };
+    },
   };
 }
 
@@ -137,12 +218,14 @@ export function createDemoSource(options: DemoOptions = {}): DataSource {
     syncState: 'done',
     lastError: null,
   }));
+  const chat: DemoChatState = { limit: DEFAULT_CHAT_DAILY_LIMIT, used: 0 };
   return createDataSource({
     mode: 'demo',
+    chat: createDemoChat(() => ai.rows(), chat),
     loadRows: async () => ai.rows(),
     loadInsightsRuns: async () => ai.runs.map((r) => ({ ...r })),
     loadSnapshots: async () => [],
     loadAppConfig: async () => ({ demoMode: true }),
-    admin: createDemoAdmin(repos, ai),
+    admin: createDemoAdmin(repos, ai, chat),
   });
 }

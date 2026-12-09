@@ -49,6 +49,9 @@ function fakeAdmin(repos: RepoSetting[], over: Partial<AdminApi> = {}) {
     generateInsights: vi.fn(async () => ({ status: 'succeeded' as const })),
     classifyReplies: vi.fn(async () => ({ status: 'ok' as const, classified: 4, remaining: 0 })),
     correctClassification: vi.fn(async () => {}),
+    getChatLimit: vi.fn(async () => 30),
+    setChatLimit: vi.fn(async () => {}),
+    getChatUsage: vi.fn(async () => ({ messagesToday: 12, usersToday: 3, inputTokens30d: 5000, outputTokens30d: 900 })),
     ...over,
   };
   return api;
@@ -273,5 +276,26 @@ describe('Admin AI analysis', () => {
     renderAdmin(fakeAdmin([repo()]));
     await userEvent.click(await screen.findByRole('button', { name: 'Classify replies' }));
     expect(await screen.findByText('Classified 4 threads.')).toBeInTheDocument();
+  });
+});
+describe('Admin assistant', () => {
+  it('shows the limit and usage, and saves a new limit', async () => {
+    const api = fakeAdmin([repo()]);
+    renderAdmin(api);
+    const input = await screen.findByLabelText('Messages per user per day');
+    expect(input).toHaveValue(30);
+    expect(await screen.findByTestId('chat-admin-usage')).toHaveTextContent('Today: 12 messages from 3 users. Last 30 days: 5000 tokens in, 900 tokens out.');
+    await userEvent.clear(input);
+    await userEvent.type(input, '45');
+    await userEvent.click(screen.getByRole('button', { name: 'Save assistant limit' }));
+    expect(api.setChatLimit).toHaveBeenCalledWith(45);
+    expect(await screen.findByText('Assistant limit saved.')).toBeInTheDocument();
+  });
+  it('blocks an out-of-range limit', async () => {
+    renderAdmin(fakeAdmin([repo()]));
+    const input = await screen.findByLabelText('Messages per user per day');
+    await userEvent.clear(input);
+    await userEvent.type(input, '501');
+    expect(screen.getByRole('button', { name: 'Save assistant limit' })).toBeDisabled();
   });
 });

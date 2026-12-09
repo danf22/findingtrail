@@ -9,5 +9,7 @@ export default defineConfig({
     __BACKEND_KEY__: JSON.stringify(process.env.AMPLIFY_BACKEND_PUBLISHABLE_KEY ?? ''),
     // Function URL of the github-sync Lambda; empty until it is deployed (admin Connect is then disabled).
     __GITHUB_SYNC_URL__: JSON.stringify(process.env.VITE_GITHUB_SYNC_URL ?? ''),
+    // Function URL of the streaming chat Lambda; empty until it is deployed (the assistant is then unavailable).
+    __CHAT_URL__: JSON.stringify(process.env.VITE_CHAT_URL ?? ''),
   },
 });

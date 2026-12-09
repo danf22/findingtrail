@@ -1,4 +1,4 @@
-import { backendConfig, getBackendClient, githubSyncUrl } from './backendClient';
+import { backendConfig, chatUrl, getBackendClient, githubSyncUrl } from './backendClient';
 import { createBackendSource, type BackendClientLike } from './postgrestSource';
 import { createDemoSource } from './demoSource';
 import { detectMode } from './mode';
@@ -15,6 +15,7 @@ export async function createDefaultSource(): Promise<DataSource> {
   const client = await getBackendClient(config);
   return createBackendSource(client, {
     url: githubSyncUrl(),
+    chatUrl: chatUrl(),
     async getToken() {
       const { data } = await client.auth.getSession();
       return (data?.session as { access_token?: string } | null | undefined)?.access_token ?? null;

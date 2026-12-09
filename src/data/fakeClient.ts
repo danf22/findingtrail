@@ -8,6 +8,8 @@ export interface FakeBackend {
   rpcArgs: { fn: string; args?: Rec }[];
   /** Every `update` call: table, values and the `eq` filters. */
   updates: { table: string; values: Rec; eqs: [string, unknown][] }[];
+  /** Every `delete` call: table and the `eq` filters. */
+  deletes: { table: string; eqs: [string, unknown][] }[];
   tables: Record<string, Rec[]>;
   /** Largest `to - from + 1` requested by any query. */
   maxBlock: () => number;
@@ -21,6 +23,7 @@ export function fakeBackendClient(
   const calls: string[] = [];
   const rpcArgs: FakeBackend['rpcArgs'] = [];
   const updates: FakeBackend['updates'] = [];
+  const deletes: FakeBackend['deletes'] = [];
   let maxBlock = 0;
   const tables: Record<string, Rec[]> = {
     repos: ds.repos.map((r) => ({
@@ -82,14 +85,22 @@ export function fakeBackendClient(
     metrics_snapshots: [],
     reply_classifications: [],
     ai_runs: [],
-    app_config: [{ id: 'singleton', demo_mode: true, bot_pattern: 'aikido', tools: ds.appConfig.tools, ai_model_id: null, ai_max_tokens: null, ai_schedule_enabled: false }],
+    chat_conversations: [],
+    chat_messages: [],
+    app_config: [{ id: 'singleton', demo_mode: true, bot_pattern: 'aikido', tools: ds.appConfig.tools, ai_model_id: null, ai_max_tokens: null, ai_schedule_enabled: false, chat_daily_limit: 30 }],
   };
   const cmp = (a: unknown, b: unknown) => (a! < b! ? -1 : a! > b! ? 1 : 0);
-  function query(table: string, patch?: Rec): QueryLike {
+  function query(table: string, patch?: Rec, remove = false): QueryLike {
     const eqs: [string, unknown][] = [];
     const orders: [string, number][] = [];
     let window: [number, number] | null = null;
     const run = async () => {
+      if (remove) {
+        deletes.push({ table, eqs: [...eqs] });
+        if (opts.failUpdate) return { data: null, error: { message: 'denied' } };
+        tables[table] = (tables[table] ?? []).filter((r) => !eqs.every(([c, v]) => r[c] === v));
+        return { data: null, error: null };
+      }
       if (patch) {
         updates.push({ table, values: patch, eqs: [...eqs] });
         if (opts.failUpdate) return { data: null, error: { message: 'denied' } };
@@ -121,6 +132,10 @@ export function fakeBackendClient(
         calls.push(`update:${table}`);
         return query(table, values);
       },
+      delete: () => {
+        calls.push(`delete:${table}`);
+        return query(table, undefined, true);
+      },
     }),
     rpc: async (fn, args) => {
       calls.push(`rpc:${fn}`);
@@ -133,8 +148,10 @@ export function fakeBackendClient(
         if (row) Object.assign(row, patch);
         else tables.reply_classifications.push({ thread_id: id, confidence: 1, ...patch });
       }
+      if (fn === 'chat_usage') return { data: { used: 3, limit: 30 }, error: null };
+      if (fn === 'chat_usage_admin') return { data: { messages_today: 5, users_today: 2, input_tokens_30d: 1200, output_tokens_30d: 340 }, error: null };
       return { data: null, error: null };
     },
   };
-  return { client, calls, rpcArgs, updates, tables, maxBlock: () => maxBlock };
+  return { client, calls, rpcArgs, updates, deletes, tables, maxBlock: () => maxBlock };
 }

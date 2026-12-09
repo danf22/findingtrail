@@ -8,7 +8,7 @@ import {
   type ThreadFilters,
   type ThreadRow,
 } from '@findingtrail/domain';
-import type { AdminApi, AppSettings, DataMode, DataSource, Page, PageRequest, ThreadDetail } from './types';
+import type { AdminApi, AppSettings, ChatApi, DataMode, DataSource, Page, PageRequest, ThreadDetail } from './types';
 /** Single point that masks the text reaching the UI. */
 export function maskRow(row: ThreadRow): ThreadRow {
   return { ...row, comments: row.comments.map((c) => ({ ...c, body: maskSecrets(c.body) })) };
@@ -31,6 +31,7 @@ export interface DataLoader {
   /** Repos with their origin; with it, rows of `source='demo'` repos are hidden while demo mode is off. */
   loadRepoSources?(): Promise<{ fullName: string; source: string }[]>;
   admin?: AdminApi;
+  chat?: ChatApi;
 }
 /** Filters and paginates on the client (design §4); sources only provide rows. */
 export function createDataSource(loader: DataLoader): DataSource {
@@ -110,6 +111,7 @@ export function createDataSource(loader: DataLoader): DataSource {
   return {
     mode: loader.mode,
     admin,
+    chat: loader.chat,
     async listRepos() {
       return [...new Set((await rows()).map((r) => r.thread.repo))].sort();
     },

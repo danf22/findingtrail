@@ -17,6 +17,10 @@ export function backendConfig(): BackendConfig | null {
 export function githubSyncUrl(): string {
   return typeof __GITHUB_SYNC_URL__ === 'string' ? __GITHUB_SYNC_URL__ : '';
 }
+/** Build-time chat Lambda URL (`VITE_CHAT_URL`), or '' when none was deployed. */
+export function chatUrl(): string {
+  return typeof __CHAT_URL__ === 'string' ? __CHAT_URL__ : '';
+}
 let shared: Promise<BackendClient> | null = null;
 
 /** The single SDK client: sign-in and data requests share its session. Imported lazily so demo mode never loads the SDK. */
