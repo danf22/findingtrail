@@ -49,9 +49,9 @@ export interface InvokerOptions {
 const MAX_ATTEMPTS = 4;
 const BASE_DELAY_MS = 500;
 const MAX_DELAY_MS = 8000;
-const RETRYABLE = new Set(['ThrottlingException', 'ServiceUnavailableException', 'ModelTimeoutException']);
-const errName = (e: unknown): string => (e && typeof e === 'object' && typeof (e as { name?: unknown }).name === 'string' ? (e as { name: string }).name : '');
-function toAiError(e: unknown): AiError {
+export const RETRYABLE = new Set(['ThrottlingException', 'ServiceUnavailableException', 'ModelTimeoutException']);
+export const errName = (e: unknown): string => (e && typeof e === 'object' && typeof (e as { name?: unknown }).name === 'string' ? (e as { name: string }).name : '');
+export function toAiError(e: unknown): AiError {
   if (isAiError(e)) return e;
   switch (errName(e)) {
     case 'AccessDeniedException':
@@ -65,7 +65,7 @@ function toAiError(e: unknown): AiError {
       return new AiError('model_error');
   }
 }
-const supportsReasoningEffort = (modelId: string) => /(^|\.)amazon\.ergo-/.test(modelId);
+export const supportsReasoningEffort = (modelId: string) => /(^|\.)amazon\.ergo-/.test(modelId);
 const realSleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 /**
  * Converse wrapper. `maxTokens` is always sent; sampling parameters are not (newer models reject some).

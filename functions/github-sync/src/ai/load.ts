@@ -9,6 +9,7 @@ import {
   type ThreadRow,
 } from '@findingtrail/domain';
 import type { Ctx } from '../context';
+import type { Db } from '../db';
 import { listAll, ok } from '../sync/db';
 export interface AiConfig {
   modelId: string;
@@ -27,7 +28,7 @@ export interface LoadedRows {
 }
 const str = (v: unknown): string => (typeof v === 'string' ? v : '');
 /** Model id and token budget come from app_config but only allow-listed ids are used. */
-export async function loadConfig(ctx: Ctx): Promise<AiConfig> {
+export async function loadConfig(ctx: Pick<Ctx, 'service'>): Promise<AiConfig> {
   const r = ((await ok(ctx.service.from('app_config').select('*').eq('id', 'singleton'))) ?? [])[0] ?? {};
   return {
     modelId: resolveModelId(r.ai_model_id),
@@ -37,14 +38,17 @@ export async function loadConfig(ctx: Ctx): Promise<AiConfig> {
   };
 }
 const byCreated = (a: RowComment, b: RowComment) => a.createdAt.localeCompare(b.createdAt) || a.githubId - b.githubId;
-/** Same rows the UI builds, with `source='demo'` repos hidden unless demo mode is on. */
-export async function loadRows(ctx: Ctx, config: AiConfig): Promise<LoadedRows> {
+/**
+ * Same rows the UI builds, with `source='demo'` repos hidden unless demo mode is on.
+ * `db` defaults to `service_role`; the chat passes the caller's own client so RLS applies.
+ */
+export async function loadRows(ctx: Pick<Ctx, 'service'>, config: AiConfig, db: Db = ctx.service): Promise<LoadedRows> {
   const [threads, prs, comments, classes, repos] = await Promise.all([
-    listAll(ctx.service, 'threads', ['id']),
-    listAll(ctx.service, 'pull_requests', ['repo', 'number']),
-    listAll(ctx.service, 'comments', ['github_id']),
-    listAll(ctx.service, 'reply_classifications', ['thread_id']),
-    listAll(ctx.service, 'repos', ['full_name']),
+    listAll(db, 'threads', ['id']),
+    listAll(db, 'pull_requests', ['repo', 'number']),
+    listAll(db, 'comments', ['github_id']),
+    listAll(db, 'reply_classifications', ['thread_id']),
+    listAll(db, 'repos', ['full_name']),
   ]);
   const hidden = config.demoMode ? new Set<string>() : new Set(repos.filter((r) => r.source === 'demo').map((r) => str(r.full_name)));
   const prMap = new Map(prs.map(mapPullRequest).map((p) => [`${p.repo}#${p.number}`, p]));

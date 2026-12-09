@@ -1,0 +1,261 @@
+import { PassThrough, type Writable } from 'node:stream';
+import { describe, expect, it } from 'vitest';
+import type { ChatEvent } from '@findingtrail/domain';
+import { row } from '../../../../packages/domain/src/ai/testRows';
+import { AiError } from '../ai/bedrock';
+import { fakeDb } from '../testing/fakeDb';
+import { createChatHandler, type ChatDeps } from './handler';
+import { createChatStore, type ChatStore, type Reservation } from './store';
+import { scriptedModel, type Step } from './testing';
+import type { HistoryMessage } from './turn';
+
+const NOW = Date.parse('2026-02-01T10:00:00Z');
+const jwtFor = (sub: string) => `h.${Buffer.from(JSON.stringify({ sub })).toString('base64url')}.s`;
+const SECRET = 'ghp_abcdefghijklmnopqrstuvwxyz0123456789';
+const QUESTION = 'What is the secret banana question?';
+const CONV = '11111111-1111-4111-8111-111111111111';
+
+/** In-memory ChatStore with the same rules as the SQL functions: per-user count, foreign conversations not found. */
+function memoryStore(limit = 30, used: Record<string, number> = {}) {
+  const convs = new Map<string, { userId: string; title?: string }>();
+  const messages: { id: string; conversationId: string; userId: string; role: string; content: string }[] = [];
+  const quota = new Map(Object.entries(used));
+  let n = 0;
+  const store: ChatStore = {
+    async reserve(userId, conversationId, text): Promise<Reservation> {
+      const u = quota.get(userId) ?? 0;
+      if (conversationId && convs.get(conversationId)?.userId !== userId) return { allowed: false, reason: 'not_found', used: u, limit };
+      if (u >= limit) return { allowed: false, reason: 'quota_exceeded', used: u, limit };
+      const cid = conversationId ?? `00000000-0000-4000-8000-${String(++n).padStart(12, '0')}`;
+      if (!conversationId) convs.set(cid, { userId });
+      const id = `m${++n}`;
+      messages.push({ id, conversationId: cid, userId, role: 'user', content: text });
+      quota.set(userId, u + 1);
+      return { allowed: true, used: u + 1, limit, conversationId: cid, messageId: id };
+    },
+    async release(userId, messageId) {
+      const i = messages.findIndex((m) => m.id === messageId && m.userId === userId);
+      if (i >= 0) {
+        messages.splice(i, 1);
+        quota.set(userId, Math.max(0, (quota.get(userId) ?? 1) - 1));
+      }
+    },
+    async saveAssistant(i) {
+      const id = `a${++n}`;
+      messages.push({ id, conversationId: i.conversationId, userId: i.userId, role: 'assistant', content: i.content });
+      if (i.title) convs.get(i.conversationId)!.title = i.title;
+      return id;
+    },
+    async loadHistory(userId, conversationId): Promise<HistoryMessage[]> {
+      return messages.filter((m) => m.conversationId === conversationId && m.userId === userId).map((m) => ({ role: m.role as 'user' | 'assistant', text: m.content }));
+    },
+  };
+  return { store, messages, convs, quota };
+}
+
+function setup(opts: { steps?: Step[]; whoami?: unknown; limit?: number; used?: Record<string, number>; noModel?: boolean; dataError?: boolean } = {}) {
+  const mem = memoryStore(opts.limit, opts.used);
+  const { model, requests } = scriptedModel(opts.steps ?? [{ chunks: ['Hello ', 'there.\nFOLLOW_UPS: One? | Two?'] }]);
+  const logs: Record<string, unknown>[] = [];
+  const started: { statusCode: number; headers: Record<string, string> }[] = [];
+  const rows = [row({ severity: 'critical', reply: `leak ${SECRET}` })];
+  const deps: ChatDeps = {
+    user: async () => fakeDb({}, { whoami: opts.whoami }).db,
+    service: async () => fakeDb({ app_config: [{ id: 'singleton', ai_model_id: 'us.anthropic.claude-sonnet-4-6', ai_max_tokens: 2048 }] }).db,
+    store: async () => mem.store,
+    model: opts.noModel ? undefined : model,
+    data: async () => {
+      if (opts.dataError) throw new Error('db_error');
+      return { rows, insightsRun: null };
+    },
+    start: (s, meta) => {
+      started.push(meta);
+      return s;
+    },
+    now: () => NOW,
+    log: (e) => logs.push(e),
+  };
+  const handler = createChatHandler(deps);
+  const call = async (over: { method?: string; path?: string; token?: string | null; body?: unknown; raw?: string } = {}) => {
+    const token = over.token === undefined ? jwtFor('u1') : over.token;
+    const chunks: string[] = [];
+    const stream = new PassThrough();
+    stream.on('data', (c: Buffer) => chunks.push(c.toString('utf8')));
+    await handler(
+      {
+        requestContext: { http: { method: over.method ?? 'POST', path: over.path ?? '/chat/message' }, requestId: 'req-1' },
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        body: over.raw ?? JSON.stringify(over.body ?? { message: QUESTION }),
+      },
+      stream as unknown as Writable,
+      { getRemainingTimeInMillis: () => 120_000 },
+    );
+    await new Promise((r) => setImmediate(r));
+    const text = chunks.join('');
+    return { meta: started.at(-1)!, text, events: text.trim().split('\n').filter(Boolean).map((l) => JSON.parse(l) as ChatEvent) };
+  };
+  return { call, mem, requests, logs, started };
+}
+const err = (r: { text: string }) => JSON.parse(r.text) as { error: string; used?: number; limit?: number };
+
+describe('chat handler: before streaming', () => {
+  it('401 without a token or with a rejected token, and never calls the model', async () => {
+    const s = setup({ whoami: false });
+    const a = await s.call({ token: null });
+    expect([a.meta.statusCode, err(a).error]).toEqual([401, 'unauthorized']);
+    expect(s.requests).toHaveLength(0);
+    const s2 = setup({ whoami: false });
+    expect((await s2.call()).meta.statusCode).toBe(401);
+    const s3 = setup();
+    expect((await s3.call({ token: 'not-a-jwt' })).meta.statusCode).toBe(401);
+  });
+  it('404 and 405 for wrong path or method', async () => {
+    const s = setup();
+    expect((await s.call({ path: '/nope' })).meta.statusCode).toBe(404);
+    const s2 = setup();
+    expect((await s2.call({ method: 'GET' })).meta.statusCode).toBe(405);
+  });
+  it('400 for a bad body', async () => {
+    for (const body of [{ message: '' }, { message: 'x'.repeat(2001) }, { message: 5 }, { message: 'hi', conversationId: 'nope' }]) {
+      const s = setup();
+      expect((await s.call({ body })).meta.statusCode).toBe(400);
+    }
+    const s = setup();
+    expect((await s.call({ raw: 'not json' })).meta.statusCode).toBe(400);
+  });
+  it('503 when Bedrock is not configured, before reserving quota', async () => {
+    const s = setup({ noModel: true });
+    const r = await s.call();
+    expect([r.meta.statusCode, err(r).error]).toEqual([503, 'ai_unavailable']);
+    expect(s.mem.quota.size).toBe(0);
+  });
+  it('429 with used and limit when the daily quota is exceeded, with no model call and no assistant message', async () => {
+    const s = setup({ limit: 30, used: { u1: 30 } });
+    const r = await s.call();
+    expect(r.meta.statusCode).toBe(429);
+    expect(err(r)).toEqual({ error: 'quota_exceeded', used: 30, limit: 30 });
+    expect(s.requests).toHaveLength(0);
+    expect(s.mem.messages).toHaveLength(0);
+  });
+  it('404 for a conversation that belongs to someone else', async () => {
+    const s = setup();
+    const first = await s.call({ token: jwtFor('owner') });
+    const convId = (first.events[0] as { conversationId: string }).conversationId;
+    const other = await s.call({ token: jwtFor('intruder'), body: { message: 'hi', conversationId: convId } });
+    expect([other.meta.statusCode, err(other).error]).toEqual([404, 'not_found']);
+    expect(s.requests).toHaveLength(1);
+  });
+});
+
+describe('chat handler: streaming', () => {
+  it('lets a non-admin viewer chat and streams meta, deltas, followups and done', async () => {
+    const s = setup({ whoami: { is_admin: false, role: 'viewer' } });
+    const r = await s.call();
+    expect(r.meta.statusCode).toBe(200);
+    expect(r.meta.headers['content-type']).toContain('application/x-ndjson');
+    const types = r.events.map((e) => e.type);
+    expect(types).toEqual(['meta', 'delta', 'delta', 'followups', 'done']);
+    expect(r.events[0]).toMatchObject({ type: 'meta', quota: { used: 1, limit: 30 } });
+    expect(r.events.filter((e) => e.type === 'delta').map((e) => (e as { text: string }).text).join('')).toBe('Hello there.\n');
+    expect(r.events[3]).toEqual({ type: 'followups', items: ['One?', 'Two?'] });
+    expect(r.events[4]).toMatchObject({ type: 'done', quota: { used: 1, limit: 30 }, usage: { toolCalls: 0 } });
+    const saved = s.mem.messages.filter((m) => m.role === 'assistant');
+    expect(saved).toHaveLength(1);
+    expect(saved[0].content).toBe('Hello there.');
+    expect([...s.mem.convs.values()][0].title).toBe(QUESTION);
+    expect(s.requests[0].modelId).toBe('us.anthropic.claude-sonnet-4-6');
+    expect(JSON.stringify(s.requests[0].messages)).toContain('Today (UTC): 2026-02-01');
+  });
+  it('continues an existing conversation with its history', async () => {
+    const s = setup({ steps: [{ text: 'First.' }, { text: 'Second.' }] });
+    const first = await s.call();
+    const convId = (first.events[0] as { conversationId: string }).conversationId;
+    const second = await s.call({ body: { message: 'And now?', conversationId: convId } });
+    expect(second.events.at(-1)).toMatchObject({ type: 'done', quota: { used: 2 } });
+    const sent = s.requests[1].messages.map((m) => m.role);
+    expect(sent).toEqual(['user', 'assistant', 'user']);
+  });
+  it('emits tool events and counts tool calls', async () => {
+    const s = setup({ steps: [{ tools: [{ name: 'get_metrics_summary', input: {} }] }, { text: 'Total is 1.' }] });
+    const r = await s.call();
+    expect(r.events.map((e) => e.type)).toEqual(['meta', 'tool', 'delta', 'done']);
+    expect(r.events.at(-1)).toMatchObject({ usage: { toolCalls: 1, inputTokens: 200 } });
+  });
+  it('releases the reserved message and emits an error event when the model fails', async () => {
+    const cases: [AiError, string][] = [
+      [new AiError('access_denied'), 'model_access_denied'],
+      [new AiError('throttled'), 'throttled'],
+      [new AiError('model_error'), 'model_error'],
+    ];
+    for (const [e, code] of cases) {
+      const s = setup({ steps: [{ error: e }] });
+      const r = await s.call();
+      expect(r.meta.statusCode).toBe(200);
+      expect(r.events.at(-1)).toEqual({ type: 'error', code });
+      expect(s.mem.messages).toHaveLength(0);
+      expect(s.mem.quota.get('u1')).toBe(0);
+    }
+  });
+  it('emits an error event when the stream fails midway, keeping the text already sent', async () => {
+    const s = setup({ steps: [{ chunks: ['partial'], error: new AiError('model_error') }] });
+    const r = await s.call();
+    expect(r.events.at(-1)).toEqual({ type: 'error', code: 'model_error' });
+    expect(s.mem.messages).toHaveLength(0);
+  });
+  it('reports invalid_tool_use and releases quota', async () => {
+    const s = setup({ steps: [{ tools: [{ name: 'nope' }] }, { tools: [{ name: 'nope2' }] }] });
+    const r = await s.call();
+    expect(r.events.at(-1)).toEqual({ type: 'error', code: 'invalid_tool_use' });
+    expect(s.mem.quota.get('u1')).toBe(0);
+  });
+  it('reports internal_error and releases when loading data fails', async () => {
+    const s = setup({ dataError: true });
+    const r = await s.call();
+    expect(r.events.at(-1)).toEqual({ type: 'error', code: 'internal_error' });
+    expect(s.mem.quota.get('u1')).toBe(0);
+  });
+  it('treats an empty model answer as an error', async () => {
+    const s = setup({ steps: [{ chunks: [] }] });
+    expect((await s.call()).events.at(-1)).toEqual({ type: 'error', code: 'model_error' });
+  });
+  it('masks secrets in the stored answer', async () => {
+    const s = setup({ steps: [{ text: `Found ${SECRET} in a comment.` }] });
+    await s.call();
+    expect(s.mem.messages.find((m) => m.role === 'assistant')!.content).not.toContain(SECRET);
+  });
+  it('logs no prompt, question, answer or comment text', async () => {
+    const s = setup({ steps: [{ tools: [{ name: 'get_thread', input: { id: 'r/x#1:t' } }] }, { chunks: ['Answer with banana.\nFOLLOW_UPS: q'] }] });
+    await s.call();
+    const bad = setup({ steps: [{ error: new Error(`upstream echoed ${QUESTION}`) }] });
+    await bad.call();
+    const all = JSON.stringify([...s.logs, ...bad.logs]);
+    for (const needle of [QUESTION, 'banana', SECRET, 'leak', 'FindingTrail assistant', 'Today (UTC)']) expect(all).not.toContain(needle);
+    expect(s.logs.find((l) => l.event === 'chat_turn')).toMatchObject({ correlationId: 'req-1', modelId: 'us.anthropic.claude-sonnet-4-6' });
+  });
+});
+
+describe('createChatStore', () => {
+  it('maps the rpc results and throws a body-free error on failure', async () => {
+    const db = {
+      rpc: async (fn: string) =>
+        fn === 'chat_reserve_message'
+          ? { data: { allowed: false, reason: 'quota_exceeded', used: 30, limit: 30 }, error: null }
+          : { data: null, error: { message: 'secret detail' } },
+    };
+    const store = createChatStore(db as never);
+    expect(await store.reserve('u', null, 'q')).toEqual({ allowed: false, reason: 'quota_exceeded', used: 30, limit: 30 });
+    await expect(store.release('u', 'm')).rejects.toThrow('db_error');
+  });
+  it('loads only the own, unexpired history, oldest first', async () => {
+    const f = fakeDb({
+      chat_messages: [
+        { id: '1', conversation_id: 'c', user_id: 'u', role: 'user', content: 'q1', created_at: '2026-01-01T00:00:00Z', expires_at: '2026-03-01T00:00:00Z' },
+        { id: '2', conversation_id: 'c', user_id: 'u', role: 'assistant', content: 'a1', created_at: '2026-01-01T00:00:01Z', expires_at: '2026-03-01T00:00:00Z' },
+        { id: '3', conversation_id: 'c', user_id: 'other', role: 'user', content: 'x', created_at: '2026-01-01T00:00:02Z', expires_at: '2026-03-01T00:00:00Z' },
+        { id: '4', conversation_id: 'c', user_id: 'u', role: 'user', content: 'old', created_at: '2025-01-01T00:00:00Z', expires_at: '2025-02-01T00:00:00Z' },
+      ],
+    });
+    const store = createChatStore(f.db, () => NOW);
+    expect(await store.loadHistory('u', 'c')).toEqual([{ role: 'user', text: 'q1' }, { role: 'assistant', text: 'a1' }]);
+  });
+});

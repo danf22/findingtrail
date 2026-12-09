@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { defaultBedrock, type BedrockInvoker } from './ai/bedrock';
+import { bearerToken, tokenSubject } from './auth';
 import { createConfigLoader, ssmParamGetter, type AppSecrets } from './config';
 import { reply, type Ctx, type Reply } from './context';
 import { serviceDb, userDb, type Db } from './db';
@@ -46,16 +47,6 @@ const json = (r: Reply) => ({
   body: JSON.stringify(r.body),
 });
 
-/** Reads the `sub` claim. Only used after the backend has accepted the token (whoami). */
-function tokenSubject(token: string): string | null {
-  try {
-    const sub = (JSON.parse(Buffer.from(token.split('.')[1] ?? '', 'base64url').toString('utf8')) as { sub?: unknown }).sub;
-    return typeof sub === 'string' && sub ? sub : null;
-  } catch {
-    return null;
-  }
-}
-
 function parseBody(raw: Buffer): Record<string, unknown> | null {
   try {
     const v = JSON.parse(raw.toString('utf8') || '{}') as unknown;
@@ -99,6 +90,12 @@ async function route(event: FunctionUrlEvent, deps: Deps, deadline: number): Pro
   if (event.source === 'aws.scheduler' && event.task === 'insights') {
     return aiScheduled(buildCtx(deps, await deps.secrets(), await deps.service()), deadline);
   }
+  if (event.source === 'aws.scheduler' && event.task === 'chat_cleanup') {
+    const r = await (await deps.service()).rpc('chat_purge_expired');
+    if (r.error) throw new Error('db_error');
+    deps.log({ event: 'chat_cleanup', removed: typeof r.data === 'number' ? r.data : null });
+    return reply(200, { ok: true });
+  }
   if (event.source === 'aws.scheduler') {
     const ctx = buildCtx(deps, await deps.secrets(), await deps.service());
     for (const id of await listInstallationIds(ctx)) await syncInstallationRepos(ctx, id);
@@ -130,7 +127,7 @@ async function route(event: FunctionUrlEvent, deps: Deps, deadline: number): Pro
   const expected = path === '/connect/status' ? 'GET' : 'POST';
   if (method !== expected) return reply(405, { error: 'method_not_allowed' });
 
-  const token = /^Bearer\s+(.+)$/i.exec(headers['authorization'] ?? '')?.[1];
+  const token = bearerToken(headers['authorization']);
   if (!token) return reply(401, { error: 'unauthorized' });
   const who = await (await deps.user(token)).rpc('whoami');
   if (who.error || !who.data) return reply(401, { error: 'unauthorized' });

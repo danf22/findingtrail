@@ -1,0 +1,180 @@
+import { describe, expect, it } from 'vitest';
+import { runTool, type ThreadRow } from '@findingtrail/domain';
+import { row } from '../../../../packages/domain/src/ai/testRows';
+import { AiError } from '../ai/bedrock';
+import type { ChatMessage } from './converse';
+import { scriptedModel, type Step } from './testing';
+import { createDeltaFilter, flattenToolBlocks, MAX_ITERATIONS, normalizeHistory, runChatTurn, TurnError, TURN_TOKEN_BUDGET, type TurnEmit } from './turn';
+
+const SECRET = 'ghp_abcdefghijklmnopqrstuvwxyz0123456789';
+const rows: ThreadRow[] = [row({ severity: 'critical', replyH: 2, reply: `use ${SECRET}` }), row({ severity: 'low' })];
+
+function run(steps: Step[], opts: { repeatLast?: boolean; deadline?: number; now?: () => number; history?: { role: 'user' | 'assistant'; text: string }[] } = {}) {
+  const { model, requests } = scriptedModel(steps, opts.repeatLast);
+  const events: Parameters<TurnEmit>[0][] = [];
+  const result = runChatTurn(
+    {
+      model,
+      modelId: 'us.anthropic.claude-sonnet-4-6',
+      maxTokens: 2048,
+      system: 'SYS',
+      runTool: (n, i) => runTool(n, i, { rows, insightsRun: null, now: new Date('2026-01-10T00:00:00Z') }),
+      history: opts.history ?? [],
+      userMessage: 'How many critical findings?',
+      deadline: opts.deadline ?? Number.MAX_SAFE_INTEGER,
+      now: opts.now ?? (() => 0),
+    },
+    (e) => events.push(e),
+  );
+  return { result, requests, events };
+}
+const toolResultsOf = (m: ChatMessage) => m.content.flatMap((b) => ('toolResult' in b ? [b.toolResult] : []));
+
+describe('runChatTurn', () => {
+  it('selects a tool, returns its result to the model and streams the final answer', async () => {
+    const { result, requests, events } = run([
+      { tools: [{ name: 'get_metrics_summary', input: { filters: { severity: 'critical' } } }] },
+      { chunks: ['There is ', '1 critical finding.'] },
+    ]);
+    const r = await result;
+    expect(r.text).toBe('There is 1 critical finding.');
+    expect(r.toolCalls).toBe(1);
+    expect(r.toolNames).toEqual(['get_metrics_summary']);
+    expect(r.inputTokens).toBe(200);
+    expect(events).toEqual([{ type: 'tool', name: 'get_metrics_summary' }, { type: 'delta', text: 'There is ' }, { type: 'delta', text: '1 critical finding.' }]);
+    expect(requests).toHaveLength(2);
+    const sent = toolResultsOf(requests[1].messages.at(-1)!)[0];
+    expect(sent.status).toBe('success');
+    expect(JSON.parse(sent.content[0].text).totalFindings).toBe(1);
+    expect(requests[1].tools).not.toBeNull();
+  });
+
+  it('returns invalid arguments to the model as an error result and lets it recover', async () => {
+    const { result, requests } = run([
+      { tools: [{ name: 'search_threads', input: { filters: { severity: 'urgent' } } }] },
+      { tools: [{ name: 'search_threads', input: { filters: { severity: 'critical' } } }] },
+      { text: 'Done.' },
+    ]);
+    expect((await result).text).toBe('Done.');
+    const first = toolResultsOf(requests[1].messages.at(-1)!)[0];
+    expect(first.status).toBe('error');
+    expect(first.content[0].text).toMatch(/severity/);
+    expect(toolResultsOf(requests[2].messages.at(-1)!)[0].status).toBe('success');
+  });
+
+  it('stops after two consecutive invalid tool calls', async () => {
+    const { result } = run([{ tools: [{ name: 'nope', input: {} }] }, { tools: [{ name: 'search_threads', input: { bad: 1 } }] }, { text: 'never' }]);
+    await expect(result).rejects.toMatchObject({ code: 'invalid_tool_use' });
+  });
+
+  it('treats unparseable tool JSON as an invalid call', async () => {
+    const { result, requests } = run([{ tools: [{ name: 'search_threads', invalid: true, input: undefined }] }, { text: 'ok' }]);
+    await result;
+    expect(toolResultsOf(requests[1].messages.at(-1)!)[0].status).toBe('error');
+  });
+
+  it('never sends a secret from a comment to the model', async () => {
+    const id = rows[0].thread.id;
+    const { result, requests } = run([{ tools: [{ name: 'get_thread', input: { id } }] }, { text: 'ok' }]);
+    await result;
+    const body = JSON.stringify(requests[1].messages);
+    expect(body).toContain('[REDACTED]');
+    expect(body).not.toContain(SECRET);
+  });
+
+  it('stops at the iteration bound with one final call without tools', async () => {
+    const { result, requests } = run([{ tools: [{ name: 'get_metrics_summary' }], inputTokens: 10, outputTokens: 1 }, { text: 'Summary.' }].flatMap((s, i) => (i === 0 ? Array(MAX_ITERATIONS).fill(s) : [s])));
+    const r = await result;
+    expect(r.bounded).toBe(true);
+    expect(r.text).toBe('Summary.');
+    expect(requests).toHaveLength(MAX_ITERATIONS + 1);
+    const last = requests.at(-1)!;
+    expect(last.tools).toBeNull();
+    expect(JSON.stringify(last.messages)).not.toContain('toolUse');
+    expect(JSON.stringify(last.messages)).not.toContain('toolResult');
+    expect(last.messages.at(-1)!.role).toBe('user');
+  });
+
+  it('stops at the token budget', async () => {
+    const big = { tools: [{ name: 'get_metrics_summary' }], inputTokens: TURN_TOKEN_BUDGET, outputTokens: 0 };
+    const { result, requests } = run([big, { text: 'Partial summary.' }]);
+    const r = await result;
+    expect(r.bounded).toBe(true);
+    expect(requests).toHaveLength(2);
+    expect(requests[1].tools).toBeNull();
+  });
+
+  it('stops at the deadline', async () => {
+    let t = 0;
+    const { result, requests } = run([{ tools: [{ name: 'get_metrics_summary' }] }, { text: 'Out of time summary.' }], { deadline: 1000, now: () => (t += 600) });
+    const r = await result;
+    expect(r.bounded).toBe(true);
+    expect(requests.map((q) => q.tools === null)).toEqual([false, true]);
+  });
+
+  it('reports turn_limit when the final call fails', async () => {
+    const steps: Step[] = [...Array(MAX_ITERATIONS).fill({ tools: [{ name: 'get_metrics_summary' }] }), { error: new AiError('model_error') }];
+    await expect(run(steps).result).rejects.toMatchObject({ code: 'turn_limit' });
+  });
+
+  it('propagates model errors', async () => {
+    await expect(run([{ error: new AiError('access_denied') }]).result).rejects.toMatchObject({ code: 'access_denied' });
+    expect(new TurnError('turn_limit').code).toBe('turn_limit');
+  });
+
+  it('sends only the last 12 history messages as plain text', async () => {
+    const history = Array.from({ length: 30 }, (_, i) => ({ role: i % 2 === 0 ? ('user' as const) : ('assistant' as const), text: `m${i}` }));
+    const { result, requests } = run([{ text: 'x' }], { history });
+    await result;
+    const msgs = requests[0].messages;
+    expect(msgs).toHaveLength(13);
+    expect(msgs[0]).toEqual({ role: 'user', content: [{ text: 'm18' }] });
+    expect(msgs.at(-1)).toEqual({ role: 'user', content: [{ text: 'How many critical findings?' }] });
+  });
+
+  it('separates preamble text from the answer', async () => {
+    const { result, events } = run([{ chunks: ['Let me check.'], tools: [{ name: 'get_metrics_summary' }] }, { chunks: ['Answer.'] }]);
+    expect((await result).text).toBe('Let me check.\n\nAnswer.');
+    expect(events.filter((e) => e.type === 'delta').map((e) => (e as { text: string }).text).join('')).toBe('Let me check.\n\nAnswer.');
+  });
+
+  it('hides the FOLLOW_UPS line from streamed deltas but keeps it in the text', async () => {
+    const { result, events } = run([{ chunks: ['Answer.\n', 'FOLLOW', '_UPS: a | b'] }]);
+    const r = await result;
+    expect(r.text).toContain('FOLLOW_UPS: a | b');
+    expect(events.map((e) => (e as { text: string }).text).join('')).toBe('Answer.\n');
+  });
+});
+
+describe('createDeltaFilter', () => {
+  const collect = (chunks: string[]) => {
+    const out: string[] = [];
+    const f = createDeltaFilter((t) => out.push(t));
+    chunks.forEach((c) => f.push(c));
+    f.flush();
+    return out.join('');
+  };
+  it('passes normal text and releases held prefixes', () => {
+    expect(collect(['Hello ', 'wor', 'ld'])).toBe('Hello world');
+    expect(collect(['A\n', 'FOLLOW', ' me home'])).toBe('A\nFOLLOW me home');
+    expect(collect(['A\n**', 'FOLLOW_UPS:** x | y'])).toBe('A\n');
+    expect(collect(['A\n\n', 'follow_ups: q'])).toBe('A\n\n');
+  });
+});
+
+describe('normalizeHistory / flattenToolBlocks', () => {
+  it('drops a leading assistant message, merges same roles and drops a trailing user message', () => {
+    expect(normalizeHistory([{ role: 'assistant', text: 'a' }, { role: 'user', text: 'u1' }, { role: 'user', text: 'u2' }, { role: 'assistant', text: 'a2' }, { role: 'user', text: 'dangling' }])).toEqual([
+      { role: 'user', content: [{ text: 'u1\n\nu2' }] },
+      { role: 'assistant', content: [{ text: 'a2' }] },
+    ]);
+  });
+  it('turns tool blocks into text', () => {
+    const out = flattenToolBlocks([
+      { role: 'assistant', content: [{ toolUse: { toolUseId: '1', name: 'x', input: {} } }] },
+      { role: 'user', content: [{ toolResult: { toolUseId: '1', content: [{ text: 'R' }] } }] },
+    ]);
+    expect(JSON.stringify(out)).not.toMatch(/toolUse|toolResult/);
+    expect(JSON.stringify(out)).toContain('R');
+  });
+});
