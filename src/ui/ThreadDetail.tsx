@@ -1,6 +1,8 @@
+import { useState } from 'react';
 import { useDataSource } from '../data/DataProvider';
-import { filtersFromSearch } from '@findingtrail/domain';
-import { formatDateTime, toolLabel, PR_STATE_LABEL, SEVERITY_LABEL, safeUrl, typeLabel } from './labels';
+import { filtersFromSearch, isReplyLabel, type ReplyClassification } from '@findingtrail/domain';
+import type { Role } from '../auth/authClient';
+import { CLASSIFICATION_LABEL, formatDateTime, toolLabel, PR_STATE_LABEL, SEVERITY_LABEL, safeUrl, typeLabel } from './labels';
 import { ToolBadge } from './ToolBadge';
 import { Markdown } from './Markdown';
 import { ResolutionPill } from './ResolutionPill';
@@ -8,8 +10,13 @@ import { listHref } from './router';
 import { ErrorState, Loading } from './states';
 import { useAsync } from './useAsync';
 const ROLE_LABEL = { aikido: 'Scanner', dev: 'Developer', other_bot: 'Other bot' } as const;
-export function ThreadDetail({ id, back }: { id: string; back: string }) {
+function classificationSource(c: ReplyClassification): string {
+  return c.source === 'admin' ? `Admin${c.correctedAt ? `, ${formatDateTime(c.correctedAt)}` : ''}` : 'AI';
+}
+export function ThreadDetail({ id, back, role }: { id: string; back: string; role?: Role }) {
   const source = useDataSource();
+  const [correcting, setCorrecting] = useState(false);
+  const [correctError, setCorrectError] = useState<string | null>(null);
   const { state, retry } = useAsync(() => source.getThread(id), id);
   const backLink = <a className="back-link" href={listHref(filtersFromSearch(back))}>← Back to list</a>;
   if (state.status === 'loading') return <Loading label="Loading thread…" rows={4} />;
@@ -26,6 +33,21 @@ export function ThreadDetail({ id, back }: { id: string; back: string }) {
   const { thread: t, pr } = row;
   const roleLabel = (r: keyof typeof ROLE_LABEL) => (r === 'aikido' ? toolLabel(t.tool) : ROLE_LABEL[r]);
   const prUrl = safeUrl(pr?.url);
+  const classification = row.classification;
+  const admin = role === 'admin' ? source.admin : undefined;
+  async function correct(value: string) {
+    if (!admin || !isReplyLabel(value)) return;
+    setCorrecting(true);
+    setCorrectError(null);
+    try {
+      await admin.correctClassification(t.id, value);
+      retry();
+    } catch (e) {
+      setCorrectError(e instanceof Error ? e.message : 'Could not save the change.');
+    } finally {
+      setCorrecting(false);
+    }
+  }
   return (
     <article aria-labelledby="thread-title">
       {backLink}
@@ -43,6 +65,31 @@ export function ThreadDetail({ id, back }: { id: string; back: string }) {
           {t.path ? (<><dt>File</dt><dd className="mono">{t.path}{t.line ? `:${t.line}` : ''}</dd></>) : null}
           {pr ? (<><dt>Pull request</dt><dd>{pr.title} ({PR_STATE_LABEL[pr.state]}, author {pr.author})</dd></>) : null}
         </dl>
+        {classification || admin ? (
+          <div className="reply-type" aria-label="Reply type">
+            {classification ? (
+              <p>
+                <strong>Reply type:</strong>{' '}
+                <span className={`reply-chip reply-${classification.label}`}>{CLASSIFICATION_LABEL[classification.label]}</span>{' '}
+                <span className="muted">
+                  {Math.round(classification.confidence * 100)}% confidence · {classificationSource(classification)}
+                </span>
+              </p>
+            ) : (
+              <p className="muted">Reply type: not classified yet.</p>
+            )}
+            {admin ? (
+              <label className="reply-correct">
+                Correct reply type
+                <select value={classification?.label ?? ''} disabled={correcting} onChange={(e) => void correct(e.target.value)}>
+                  <option value="" disabled>Choose…</option>
+                  {Object.entries(CLASSIFICATION_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                </select>
+              </label>
+            ) : null}
+            {correctError ? <p role="alert" className="status-error">{correctError}</p> : null}
+          </div>
+        ) : null}
         {prUrl ? (
           <p>
             <a href={prUrl} target="_blank" rel="noopener noreferrer">View PR on GitHub</a>

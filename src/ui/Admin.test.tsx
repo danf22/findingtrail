@@ -43,6 +43,12 @@ function fakeAdmin(repos: RepoSetting[], over: Partial<AdminApi> = {}) {
     setTools: vi.fn(async () => {}),
     setDemoMode: vi.fn(async () => {}),
     listSyncRuns: vi.fn(async () => []),
+    getAiSettings: vi.fn(async () => ({ modelId: 'us.amazon.ergo-1.0', maxTokens: 8192, scheduleEnabled: false })),
+    setAiSettings: vi.fn(async () => {}),
+    testModel: vi.fn(async (modelId?: string) => ({ modelId: modelId ?? 'us.amazon.ergo-1.0', latencyMs: 420, inputTokens: 12, outputTokens: 3 })),
+    generateInsights: vi.fn(async () => ({ status: 'succeeded' as const })),
+    classifyReplies: vi.fn(async () => ({ status: 'ok' as const, classified: 4, remaining: 0 })),
+    correctClassification: vi.fn(async () => {}),
     ...over,
   };
   return api;
@@ -227,5 +233,45 @@ describe('Install return at startup', () => {
     );
     await waitFor(() => expect(window.location.hash).toBe('#/admin'));
     expect(window.location.search).toContain('installation_id=42');
+  });
+});
+
+describe('Admin AI analysis', () => {
+  it('saves the model, max tokens and schedule', async () => {
+    const api = fakeAdmin([repo()]);
+    renderAdmin(api);
+    await userEvent.selectOptions(await screen.findByLabelText('Model'), 'us.amazon.nova-pro-v1:0');
+    const tokens = screen.getByLabelText('Max output tokens');
+    await userEvent.clear(tokens);
+    await userEvent.type(tokens, '4000');
+    await userEvent.click(screen.getByRole('switch', { name: /Weekly scheduled analysis/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save AI settings' }));
+    expect(api.setAiSettings).toHaveBeenCalledWith({ modelId: 'us.amazon.nova-pro-v1:0', maxTokens: 4000, scheduleEnabled: true });
+    expect(await screen.findByText('AI settings saved.')).toBeInTheDocument();
+  });
+  it('blocks saving an out-of-range token limit', async () => {
+    renderAdmin(fakeAdmin([repo()]));
+    const tokens = await screen.findByLabelText('Max output tokens');
+    await userEvent.clear(tokens);
+    await userEvent.type(tokens, '100');
+    expect(screen.getByRole('button', { name: 'Save AI settings' })).toBeDisabled();
+  });
+  it('tests the model and shows id, latency and tokens', async () => {
+    const api = fakeAdmin([repo()]);
+    renderAdmin(api);
+    await userEvent.click(await screen.findByRole('button', { name: 'Test model' }));
+    expect(api.testModel).toHaveBeenCalledWith('us.amazon.ergo-1.0');
+    expect(await screen.findByText(/Model us\.amazon\.ergo-1\.0: 420 ms, 12 tokens in, 3 tokens out/)).toBeInTheDocument();
+  });
+  it('shows the fixed message when generating fails', async () => {
+    const api = fakeAdmin([repo()], { generateInsights: vi.fn(async () => { throw new Error('Model access is not enabled for this model. Enable it in the Amazon Bedrock console.'); }) });
+    renderAdmin(api);
+    await userEvent.click(await screen.findByRole('button', { name: 'Generate analysis' }));
+    expect(await screen.findByText(/Model access is not enabled/)).toBeInTheDocument();
+  });
+  it('classifies replies and reports the count', async () => {
+    renderAdmin(fakeAdmin([repo()]));
+    await userEvent.click(await screen.findByRole('button', { name: 'Classify replies' }));
+    expect(await screen.findByText('Classified 4 threads.')).toBeInTheDocument();
   });
 });

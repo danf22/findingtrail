@@ -3,6 +3,8 @@ import { Admin } from './ui/Admin';
 import { AppShell } from './ui/AppShell';
 import { AuthGate } from './ui/AuthGate';
 import { Dashboard } from './ui/Dashboard';
+import { Developers } from './ui/Developers';
+import { Insights } from './ui/Insights';
 import { Explorer } from './ui/Explorer';
 import { adminHref, hasInstallReturn, navigate, useRoute } from './ui/router';
 import { ThreadDetail } from './ui/ThreadDetail';
@@ -11,6 +13,7 @@ import './styles/tokens.css';
 import './styles/base.css';
 import './styles/components.css';
 import './styles/explorer.css';
+import './styles/insights.css';
 export default function App() {
   const route = useRoute();
   // The GitHub App Setup URL is the site root, so the install return lands outside the hash routes.
@@ -21,11 +24,15 @@ export default function App() {
     <ThemeProvider>
       <AuthGate>
         {(signOut, role) => (
-          <AppShell active={route.name === 'metrics' || route.name === 'admin' ? route.name : 'list'} signOut={signOut} role={role}>
+          <AppShell active={route.name === 'thread' ? 'list' : route.name} signOut={signOut} role={role}>
             {route.name === 'admin' ? (
               <Admin role={role} />
             ) : route.name === 'thread' ? (
-              <ThreadDetail key={route.id} id={route.id} back={route.back} />
+              <ThreadDetail key={route.id} id={route.id} back={route.back} role={role} />
+            ) : route.name === 'insights' ? (
+              <Insights filters={route.filters} role={role} />
+            ) : route.name === 'developers' ? (
+              <Developers filters={route.filters} />
             ) : route.name === 'metrics' ? (
               <Dashboard filters={route.filters} />
             ) : (

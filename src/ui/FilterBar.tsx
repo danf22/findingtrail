@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react';
 import { useEffect, useId, useRef, useState } from 'react';
-import type { ThreadFilters } from '@findingtrail/domain';
+import { isReplyLabel, type ThreadFilters } from '@findingtrail/domain';
 import { CloseIcon, SearchIcon, SlidersIcon } from './icons';
-import { PR_STATE_LABEL, SEVERITIES, SEVERITY_LABEL, TOOL_LABEL, toolLabel, typeLabel } from './labels';
+import { CLASSIFICATION_LABEL, PR_STATE_LABEL, SEVERITIES, SEVERITY_LABEL, TOOL_LABEL, toolLabel, typeLabel } from './labels';
 export interface FilterOptions {
   repos: string[];
   tools: string[];
@@ -26,10 +26,11 @@ function activeChips(f: ThreadFilters): { key: keyof ThreadFilters; label: strin
   if (f.prAuthor) chips.push({ key: 'prAuthor', label: `PR author: ${f.prAuthor}` });
   if (f.devResponder) chips.push({ key: 'devResponder', label: `Responding dev: ${f.devResponder}` });
   if (f.prState) chips.push({ key: 'prState', label: `PR state: ${PR_STATE_LABEL[f.prState]}` });
+  if (f.classification) chips.push({ key: 'classification', label: `Reply type: ${CLASSIFICATION_LABEL[f.classification]}` });
   if (f.text) chips.push({ key: 'text', label: `Search: ${f.text}` });
   return chips;
 }
-const MORE_KEYS: (keyof ThreadFilters)[] = ['repo', 'type', 'from', 'to', 'prAuthor', 'devResponder', 'prState'];
+const MORE_KEYS: (keyof ThreadFilters)[] = ['repo', 'type', 'from', 'to', 'prAuthor', 'devResponder', 'prState', 'classification'];
 const TOOLS = Object.keys(TOOL_LABEL);
 
 function Seg({ label, children }: { label: string; children: ReactNode }) {
@@ -167,6 +168,13 @@ export function FilterBar({
             <select value={filters.prState ?? ''} onChange={(e) => set({ prState: (e.target.value || undefined) as ThreadFilters['prState'] })}>
               <option value="">All</option>
               {Object.entries(PR_STATE_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+            </select>
+          </label>
+          <label>
+            Reply type
+            <select value={filters.classification ?? ''} onChange={(e) => set({ classification: isReplyLabel(e.target.value) ? e.target.value : undefined })}>
+              <option value="">All</option>
+              {Object.entries(CLASSIFICATION_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
             </select>
           </label>
         </div>

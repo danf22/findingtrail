@@ -1,0 +1,25 @@
+/* ---------- Insights, developers, reply types ---------- */
+.reply-chip { display: inline-flex; align-items: center; padding: 0.1rem 0.6rem; border-radius: 999px; font-size: 0.78rem; font-weight: 700; white-space: nowrap; background: var(--surface-2); color: var(--text); border: 1px solid var(--border); }
+.reply-false_positive { background: var(--warn-soft); color: var(--warn); border-color: transparent; }
+.reply-fixed { background: var(--ok-soft); color: var(--ok); border-color: transparent; }
+.reply-risk_accepted { background: var(--accent-soft); color: var(--text); }
+.reply-type { margin: var(--space-2) 0; }
+.reply-correct { display: flex; flex-direction: column; gap: 0.25rem; max-width: 16rem; font-size: 0.8rem; font-weight: 600; color: var(--text-muted); }
+.insights-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-4); margin-bottom: var(--space-4); }
+.insights .panel, .developers .panel { padding: var(--space-4); margin-bottom: var(--space-4); }
+.insights .panel h3 { margin-top: 0; }
+.insights-table td, .dev-table td { vertical-align: middle; }
+.insights-table .sev { margin: 0 0.2rem 0.2rem 0; }
+.insight-summary { font-size: 1.05rem; white-space: pre-line; }
+.insight-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: var(--space-3); margin: var(--space-3) 0; }
+.insight-card { padding: var(--space-3); margin: 0; white-space: pre-line; }
+.insight-card h4 { margin-top: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.insight-card h5 { margin: var(--space-2) 0 0.25rem; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); }
+.insight-card ul { margin: 0; padding-left: 1.1rem; }
+.eff-high { background: var(--ok-soft); color: var(--ok); }
+.eff-medium { background: var(--warn-soft); color: var(--warn); }
+.eff-low, .eff-insufficient_data { background: var(--surface-2); color: var(--text-muted); }
+.sort-button { background: none; border: 0; min-height: 0; padding: 0; font: inherit; text-transform: inherit; letter-spacing: inherit; color: inherit; }
+.sort-button:hover:not(:disabled) { background: none; text-decoration: underline; }
+.dev-summary { margin: 0.25rem 0 0; font-size: 0.8rem; white-space: pre-line; }
+.dev-table .sev { margin-left: 0.25rem; text-decoration: none; }

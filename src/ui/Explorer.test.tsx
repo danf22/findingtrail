@@ -215,4 +215,15 @@ describe('Detail', () => {
     renderApp(sourceFromRows([], { getThread: () => Promise.reject(new Error('x')) }), '#/thread/x');
     expect(await screen.findByText('Could not load thread.')).toBeInTheDocument();
   });
+  it('filters by reply type with an active chip', async () => {
+    renderApp(createDemoSource());
+    await screen.findByText(`${demoRows.length} threads`);
+    await userEvent.click(screen.getByRole('button', { name: /More filters/ }));
+    await userEvent.selectOptions(await screen.findByLabelText('Reply type'), 'false_positive');
+    expect(window.location.hash).toContain('classification=false_positive');
+    expect(await screen.findByRole('button', { name: 'Remove filter Reply type: False positive' })).toBeInTheDocument();
+    const expected = (await createDemoSource().listAllThreadRows({ classification: 'false_positive' })).length;
+    expect(expected).toBeGreaterThan(0);
+    expect(await screen.findByText(`${expected} threads`)).toBeInTheDocument();
+  });
 });

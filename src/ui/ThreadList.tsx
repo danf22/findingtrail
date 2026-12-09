@@ -2,7 +2,7 @@ import type { KeyboardEvent } from 'react';
 import type { Page } from '../data';
 import { isResolvable, type ThreadFilters, type ThreadRow } from '@findingtrail/domain';
 import { CheckCircleIcon, DashCircleIcon, ExternalIcon, FileIcon, NoReplyIcon, OpenCircleIcon, PrIcon, ReplyIcon } from './icons';
-import { formatDate, PR_STATE_LABEL, relativeTime, safeUrl, SEVERITY_LABEL, typeLabel } from './labels';
+import { CLASSIFICATION_LABEL, formatDate, PR_STATE_LABEL, relativeTime, safeUrl, SEVERITY_LABEL, typeLabel } from './labels';
 import { ToolBadge } from './ToolBadge';
 import { ResolutionPill } from './ResolutionPill';
 import { threadHref } from './router';
@@ -65,6 +65,11 @@ function GithubLink({ row }: { row: ThreadRow }) {
   );
 }
 
+function ClassificationChip({ row }: { row: ThreadRow }) {
+  const c = row.classification;
+  if (!c) return null;
+  return <span className={`reply-chip reply-${c.label}`} title="Reply type">{CLASSIFICATION_LABEL[c.label]}</span>;
+}
 function Card({ row, filters, index }: { row: ThreadRow; filters: ThreadFilters; index: number }) {
   const { thread: t, pr } = row;
   const path = filePath(t);
@@ -81,6 +86,7 @@ function Card({ row, filters, index }: { row: ThreadRow; filters: ThreadFilters;
         <span className={`sev sev-${t.severity}`}>{SEVERITY_LABEL[t.severity]}</span>
         <ToolBadge tool={t.tool} />
         <span className="type-chip">{typeLabel(t.findingType)}</span>
+        <ClassificationChip row={row} />
       </div>
       <div className="tcard-bottom">
         <span className="path-line" title={path ?? undefined}>
@@ -120,7 +126,7 @@ function Table({ items, filters }: { items: ThreadRow[]; filters: ThreadFilters 
                 <td data-label="Repository" className="repo-pr"><RepoName repo={t.repo} /></td>
                 <td data-label="Tool"><ToolBadge tool={t.tool} /></td>
                 <td data-label="PR">#{t.prNumber} {pr ? prStatePill(pr.state) : null}</td>
-                <td data-label="Type"><span className="type-chip">{typeLabel(t.findingType)}</span></td>
+                <td data-label="Type"><span className="type-chip">{typeLabel(t.findingType)}</span> <ClassificationChip row={row} /></td>
                 <td data-label="Severity"><span className={`sev sev-${t.severity}`}>{SEVERITY_LABEL[t.severity]}</span></td>
                 <td data-label="Status"><ResolutionPill thread={t} /></td>
                 <td data-label="Reply">

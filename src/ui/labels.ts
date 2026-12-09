@@ -1,4 +1,4 @@
-import type { Severity } from '@findingtrail/domain';
+import type { ReplyLabel, Severity } from '@findingtrail/domain';
 
 export const SEVERITY_LABEL: Record<Severity, string> = {
   critical: 'Critical',
@@ -54,3 +54,12 @@ export function relativeTime(iso: string, now: number = Date.now()): string {
   if (days < 60) return `${days} d ago`;
   return formatDate(iso);
 }
+
+export const CLASSIFICATION_LABEL: Record<ReplyLabel, string> = {
+  false_positive: 'False positive',
+  fixed: 'Fixed',
+  risk_accepted: 'Risk accepted',
+  question: 'Question',
+  other: 'Other',
+};
+export const CLASSIFICATION_LABELS = Object.keys(CLASSIFICATION_LABEL) as ReplyLabel[];

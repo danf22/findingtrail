@@ -4,6 +4,8 @@ export type Route =
   | { name: 'list'; filters: ThreadFilters }
   | { name: 'thread'; id: string; back: string }
   | { name: 'metrics'; filters: ThreadFilters }
+  | { name: 'insights'; filters: ThreadFilters }
+  | { name: 'developers'; filters: ThreadFilters }
   | { name: 'admin' };
 export function parseHash(hash: string): Route {
   const raw = hash.replace(/^#/, '') || '/';
@@ -12,12 +14,16 @@ export function parseHash(hash: string): Route {
     return { name: 'thread', id: decodeURIComponent(path.slice('/thread/'.length)), back: search };
   }
   if (path === '/admin') return { name: 'admin' };
+  if (path === '/insights') return { name: 'insights', filters: filtersFromSearch(search) };
+  if (path === '/developers') return { name: 'developers', filters: filtersFromSearch(search) };
   if (path === '/metrics') return { name: 'metrics', filters: filtersFromSearch(search) };
   return { name: 'list', filters: filtersFromSearch(search) };
 }
 const withSearch = (path: string, search: string) => `#${path}${search ? `?${search}` : ''}`;
 export const listHref = (f: ThreadFilters = {}) => withSearch('/', filtersToSearch(f));
 export const metricsHref = (f: ThreadFilters = {}) => withSearch('/metrics', filtersToSearch(f));
+export const insightsHref = (f: ThreadFilters = {}) => withSearch('/insights', filtersToSearch(f));
+export const developersHref = (f: ThreadFilters = {}) => withSearch('/developers', filtersToSearch(f));
 /** `back` keeps the explorer filters so you can return to the same list. */
 export const threadHref = (id: string, back: ThreadFilters = {}) =>
   withSearch(`/thread/${encodeURIComponent(id)}`, filtersToSearch(back));

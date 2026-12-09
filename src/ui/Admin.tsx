@@ -1,8 +1,15 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import type { Role } from '../auth/authClient';
 import { useDataSource } from '../data/DataProvider';
-import type { AdminApi, RepoSetting } from '../data/types';
-import type { ToolConfig } from '@findingtrail/domain';
+import type { AdminApi, AiSettings, AiTestResult, RepoSetting } from '../data/types';
+import {
+  AI_MODELS,
+  clampMaxTokens,
+  DEMO_MODEL_ID,
+  MAX_AI_MAX_TOKENS,
+  MIN_AI_MAX_TOKENS,
+  type ToolConfig,
+} from '@findingtrail/domain';
 import { hasInstallReturn } from './router';
 import { EmptyState, ErrorState, Loading } from './states';
 import { ToolBadge } from './ToolBadge';
@@ -62,6 +69,9 @@ function AdminPanel({ api }: { api: AdminApi }) {
       </Section>
       <Section title="Settings">
         <SettingsPanel api={api} onChanged={reload} />
+      </Section>
+      <Section title="AI analysis">
+        <AiSection api={api} />
       </Section>
     </div>
   );
@@ -391,6 +401,118 @@ function SettingsPanel({ api, onChanged }: { api: AdminApi; onChanged: () => voi
         Show demo data
       </label>
       {notice ? <p role={notice.ok ? 'status' : 'alert'} className={notice.ok ? 'status-ok' : 'status-error'}>{notice.text}</p> : null}
+    </>
+  );
+}
+
+function AiSection({ api }: { api: AdminApi }) {
+  const [version, setVersion] = useState(0);
+  const [settingsVersion, setSettingsVersion] = useState(0);
+  const settings = useAsync(() => api.getAiSettings(), `ai:${settingsVersion}`);
+  const source = useDataSource();
+  const runs = useAsync(() => source.listInsightsRuns(), `ai-runs:${version}`);
+  const [edit, setEdit] = useState<Partial<AiSettings>>({});
+  const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
+  const [test, setTest] = useState<AiTestResult | null>(null);
+  const [busy, setBusy] = useState<'save' | 'test' | 'insights' | 'classify' | null>(null);
+  if (settings.state.status === 'loading') return <Loading label="Loading AI settings" rows={2} />;
+  if (settings.state.status === 'error') return <ErrorState message="Could not load AI settings." retry={settings.retry} />;
+  const current: AiSettings = { ...settings.state.data, ...edit };
+  const validTokens = Number.isInteger(current.maxTokens) && current.maxTokens >= MIN_AI_MAX_TOKENS && current.maxTokens <= MAX_AI_MAX_TOKENS;
+  async function act(kind: NonNullable<typeof busy>, fn: () => Promise<string>) {
+    setBusy(kind);
+    setNotice(null);
+    if (kind === 'test') setTest(null);
+    try {
+      setNotice({ ok: true, text: await fn() });
+    } catch (e) {
+      setNotice({ ok: false, text: message(e) });
+    } finally {
+      setBusy(null);
+      setVersion((v) => v + 1);
+    }
+  }
+  const save = () =>
+    act('save', async () => {
+      await api.setAiSettings({ ...current, maxTokens: clampMaxTokens(current.maxTokens) });
+      setEdit({});
+      setSettingsVersion((v) => v + 1);
+      return 'AI settings saved.';
+    });
+  const testModel = () =>
+    act('test', async () => {
+      setTest(await api.testModel(current.modelId));
+      return 'The model answered.';
+    });
+  const generate = () =>
+    act('insights', async () => {
+      const r = await api.generateInsights({});
+      return r.status === 'partial' ? 'Analysis finished with partial results.' : 'Analysis finished.';
+    });
+  const classify = () =>
+    act('classify', async () => {
+      const r = await api.classifyReplies();
+      return r.status === 'partial' ? `Classified ${r.classified} threads, ${r.remaining} left. Run it again to continue.` : `Classified ${r.classified} threads.`;
+    });
+  const working = busy !== null;
+  return (
+    <>
+      <p className="panel-note">The model reads masked reply text to classify replies and to write the Insights report. Viewers see the results; only admins run it.</p>
+      <div className="admin-field">
+        <label htmlFor="ai-model">Model</label>
+        <select id="ai-model" value={current.modelId} onChange={(e) => setEdit((s) => ({ ...s, modelId: e.target.value }))}>
+          {AI_MODELS.map((m) => <option key={m.id} value={m.id}>{m.label} ({m.vendor})</option>)}
+        </select>
+      </div>
+      <div className="admin-field">
+        <label htmlFor="ai-tokens">Max output tokens</label>
+        <input
+          id="ai-tokens"
+          type="number"
+          min={MIN_AI_MAX_TOKENS}
+          max={MAX_AI_MAX_TOKENS}
+          value={Number.isFinite(current.maxTokens) ? current.maxTokens : ''}
+          aria-invalid={!validTokens}
+          onChange={(e) => setEdit((s) => ({ ...s, maxTokens: e.target.value === '' ? NaN : Number(e.target.value) }))}
+        />
+        {!validTokens ? <p role="alert" className="status-error">Enter a whole number from {MIN_AI_MAX_TOKENS} to {MAX_AI_MAX_TOKENS}.</p> : null}
+      </div>
+      <label className="admin-switch">
+        <input type="checkbox" role="switch" checked={current.scheduleEnabled} onChange={(e) => setEdit((s) => ({ ...s, scheduleEnabled: e.target.checked }))} />
+        Weekly scheduled analysis
+      </label>
+      <p className="panel-note">The schedule also needs the SAM stack deployed with its analysis schedule. Without it this switch has no effect.</p>
+      <p className="admin-actions">
+        <button type="button" className="btn-primary" onClick={() => void save()} disabled={working || !validTokens}>{busy === 'save' ? 'Saving…' : 'Save AI settings'}</button>{' '}
+        <button type="button" onClick={() => void testModel()} disabled={working}>{busy === 'test' ? 'Testing…' : 'Test model'}</button>{' '}
+        <button type="button" onClick={() => void generate()} disabled={working}>{busy === 'insights' ? 'Generating analysis…' : 'Generate analysis'}</button>{' '}
+        <button type="button" onClick={() => void classify()} disabled={working}>{busy === 'classify' ? 'Classifying replies…' : 'Classify replies'}</button>
+      </p>
+      {busy === 'insights' || busy === 'classify' ? <p role="status">This can take a minute. Keep this page open.</p> : null}
+      {notice ? <p role={notice.ok ? 'status' : 'alert'} className={notice.ok ? 'status-ok' : 'status-error'}>{notice.text}</p> : null}
+      {test ? (
+        <p role="status" className="status-ok">
+          Model {test.modelId}: {test.latencyMs} ms, {test.inputTokens} tokens in, {test.outputTokens} tokens out.
+        </p>
+      ) : null}
+      {source.mode === 'demo' ? <p className="panel-note">Demo mode: results are sample data and no model is called.</p> : null}
+      {runs.state.status === 'ready' && runs.state.data.length > 0 ? (
+        <table className="mini-table" aria-label="Recent AI runs">
+          <thead><tr><th>Date</th><th>Kind</th><th>Model</th><th>Status</th><th>Tokens in</th><th>Tokens out</th></tr></thead>
+          <tbody>
+            {runs.state.data.slice(0, 10).map((r) => (
+              <tr key={r.id}>
+                <td>{formatDate(r.createdAt)}</td>
+                <td>{r.kind}</td>
+                <td>{r.modelId === DEMO_MODEL_ID ? 'Sample data (no model called)' : r.modelId}</td>
+                <td>{r.status}{r.errorCode ? ` (${r.errorCode})` : ''}</td>
+                <td className="num">{r.inputTokens ?? '-'}</td>
+                <td className="num">{r.outputTokens ?? '-'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : null}
     </>
   );
 }
