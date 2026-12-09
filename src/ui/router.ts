@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import { filtersFromSearch, filtersToSearch, type ThreadFilters } from '@findingtrail/domain';
+export type Board = 'overview' | 'mine' | 'shared';
 export type Route =
   | { name: 'list'; filters: ThreadFilters }
   | { name: 'thread'; id: string; back: string }
-  | { name: 'metrics'; filters: ThreadFilters }
+  | { name: 'metrics'; filters: ThreadFilters; board: Board; dash?: string }
   | { name: 'insights'; filters: ThreadFilters }
   | { name: 'developers'; filters: ThreadFilters }
   | { name: 'admin' };
@@ -16,12 +17,20 @@ export function parseHash(hash: string): Route {
   if (path === '/admin') return { name: 'admin' };
   if (path === '/insights') return { name: 'insights', filters: filtersFromSearch(search) };
   if (path === '/developers') return { name: 'developers', filters: filtersFromSearch(search) };
-  if (path === '/metrics') return { name: 'metrics', filters: filtersFromSearch(search) };
+  if (path === '/metrics') {
+    const p = new URLSearchParams(search);
+    const b = p.get('board');
+    const board: Board = b === 'mine' || b === 'shared' ? b : 'overview';
+    return { name: 'metrics', filters: filtersFromSearch(search), board, dash: board === 'overview' ? undefined : p.get('dash') || undefined };
+  }
   return { name: 'list', filters: filtersFromSearch(search) };
 }
 const withSearch = (path: string, search: string) => `#${path}${search ? `?${search}` : ''}`;
 export const listHref = (f: ThreadFilters = {}) => withSearch('/', filtersToSearch(f));
 export const metricsHref = (f: ThreadFilters = {}) => withSearch('/metrics', filtersToSearch(f));
+/** Saved dashboards: the tab (`mine` or `shared`) and optionally one dashboard. */
+export const boardHref = (board: Board, dash?: string) =>
+  board === 'overview' ? '#/metrics' : `#/metrics?board=${board}${dash ? `&dash=${encodeURIComponent(dash)}` : ''}`;
 export const insightsHref = (f: ThreadFilters = {}) => withSearch('/insights', filtersToSearch(f));
 export const developersHref = (f: ThreadFilters = {}) => withSearch('/developers', filtersToSearch(f));
 /** `back` keeps the explorer filters so you can return to the same list. */

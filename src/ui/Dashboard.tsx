@@ -1,3 +1,4 @@
+import type { KeyboardEvent } from 'react';
 import {
   aggregateSnapshots,
   type Aggregate,
@@ -12,15 +13,14 @@ import {
 } from '@findingtrail/domain';
 import { useDataSource } from '../data/DataProvider';
 import { BarList, TrendChart } from './charts';
+import { formatDuration } from './format';
 import { formatDate, SEVERITY_LABEL, toolLabel, typeLabel } from './labels';
-import { listHref, metricsHref, navigate, threadHref } from './router';
+import type { Role } from '../auth/authClient';
+import { Boards } from './dashboards/Boards';
+import { boardHref, listHref, metricsHref, navigate, threadHref, type Board } from './router';
 import { EmptyState, ErrorState, Loading } from './states';
 import { useAsync } from './useAsync';
-export function formatDuration(ms: number | null): string {
-  if (ms === null) return '—';
-  const hours = ms / 3_600_000;
-  return hours < 48 ? `${Math.round(hours * 10) / 10} h` : `${Math.round((hours / 24) * 10) / 10} d`;
-}
+export { formatDuration };
 interface DashboardData {
   agg: Aggregate;
   repos: string[];
@@ -29,7 +29,52 @@ interface DashboardData {
   devs: Bucket[];
   repoTop: Bucket[];
 }
-export function Dashboard({ filters }: { filters: ThreadFilters }) {
+const TABS: { board: Board; label: string }[] = [
+  { board: 'overview', label: 'Overview' },
+  { board: 'mine', label: 'My dashboards' },
+  { board: 'shared', label: 'Shared' },
+];
+export function Dashboard({ filters, board = 'overview', dash, role }: { filters: ThreadFilters; board?: Board; dash?: string; role?: Role }) {
+  const source = useDataSource();
+  const tabs = source.dashboards !== undefined;
+  const active: Board = tabs ? board : 'overview';
+  const onKeyDown = (e: KeyboardEvent, index: number) => {
+    const last = TABS.length - 1;
+    const next = e.key === 'ArrowRight' ? (index === last ? 0 : index + 1) : e.key === 'ArrowLeft' ? (index === 0 ? last : index - 1) : e.key === 'Home' ? 0 : e.key === 'End' ? last : -1;
+    if (next < 0) return;
+    e.preventDefault();
+    navigate(boardHref(TABS[next].board), true);
+    document.getElementById(`board-tab-${TABS[next].board}`)?.focus();
+  };
+  return (
+    <section aria-labelledby="metrics-title">
+      <h2 id="metrics-title">Metrics</h2>
+      {tabs ? (
+        <div className="board-tabs" role="tablist" aria-label="Dashboards">
+          {TABS.map((t, i) => (
+            <button
+              key={t.board}
+              type="button"
+              role="tab"
+              id={`board-tab-${t.board}`}
+              aria-selected={active === t.board}
+              aria-controls="board-panel"
+              tabIndex={active === t.board ? 0 : -1}
+              onClick={() => navigate(boardHref(t.board), true)}
+              onKeyDown={(e) => onKeyDown(e, i)}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+      ) : null}
+      <div id="board-panel" role={tabs ? 'tabpanel' : undefined} aria-labelledby={tabs ? `board-tab-${active}` : undefined}>
+        {active === 'overview' ? <Overview filters={filters} /> : <Boards key={active} scope={active} dash={dash} role={role} />}
+      </div>
+    </section>
+  );
+}
+function Overview({ filters }: { filters: ThreadFilters }) {
   const source = useDataSource();
   const range = { repo: filters.repo, from: filters.from, to: filters.to };
   const { state, retry } = useAsync(async () => {
@@ -50,8 +95,7 @@ export function Dashboard({ filters }: { filters: ThreadFilters }) {
     navigate(metricsHref(next), true);
   };
   return (
-    <section aria-labelledby="metrics-title">
-      <h2 id="metrics-title">Metrics</h2>
+    <>
       <div className="filters-card">
       <form className="filters" aria-label="Metrics filters" onSubmit={(e) => e.preventDefault()}>
         <label>
@@ -76,7 +120,7 @@ export function Dashboard({ filters }: { filters: ThreadFilters }) {
       {state.status === 'loading' ? <Loading label="Loading metrics…" cards={5} rows={0} /> : null}
       {state.status === 'error' ? <ErrorState message="Could not load metrics." retry={retry} /> : null}
       {state.status === 'ready' ? <Body data={state.data} /> : null}
-    </section>
+    </>
   );
 }
 function Body({ data }: { data: DashboardData }) {
