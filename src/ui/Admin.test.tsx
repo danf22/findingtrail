@@ -13,6 +13,7 @@ import { demoRows, sourceFromRows } from './testUtils';
 const repo = (over: Partial<RepoSetting> = {}): RepoSetting => ({
   fullName: 'acme/api',
   source: 'github',
+  external: false,
   archived: false,
   included: false,
   accessState: 'ok',
@@ -33,6 +34,8 @@ function fakeAdmin(repos: RepoSetting[], over: Partial<AdminApi> = {}) {
     getGithubStatus: vi.fn(async () => ({ configured: true, connected: false, installations: [] })),
     startGithubConnect: vi.fn(async () => 'https://github.com/apps/x/installations/new?state=s'),
     completeGithubConnect: vi.fn(async () => ({ account: 'acme', repositories: 7 })),
+    addPublicRepo: vi.fn(async (r: string) => r),
+    removePublicRepo: vi.fn(async () => {}),
     syncRepos: vi.fn(async () => ({ accessible: 2, added: 1, lost: 0 })),
     startBackfill: vi.fn(async () => ({ status: 'ok' as const, remaining: [] })),
     getAdminSettings: vi.fn(async () => ({ botPattern: 'aikido', demoMode: true })),
@@ -107,6 +110,24 @@ describe('Admin repositories', () => {
     renderAdmin(api);
     await userEvent.click(await screen.findByRole('button', { name: 'Sync repository list' }));
     expect(await screen.findByText(/2 accessible, 1 new, 0 without access/)).toBeInTheDocument();
+  });
+  it('adds a public repository, marks it Public and removes it', async () => {
+    const api = fakeAdmin([repo({ fullName: 'Aikido-demo-apps/vulnerable-demo-app-1', external: true })]);
+    renderAdmin(api);
+    expect(await screen.findByText('Public')).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText('Add a public repository'), 'octo/hello');
+    await userEvent.click(screen.getByRole('button', { name: 'Add public repository' }));
+    expect(api.addPublicRepo).toHaveBeenCalledWith('octo/hello');
+    expect(await screen.findByText(/Added public repository octo\/hello/)).toBeInTheDocument();
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    await userEvent.click(screen.getByRole('button', { name: 'Remove Aikido-demo-apps/vulnerable-demo-app-1' }));
+    expect(api.removePublicRepo).toHaveBeenCalledWith('Aikido-demo-apps/vulnerable-demo-app-1');
+  });
+  it('shows the error when a public repository cannot be added', async () => {
+    renderAdmin(fakeAdmin([], { addPublicRepo: vi.fn(async () => { throw new Error('Only public repositories can be added.'); }) }));
+    await userEvent.type(await screen.findByLabelText('Add a public repository'), 'octo/private');
+    await userEvent.click(screen.getByRole('button', { name: 'Add public repository' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Only public repositories can be added.');
   });
   it('shows an error state when the list cannot be loaded', async () => {
     renderAdmin(fakeAdmin([], { listRepoSettings: vi.fn(async () => { throw new Error('x'); }) }));

@@ -48,6 +48,12 @@ export function fakeDb(seed: Record<string, Rec[]> = {}, opts: { whoami?: unknow
             }
             return { data: null, error: null };
           }),
+        delete: () =>
+          query<null>((eqs) => {
+            writes.push(`delete:${table}`);
+            tables[table] = rows(table).filter((r) => !eqs.every(([c, v]) => r[c] === v));
+            return { data: null, error: null };
+          }),
         update: (values) =>
           query<null>((eqs) => {
             writes.push(`update:${table}`);

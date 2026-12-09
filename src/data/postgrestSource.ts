@@ -125,6 +125,7 @@ export function mapRepoSetting(r: Rec): RepoSetting {
   return {
     fullName: str(r.full_name),
     source: r.source === 'demo' ? 'demo' : 'github',
+    external: r.external === true,
     archived: r.archived === true,
     included: r.included === true,
     accessState: r.access_state === 'no_access' ? 'no_access' : 'ok',
@@ -148,7 +149,7 @@ async function updateRow(client: BackendClientLike, table: string, values: Rec, 
 /** Admin actions: reads and updates over PostgREST (RLS enforces admin), GitHub operations over the Lambda. */
 function createAdminApi(client: BackendClientLike, sync: SyncEndpoint): AdminApi {
   /** Never reads or surfaces the response body: only a generic message leaves this function. */
-  async function call<T>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
+  async function call<T>(method: 'GET' | 'POST', path: string, body?: unknown, messages: Record<number, string> = {}): Promise<T> {
     if (!sync.url) throw new Error(NOT_CONFIGURED);
     const token = await sync.getToken();
     if (!token) {
@@ -168,6 +169,7 @@ function createAdminApi(client: BackendClientLike, sync: SyncEndpoint): AdminApi
     // A 401 from the sync function means it could not verify the session with the backend.
     // It must not end the app session: the Data API alone decides when the session expired.
     if (res.status === 401) throw new Error(SYNC_ERROR);
+    if (messages[res.status]) throw new Error(messages[res.status]);
     if (res.status === 403) throw new Error('Only admins can do this.');
     if (!res.ok) throw new Error(SYNC_ERROR);
     try {
@@ -208,6 +210,20 @@ function createAdminApi(client: BackendClientLike, sync: SyncEndpoint): AdminApi
     async completeGithubConnect(installationId, state) {
       const r = await call<{ account?: unknown; repositories?: unknown }>('POST', '/connect/complete', { installationId, state });
       return { account: strOrNull(r.account), repositories: Number(r.repositories ?? 0) };
+    },
+    async addPublicRepo(repo) {
+      const r = await call<{ fullName?: unknown }>('POST', '/repos/public', { repo }, {
+        400: 'Enter the repository as owner/repo.',
+        404: 'That repository was not found on GitHub.',
+        409: 'That repository is already in the list.',
+        412: 'Connect GitHub first.',
+        422: 'Only public repositories can be added.',
+      });
+      if (typeof r.fullName !== 'string') throw new Error(SYNC_ERROR);
+      return r.fullName;
+    },
+    async removePublicRepo(repo) {
+      await call('POST', '/repos/public/remove', { repo });
     },
     async syncRepos() {
       const r = await call<{ accessible?: number; added?: number; lost?: number }>('POST', '/repos/sync', {});

@@ -210,3 +210,16 @@ describe('scheduler and logging', () => {
     expect(JSON.stringify(s.logs)).not.toContain('PRIVATE KEY');
   });
 });
+describe('public repos routes', () => {
+  it('require an admin and reject a wrong method', async () => {
+    const s = setup({ whoami: { is_admin: false } });
+    expect((await call(s.handler, 'POST', '/repos/public', jwtFor('u1'), { repo: 'octo/x' })).statusCode).toBe(403);
+    expect((await call(s.handler, 'GET', '/repos/public/remove', jwtFor('u1'))).statusCode).toBe(405);
+  });
+  it('validates input through the handler', async () => {
+    const s = setup();
+    const r = await call(s.handler, 'POST', '/repos/public', jwtFor('u1'), { repo: 'bad' });
+    expect(r.statusCode).toBe(400);
+    expect(parse(r)).toEqual({ error: 'invalid_repo' });
+  });
+});

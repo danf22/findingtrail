@@ -14,6 +14,7 @@ export interface Db {
     insert(rows: Rec | Rec[]): DbQuery<null>;
     upsert(rows: Rec | Rec[], opts: { onConflict: string }): DbQuery<null>;
     update(values: Rec): DbQuery<null>;
+    delete(): DbQuery<null>;
   };
   rpc(fn: string, args?: Rec): PromiseLike<DbResult>;
 }

@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import type { Role } from '../auth/authClient';
 import { useDataSource } from '../data/DataProvider';
 import type { AdminApi, RepoSetting } from '../data/types';
@@ -141,6 +141,8 @@ function RepositoriesTable({
   const [overrides, setOverrides] = useState<Record<string, boolean>>({});
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
   const [syncing, setSyncing] = useState(false);
+  const [publicInput, setPublicInput] = useState('');
+  const [adding, setAdding] = useState(false);
   async function toggle(repo: RepoSetting, included: boolean) {
     setOverrides((o) => ({ ...o, [repo.fullName]: included }));
     setNotice(null);
@@ -154,6 +156,32 @@ function RepositoriesTable({
         return rest;
       });
       setNotice({ ok: false, text: message(e) });
+    }
+  }
+  async function remove(repo: RepoSetting) {
+    if (!window.confirm(`Remove ${repo.fullName} and all data synced from it?`)) return;
+    setNotice(null);
+    try {
+      await api.removePublicRepo(repo.fullName);
+      setNotice({ ok: true, text: `Removed ${repo.fullName}.` });
+      onChanged();
+    } catch (e) {
+      setNotice({ ok: false, text: message(e) });
+    }
+  }
+  async function addPublic(e: FormEvent) {
+    e.preventDefault();
+    setAdding(true);
+    setNotice(null);
+    try {
+      const name = await api.addPublicRepo(publicInput.trim());
+      setPublicInput('');
+      setNotice({ ok: true, text: `Added public repository ${name}. Run a backfill to read its pull requests.` });
+      onChanged();
+    } catch (err) {
+      setNotice({ ok: false, text: message(err) });
+    } finally {
+      setAdding(false);
     }
   }
   async function syncList() {
@@ -174,6 +202,12 @@ function RepositoriesTable({
       <p>
         <button type="button" onClick={syncList} disabled={syncing}>{syncing ? 'Syncing…' : 'Sync repository list'}</button>
       </p>
+      <form className="admin-field" onSubmit={(e) => void addPublic(e)}>
+        <label htmlFor="public-repo">Add a public repository</label>
+        <input id="public-repo" type="text" placeholder="owner/repo" value={publicInput} onChange={(e) => setPublicInput(e.target.value)} />
+        <button type="submit" disabled={adding || publicInput.trim() === ''}>{adding ? 'Adding…' : 'Add public repository'}</button>
+      </form>
+      <p className="panel-note">Public repositories outside the GitHub App installation are read-only and refreshed on the schedule. They get no webhooks.</p>
       {notice ? <p role={notice.ok ? 'status' : 'alert'} className={notice.ok ? 'status-ok' : 'status-error'}>{notice.text}</p> : null}
       {state.status === 'loading' ? <Loading label="Loading repositories" rows={3} /> : null}
       {state.status === 'error' ? <ErrorState message="Could not load repositories." retry={retry} /> : null}
@@ -191,6 +225,7 @@ function RepositoriesTable({
                     <span className="repo-pr">{r.fullName}</span>{' '}
                     {r.archived ? <span className="pill pill-muted">Archived</span> : null}{' '}
                     {r.source === 'demo' ? <span className="pill pill-muted">Demo</span> : null}
+                    {r.external ? <span className="pill pill-public">Public</span> : null}
                   </td>
                   <td data-label="Access">
                     <span className={`pill ${r.accessState === 'ok' ? 'pill-ok' : 'pill-open'}`}>{r.accessState === 'ok' ? 'OK' : 'No access'}</span>
@@ -204,6 +239,9 @@ function RepositoriesTable({
                       disabled={r.accessState === 'no_access'}
                       onChange={(e) => void toggle(r, e.target.checked)}
                     />
+                    {r.external ? (
+                      <button type="button" className="btn-link" aria-label={`Remove ${r.fullName}`} onClick={() => void remove(r)}>Remove</button>
+                    ) : null}
                   </td>
                 </tr>
               ))}

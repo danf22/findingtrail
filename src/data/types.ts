@@ -29,6 +29,8 @@ export type RepoSyncState = 'pending' | 'running' | 'done' | 'error';
 export interface RepoSetting {
   fullName: string;
   source: 'demo' | 'github';
+  /** Public repository outside the App installation, added by an admin. */
+  external: boolean;
   archived: boolean;
   included: boolean;
   accessState: AccessState;
@@ -71,6 +73,9 @@ export interface AdminApi {
   /** Returns the GitHub URL where the admin installs the App. */
   startGithubConnect(): Promise<string>;
   completeGithubConnect(installationId: number, state: string): Promise<{ account: string | null; repositories: number }>;
+  /** Adds a public `owner/repo` outside the installation; resolves with its canonical name. */
+  addPublicRepo(repo: string): Promise<string>;
+  removePublicRepo(repo: string): Promise<void>;
   syncRepos(): Promise<{ accessible: number; added: number; lost: number }>;
   startBackfill(repos?: string[]): Promise<BackfillResult>;
   getAdminSettings(): Promise<AdminSettings>;

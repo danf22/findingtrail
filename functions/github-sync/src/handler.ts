@@ -5,7 +5,7 @@ import { serviceDb, userDb, type Db } from './db';
 import { createAppJwt, createInstallationTokens } from './github/auth';
 import { createGithubClient } from './github/client';
 import { connectComplete, connectStart, connectStatus } from './routes/connect';
-import { listInstallationIds, reposSync, syncInstallationRepos } from './routes/repos';
+import { addPublicRepo, listInstallationIds, removePublicRepo, reposSync, syncInstallationRepos } from './routes/repos';
 import { syncBackfill, syncReconcile } from './routes/sync';
 import { handleWebhook } from './routes/webhook';
 import { verifySignature } from './signature';
@@ -115,7 +115,7 @@ async function route(event: FunctionUrlEvent, deps: Deps, deadline: number): Pro
     return handleWebhook(buildCtx(deps, secrets, await deps.service()), headers['x-github-event'], headers['x-github-delivery'], raw);
   }
 
-  const known = ['/connect/start', '/connect/complete', '/connect/status', '/repos/sync', '/sync/backfill'];
+  const known = ['/connect/start', '/connect/complete', '/connect/status', '/repos/sync', '/repos/public', '/repos/public/remove', '/sync/backfill'];
   if (!known.includes(path)) return reply(404, { error: 'not_found' });
   const expected = path === '/connect/status' ? 'GET' : 'POST';
   if (method !== expected) return reply(405, { error: 'method_not_allowed' });
@@ -136,6 +136,12 @@ async function route(event: FunctionUrlEvent, deps: Deps, deadline: number): Pro
       return connectStatus(ctx);
     case '/repos/sync':
       return reposSync(ctx);
+    case '/repos/public':
+    case '/repos/public/remove': {
+      const input = parseBody(raw);
+      if (!input) return reply(400, { error: 'invalid_request' });
+      return path === '/repos/public' ? addPublicRepo(ctx, input) : removePublicRepo(ctx, input);
+    }
     case '/sync/backfill': {
       const input = parseBody(raw);
       return input ? syncBackfill(ctx, input, deadline) : reply(400, { error: 'invalid_request' });

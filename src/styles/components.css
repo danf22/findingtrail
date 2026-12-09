@@ -219,3 +219,5 @@ table.threads { width: 100%; border-collapse: collapse; }
 .admin-field input[type='text'] { min-height: 2.5rem; padding: 0.4rem 0.6rem; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); color: var(--text); font-family: var(--font-mono); }
 .admin-field p { flex-basis: 100%; }
 .admin-switch { display: inline-flex; align-items: center; gap: var(--space-2); font-weight: 600; margin-bottom: var(--space-3); }
+.pill-public { background: var(--surface-2); color: var(--accent, var(--text-muted)); border: 1px solid currentColor; }
+.btn-link { margin-left: var(--space-2); background: none; border: 0; padding: 0; color: var(--text-muted); text-decoration: underline; cursor: pointer; }

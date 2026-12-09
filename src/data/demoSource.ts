@@ -24,6 +24,12 @@ function createDemoAdmin(repos: RepoSetting[]): AdminApi {
     async completeGithubConnect() {
       throw new Error(CONNECT_DISABLED);
     },
+    async addPublicRepo() {
+      throw new Error(CONNECT_DISABLED);
+    },
+    async removePublicRepo() {
+      throw new Error(CONNECT_DISABLED);
+    },
     async syncRepos() {
       throw new Error(CONNECT_DISABLED);
     },
@@ -52,6 +58,7 @@ export function createDemoSource(options: DemoOptions = {}): DataSource {
   const repos: RepoSetting[] = ds.repos.map((r) => ({
     fullName: r.fullName,
     source: 'demo',
+    external: false,
     archived: r.archived,
     included: r.included,
     accessState: 'ok',

@@ -1,4 +1,7 @@
-import type { Ctx } from '../context';
+import type { Ctx, Reply } from '../context';
+import { reply } from '../context';
+import { GithubError } from '../github/client';
+import { ok } from '../sync/db';
 
 interface GithubRepo {
   id: number;
@@ -22,7 +25,7 @@ export async function syncInstallationRepos(ctx: Ctx, installationId: number): P
     '/installation/repositories?per_page=100',
     'repositories',
   );
-  const existingRes = await ctx.service.from('repos').select('full_name,source,installation_id');
+  const existingRes = await ctx.service.from('repos').select('full_name,source,installation_id,external');
   if (existingRes.error || !existingRes.data) throw new Error('db_error');
   const existing = new Map(existingRes.data.map((r) => [String(r.full_name), r]));
   const at = new Date(ctx.now()).toISOString();
@@ -43,7 +46,8 @@ export async function syncInstallationRepos(ctx: Ctx, installationId: number): P
     };
     const prev = existing.get(r.full_name);
     if (!prev) fresh.push({ ...row, source: 'github', included: false });
-    else if (prev.source === 'github') known.push(row);
+    // External public repos are managed by addPublicRepo: the installation list never touches them.
+    else if (prev.source === 'github' && prev.external !== true) known.push(row);
   }
   if (fresh.length) {
     const { error } = await ctx.service.from('repos').insert(fresh);
@@ -56,7 +60,7 @@ export async function syncInstallationRepos(ctx: Ctx, installationId: number): P
 
   let lost = 0;
   for (const [name, r] of existing) {
-    if (r.source !== 'github' || Number(r.installation_id) !== installationId || seen.has(name)) continue;
+    if (r.source !== 'github' || r.external === true || Number(r.installation_id) !== installationId || seen.has(name)) continue;
     const { error } = await ctx.service.from('repos').update({ access_state: 'no_access', last_sync_at: at }).eq('full_name', name);
     if (error) throw new Error('db_error');
     lost++;
@@ -82,4 +86,66 @@ export async function reposSync(ctx: Ctx) {
     total.lost += r.lost;
   }
   return { statusCode: 200, body: total };
+}
+const OWNER_RE = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/;
+const NAME_RE = /^[A-Za-z0-9._-]{1,100}$/;
+/** Parses `owner/repo` (optionally pasted as a github.com URL). Returns null when the format is invalid. */
+export function parsePublicRepo(input: unknown): string | null {
+  if (typeof input !== 'string') return null;
+  const m = /^(?:https:\/\/github\.com\/)?([^/\s]+)\/([^/\s]+?)(?:\.git)?\/?$/.exec(input.trim());
+  const [owner, name] = [m?.[1], m?.[2]];
+  if (!owner || !name || !OWNER_RE.test(owner) || !NAME_RE.test(name) || name === '.' || name === '..') return null;
+  return `${owner}/${name}`;
+}
+/**
+ * POST /repos/public (admin). Adds a public repository outside the App installation. It is read with an installation
+ * token (public data needs no repository access), verified to exist and be public, and saved as `external`.
+ */
+export async function addPublicRepo(ctx: Ctx, input: { repo?: unknown }): Promise<Reply> {
+  const wanted = parsePublicRepo(input.repo);
+  if (!wanted) return reply(400, { error: 'invalid_repo' });
+  const installs = await listInstallationIds(ctx);
+  const installationId = installs[0];
+  if (installationId === undefined) return reply(412, { error: 'not_connected' });
+  let info: GithubRepo;
+  try {
+    info = await ctx.installationClient(installationId).request<GithubRepo>('GET', `/repos/${wanted}`);
+  } catch (e) {
+    if (e instanceof GithubError && e.code === 'github_not_found') return reply(404, { error: 'repo_not_found' });
+    throw e;
+  }
+  if (info.private !== false) return reply(422, { error: 'repo_not_public' });
+  const fullName = info.full_name;
+  const existing = (await ok(ctx.service.from('repos').select('full_name').eq('full_name', fullName))) ?? [];
+  if (existing.length) return reply(409, { error: 'already_exists' });
+  await ok(
+    ctx.service.from('repos').insert({
+      full_name: fullName,
+      github_id: info.id,
+      archived: info.archived === true,
+      private: false,
+      source: 'github',
+      external: true,
+      included: true,
+      installation_id: installationId,
+      access_state: 'ok',
+      last_sync_at: new Date(ctx.now()).toISOString(),
+    }),
+  );
+  ctx.log({ event: 'public_repo_added', repo: fullName });
+  return reply(200, { fullName });
+}
+/** POST /repos/public/remove (admin). Deletes an external repo and everything synced from it. Installed repos are refused. */
+export async function removePublicRepo(ctx: Ctx, input: { repo?: unknown }): Promise<Reply> {
+  const repo = parsePublicRepo(input.repo);
+  if (!repo) return reply(400, { error: 'invalid_repo' });
+  const rows = (await ok(ctx.service.from('repos').select('full_name,external').eq('full_name', repo))) ?? [];
+  if (!rows.length) return reply(404, { error: 'repo_not_found' });
+  if (rows[0]!.external !== true) return reply(403, { error: 'not_external' });
+  const threads = (await ok(ctx.service.from('threads').select('id').eq('repo', repo))) ?? [];
+  for (const t of threads) await ok(ctx.service.from('comments').delete().eq('thread_id', String(t.id)));
+  for (const table of ['threads', 'pull_requests', 'metrics_snapshots', 'sync_runs']) await ok(ctx.service.from(table).delete().eq('repo', repo));
+  await ok(ctx.service.from('repos').delete().eq('full_name', repo));
+  ctx.log({ event: 'public_repo_removed', repo });
+  return reply(200, { removed: repo });
 }

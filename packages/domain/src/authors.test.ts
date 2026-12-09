@@ -10,6 +10,12 @@ describe('classifyAuthor', () => {
     expect(classifyAuthor('renovate', 'Bot')).toBe('other_bot');
     expect(classifyAuthor('dependabot[bot]', 'User')).toBe('other_bot');
   });
+  it('classifies the Aikido PR bots as aikido and dependabot as other_bot with the default pattern', () => {
+    for (const login of ['aikido-pr-checks[bot]', 'aikido-pr-checks-us[bot]', 'aikido-autofix-us[bot]']) {
+      expect(classifyAuthor(login, 'Bot')).toBe('aikido');
+    }
+    expect(classifyAuthor('dependabot[bot]', 'Bot')).toBe('other_bot');
+  });
   it('a human user is dev', () => {
     expect(classifyAuthor('dev-ana', 'User')).toBe('dev');
   });
