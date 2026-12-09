@@ -15,6 +15,11 @@ export function ChatMarkdown({ children, onNavigate }: { children: string; onNav
         rehypePlugins={[rehypeSanitize]}
         components={{
           img: () => null,
+          table: ({ node: _t, ...props }) => (
+            <div className="chat-table-wrap" tabIndex={0} role="region" aria-label="Table">
+              <table {...props} />
+            </div>
+          ),
           a: ({ node: _node, href, children: label }) => {
             if (!href || !isSafeAppHref(href)) return <span>{label}</span>;
             if (href.startsWith('#/')) {

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import '../../test/setup';
@@ -123,13 +123,70 @@ describe('assistant panel: conversation', () => {
     await userEvent.keyboard('{Enter}');
     expect(sendMessage.mock.calls[0][0]).toEqual({ text: 'line one\nline two' });
   });
-  it('shows the character counter and caps the input at 2000', async () => {
+  it('caps the input at 2000 and shows the counter only near the limit', async () => {
     render(shell(fakeChat().api));
     const dialog = await openPanel();
     const box = within(dialog).getByLabelText('Ask the assistant');
     expect(box).toHaveAttribute('maxlength', '2000');
     await userEvent.type(box, 'abc');
-    expect(within(dialog).getByText('3/2000')).toBeInTheDocument();
+    expect(within(dialog).queryByText('3/2000')).toBeNull();
+    fireEvent.change(box, { target: { value: 'x'.repeat(1700) } });
+    expect(within(dialog).getByText('1700/2000')).toBeInTheDocument();
+  });
+  it('renders the starter questions as a grid of cards and sends one on click', async () => {
+    const { api, sendMessage } = fakeChat(answer('ok'));
+    render(shell(api));
+    const dialog = await openPanel();
+    const grid = within(dialog).getByRole('list', { name: 'Starter questions' });
+    expect(within(grid).getAllByRole('button')).toHaveLength(STARTER_QUESTIONS.length);
+    expect(within(dialog).getByText('Read-only · stored 30 days · secrets masked')).toBeInTheDocument();
+    await userEvent.click(within(grid).getByRole('button', { name: STARTER_QUESTIONS[2] }));
+    expect(sendMessage.mock.calls[0][0]).toEqual({ text: STARTER_QUESTIONS[2] });
+  });
+  it('shows tool steps as chips while streaming and removes them when done', async () => {
+    let finish: () => void = () => {};
+    const { api } = fakeChat(
+      (on) =>
+        new Promise<void>((resolve) => {
+          on({ type: 'meta', conversationId: 'c9', quota });
+          on({ type: 'tool', name: 'get_metrics_summary' });
+          on({ type: 'tool', name: 'search_threads' });
+          finish = () => {
+            on({ type: 'delta', text: 'Done.' });
+            on({ type: 'done', messageId: 'm9', usage: { inputTokens: 1, outputTokens: 1, toolCalls: 2 }, quota });
+            resolve();
+          };
+        }),
+    );
+    render(shell(api));
+    const dialog = await openPanel();
+    await userEvent.type(within(dialog).getByLabelText('Ask the assistant'), 'q{Enter}');
+    const steps = await within(dialog).findByRole('list', { name: 'Assistant steps' });
+    expect(within(steps).getByText('Reading metrics…')).toBeInTheDocument();
+    expect(within(steps).getByText('Searching threads…')).toHaveClass('is-active');
+    act(() => finish());
+    expect(await within(within(dialog).getByRole('list', { name: 'Conversation' })).findByText('Done.')).toBeInTheDocument();
+    expect(within(dialog).queryByRole('list', { name: 'Assistant steps' })).toBeNull();
+  });
+  it('copies the answer to the clipboard', async () => {
+    const user = userEvent.setup();
+    const writeText = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
+    const { api } = fakeChat(answer('Copy **me**'));
+    render(shell(api));
+    const dialog = await openPanel();
+    await user.type(within(dialog).getByLabelText('Ask the assistant'), 'q{Enter}');
+    await user.click(await within(dialog).findByRole('button', { name: 'Copy answer' }));
+    expect(writeText).toHaveBeenCalledWith('Copy **me**');
+    expect(await within(dialog).findByRole('button', { name: 'Copied' })).toBeInTheDocument();
+  });
+  it('disables the composer and starters when the daily quota is exhausted', async () => {
+    const { api } = fakeChat(async () => {}, { getUsage: vi.fn(async () => ({ used: 30, limit: 30 })) });
+    render(shell(api));
+    const dialog = await openPanel();
+    expect(await within(dialog).findByText('30 of 30 messages used today (limit reached)')).toBeInTheDocument();
+    expect(within(dialog).getByLabelText('Ask the assistant')).toBeDisabled();
+    expect(within(dialog).getByRole('button', { name: 'Send' })).toBeDisabled();
+    expect(within(dialog).getByRole('button', { name: STARTER_QUESTIONS[0] })).toBeDisabled();
   });
   it('shows the quota message with no retry for a stored-nothing failure and restores the input flow', async () => {
     const { api } = fakeChat(async () => {
@@ -138,7 +195,9 @@ describe('assistant panel: conversation', () => {
     render(shell(api));
     const dialog = await openPanel();
     await userEvent.type(within(dialog).getByLabelText('Ask the assistant'), 'hello{Enter}');
-    expect(await within(dialog).findByRole('alert')).toHaveTextContent("You reached today's limit of 30 messages. It resets at 00:00 UTC.");
+    const alert = await within(dialog).findByRole('alert');
+    expect(alert).toHaveTextContent("You reached today's limit of 30 messages. It resets at 00:00 UTC.");
+    expect(alert).toHaveClass('chat-callout-quota');
     expect(within(dialog).queryByRole('list', { name: 'Conversation' })).toBeNull();
   });
   it('shows a stream error with Retry that sends the same question again', async () => {
