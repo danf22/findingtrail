@@ -103,6 +103,8 @@ export interface ChatMessage {
   createdAt: string;
   /** true for demo-mode answers: templated from sample data, no model call. */
   sample?: boolean;
+  /** true when the guardrail blocked this turn. */
+  blocked?: boolean;
 }
 export interface ChatSendInput {
   conversationId?: string;
@@ -121,6 +123,12 @@ export interface ChatApi {
    * Rejects with a short user-facing message on request failures; rejects with an AbortError when `signal` aborts.
    */
   sendMessage(input: ChatSendInput, onEvent: (event: ChatEvent) => void, signal?: AbortSignal): Promise<void>;
+}
+export interface GuardrailInfo {
+  configured: boolean;
+  id: string;
+  version: string;
+  tier: string;
 }
 export interface ChatAdminUsage {
   messagesToday: number;
@@ -156,6 +164,8 @@ export interface AdminApi {
   getChatLimit(): Promise<number>;
   setChatLimit(limit: number): Promise<void>;
   getChatUsage(): Promise<ChatAdminUsage>;
+  /** Read-only guardrail the model calls must pass; null in demo mode (no model, no guardrail). */
+  getGuardrail(): Promise<GuardrailInfo | null>;
 }
 /** Single contract used by the UI and the tests; implemented by demoSource and postgrestSource. */
 export interface DataSource {

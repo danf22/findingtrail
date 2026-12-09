@@ -20,6 +20,7 @@
 .chat-assistant { background: var(--surface-2); }
 .chat-author { display: inline-block; margin-right: var(--space-2); font-size: 0.75rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em; }
 .chat-badge { display: inline-block; padding: 0.1rem 0.5rem; border-radius: 999px; font-size: 0.72rem; font-weight: 700; background: var(--warn-soft); color: var(--warn); }
+.chat-badge-blocked { background: var(--danger-soft); color: var(--danger); }
 .chat-text { margin: var(--space-1) 0 0; white-space: pre-wrap; }
 .chat-markdown { margin-top: var(--space-1); }
 .chat-markdown p { margin: 0 0 var(--space-2); }

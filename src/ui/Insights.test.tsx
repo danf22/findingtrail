@@ -79,6 +79,13 @@ describe('Insights', () => {
     expect(within(history).getAllByText('1200').length).toBeGreaterThan(0);
     expect(within(history).getAllByText('340').length).toBeGreaterThan(0);
   });
+  it('labels guardrail blocks and shows the counts', async () => {
+    const runs = [run({ id: 'g', status: 'failed', errorCode: 'guardrail_intervened', report: null, stats: { guardrail: { blockedInput: 2, masked: 1 } } })];
+    renderInsights(sourceFromRows(demoRows, { listInsightsRuns: async () => runs }));
+    const history = await screen.findByRole('table', { name: 'Analysis runs' });
+    expect(within(history).getByText('Blocked by guardrail (2 blocked, 1 masked)')).toBeInTheDocument();
+    expect(within(history).queryByText('guardrail_intervened')).toBeNull();
+  });
   it('shows an empty AI state without runs', async () => {
     renderInsights(sourceFromRows(demoRows));
     expect(await screen.findByText('No AI analysis yet.')).toBeInTheDocument();

@@ -237,6 +237,31 @@ describe('admin API (backend source)', () => {
     await expect(s.admin!.startBackfill()).rejects.toThrow('Only admins can do this.');
   });
 });
+describe('guardrail info', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const make = () => createBackendSource(fakeBackendClient(ds).client, { url: 'https://fn.example', getToken: async () => 'tok' }).admin!;
+  it('reads the guardrail with GET /ai/guardrail', async () => {
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ configured: true, id: 'gr1', version: '3', tier: 'CLASSIC' })));
+    vi.stubGlobal('fetch', fetchMock);
+    expect(await make().getGuardrail()).toEqual({ configured: true, id: 'gr1', version: '3', tier: 'CLASSIC' });
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe('https://fn.example/ai/guardrail');
+    expect(init.method).toBe('GET');
+  });
+  it('reports an unconfigured guardrail and rejects invalid payloads', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ configured: false, id: null, version: null, tier: 'CLASSIC' }))));
+    expect(await make().getGuardrail()).toMatchObject({ configured: false, id: '', version: '' });
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ configured: true, id: 'gr1', version: 'DRAFT', tier: 'CLASSIC' }))));
+    await expect(make().getGuardrail()).rejects.toThrow('GitHub request failed');
+  });
+  it('is null without a Lambda URL and in demo mode, with no network call', async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    expect(await createBackendSource(fakeBackendClient(ds).client).admin!.getGuardrail()).toBeNull();
+    expect(await createDemoSource().admin!.getGuardrail()).toBeNull();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
 describe('AI data (backend source)', () => {
   afterEach(() => vi.unstubAllGlobals());
   const endpoint = { url: 'https://fn.example', getToken: async () => 'tok' };
@@ -401,6 +426,32 @@ describe('chat API (backend source)', () => {
     expect(url).toBe('https://chat.example/chat/message');
     expect(init.headers).toMatchObject({ authorization: 'Bearer tok' });
     expect(JSON.parse(init.body as string)).toEqual({ message: 'hi' });
+  });
+  it('treats blocked as terminal and drops invalid blocked events', async () => {
+    const { source } = make();
+    const text = sse([
+      { type: 'meta', conversationId: 'c1', quota: { used: 1, limit: 30 } },
+      { type: 'blocked', messageId: 'm9', direction: 'sideways', quota: { used: 1, limit: 30 } },
+      { type: 'blocked', messageId: 'm9', direction: 'output', quota: { used: 2, limit: 30 } },
+    ]);
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(body(text), { status: 200 })));
+    const events: unknown[] = [];
+    await source.chat!.sendMessage({ text: 'hi' }, (e) => events.push(e));
+    expect(events).toEqual([
+      { type: 'meta', conversationId: 'c1', quota: { used: 1, limit: 30 } },
+      { type: 'blocked', messageId: 'm9', direction: 'output', quota: { used: 2, limit: 30 } },
+    ]);
+  });
+  it('marks stored messages blocked from their guardrail counts', async () => {
+    const { fake, source } = make();
+    const row = { conversation_id: 'c1', role: 'assistant', content: 'x', created_at: '2026-01-01T00:00:00Z' };
+    fake.tables.chat_messages.push(
+      { ...row, id: 'a', guardrail: { blockedInput: 1 } },
+      { ...row, id: 'b', guardrail: { masked: 2 } },
+      { ...row, id: 'c', guardrail: null },
+    );
+    const list = await source.chat!.getMessages('c1');
+    expect(list.map((m) => [m.id, m.blocked === true])).toEqual([['a', true], ['b', false], ['c', false]]);
   });
   it('maps quota, availability and failure statuses to fixed messages', async () => {
     const { source } = make();

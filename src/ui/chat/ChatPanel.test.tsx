@@ -3,7 +3,7 @@ import { cleanup, render, screen, waitFor, within } from '@testing-library/react
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import '../../test/setup';
-import { STARTER_QUESTIONS, type ChatEvent } from '@findingtrail/domain';
+import { GUARDRAIL_ASSISTANT_BLOCKED_TEXT, STARTER_QUESTIONS, type ChatEvent } from '@findingtrail/domain';
 import { createDemoSource } from '../../data/demoSource';
 import { DataProvider } from '../../data/DataProvider';
 import type { ChatApi, ChatConversation, ChatMessage, DataSource } from '../../data/types';
@@ -199,6 +199,40 @@ describe('assistant panel: conversation', () => {
   });
 });
 
+describe('assistant panel: guardrail', () => {
+  it('replaces the streamed text with the friendly message, shows the badge and offers no Retry', async () => {
+    const { api } = fakeChat(async (on) => {
+      on({ type: 'meta', conversationId: 'c9', quota });
+      on({ type: 'delta', text: 'partial-secret-text' });
+      on({ type: 'blocked', messageId: 'm9', direction: 'output', quota });
+    });
+    render(shell(api));
+    const dialog = await openPanel();
+    await userEvent.type(within(dialog).getByLabelText('Ask the assistant'), 'hello{Enter}');
+    const list = await within(dialog).findByRole('list', { name: 'Conversation' });
+    expect(await within(list).findByText('Blocked by guardrail')).toBeInTheDocument();
+    expect(within(list).getByText(GUARDRAIL_ASSISTANT_BLOCKED_TEXT)).toBeInTheDocument();
+    expect(within(dialog).queryByText(/partial-secret-text/)).toBeNull();
+    expect(within(dialog).queryByRole('button', { name: 'Retry' })).toBeNull();
+    expect(within(dialog).queryByRole('alert')).toBeNull();
+    expect(within(dialog).getByRole('status')).toHaveTextContent('Blocked by guardrail');
+    expect(within(dialog).getByText('13 of 30 messages used today')).toBeInTheDocument();
+  });
+  it('shows the badge for a stored blocked message', async () => {
+    const stored: ChatMessage[] = [
+      { id: 'm1', role: 'user', content: 'bad question', createdAt: '2026-01-01T00:00:00Z' },
+      { id: 'm2', role: 'assistant', content: GUARDRAIL_ASSISTANT_BLOCKED_TEXT, createdAt: '2026-01-01T00:00:01Z', blocked: true },
+    ];
+    const { api } = fakeChat(async () => {}, { getMessages: vi.fn(async () => stored) });
+    render(shell(api));
+    const dialog = await openPanel();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'History' }));
+    await userEvent.click(await within(dialog).findByRole('button', { name: /^Earlier question/ }));
+    const list = await within(dialog).findByRole('list', { name: 'Conversation' });
+    expect(within(list).getByText('Blocked by guardrail')).toBeInTheDocument();
+    expect(within(list).getByText(GUARDRAIL_ASSISTANT_BLOCKED_TEXT)).toBeInTheDocument();
+  });
+});
 describe('assistant markdown safety', () => {
   it('neutralizes scripts, javascript: links, images and external links; keeps app and GitHub links', async () => {
     const md = [

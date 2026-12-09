@@ -9,6 +9,7 @@ import { insightsHref, listHref, navigate } from './router';
 import { EmptyState, ErrorState, Loading } from './states';
 import { ToolBadge } from './ToolBadge';
 import { useAsync } from './useAsync';
+import { guardrailSummary, runErrorLabel } from './guardrailLabels';
 const SAMPLE_LABEL = 'Sample data (no model called)';
 const message = (e: unknown) => (e instanceof Error ? e.message : 'Something went wrong. Try again.');
 const pct = (v: number | null) => (v === null ? '—' : `${Math.round(v * 1000) / 10}%`);
@@ -226,6 +227,11 @@ function ReportPanel({ run, scope }: { run: InsightsRun | null; scope: InsightsS
     </section>
   );
 }
+function errorCell(r: InsightsRun): string {
+  const summary = guardrailSummary(r.stats);
+  const label = r.errorCode ? runErrorLabel(r.errorCode) : '';
+  return [label, summary ? `(${summary})` : ''].filter(Boolean).join(' ') || '—';
+}
 function RunHistory({ runs }: { runs: InsightsRun[] }) {
   if (runs.length === 0) return null;
   return (
@@ -246,7 +252,7 @@ function RunHistory({ runs }: { runs: InsightsRun[] }) {
                 <td data-label="Tokens in" className="num">{r.inputTokens ?? '—'}</td>
                 <td data-label="Tokens out" className="num">{r.outputTokens ?? '—'}</td>
                 <td data-label="Latency" className="num">{r.latencyMs === null ? '—' : `${r.latencyMs} ms`}</td>
-                <td data-label="Error">{r.errorCode ?? '—'}</td>
+                <td data-label="Error">{errorCell(r)}</td>
               </tr>
             ))}
           </tbody>

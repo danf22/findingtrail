@@ -195,6 +195,10 @@ function createDemoAdmin(repos: RepoSetting[], ai: DemoAi, chat: DemoChatState):
     async setChatLimit(limit) {
       chat.limit = Math.min(MAX_CHAT_DAILY_LIMIT, Math.max(MIN_CHAT_DAILY_LIMIT, Math.round(limit)));
     },
+    // Demo mode has no model, so there is no guardrail either.
+    async getGuardrail() {
+      return null;
+    },
     // Sample numbers: nothing is measured in demo mode.
     async getChatUsage() {
       return { messagesToday: chat.used, usersToday: chat.used > 0 ? 1 : 0, inputTokens30d: 0, outputTokens30d: 0 };

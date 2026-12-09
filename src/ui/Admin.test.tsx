@@ -52,6 +52,7 @@ function fakeAdmin(repos: RepoSetting[], over: Partial<AdminApi> = {}) {
     getChatLimit: vi.fn(async () => 30),
     setChatLimit: vi.fn(async () => {}),
     getChatUsage: vi.fn(async () => ({ messagesToday: 12, usersToday: 3, inputTokens30d: 5000, outputTokens30d: 900 })),
+    getGuardrail: vi.fn(async () => ({ configured: true, id: 'gr-abc123', version: '2', tier: 'CLASSIC' })),
     ...over,
   };
   return api;
@@ -239,6 +240,36 @@ describe('Install return at startup', () => {
   });
 });
 
+describe('Admin guardrail', () => {
+  it('shows the guardrail id and version read-only', async () => {
+    renderAdmin(fakeAdmin([repo()]));
+    expect(await screen.findByText('Guardrail: gr-abc123, version 2 (Classic tier). Every model call must pass it.')).toBeInTheDocument();
+  });
+  it('says AI is disabled when no guardrail is configured', async () => {
+    renderAdmin(fakeAdmin([repo()], { getGuardrail: vi.fn(async () => ({ configured: false, id: '', version: '', tier: 'CLASSIC' })) }));
+    expect(await screen.findByText('No guardrail configured: AI is disabled.')).toBeInTheDocument();
+  });
+  it('shows nothing in demo mode', async () => {
+    renderAdmin(fakeAdmin([repo()], { getGuardrail: vi.fn(async () => null) }));
+    await screen.findByLabelText('Model');
+    expect(screen.queryByTestId('guardrail-info')).toBeNull();
+  });
+  it('labels blocked runs in recent AI runs', async () => {
+    const blocked = {
+      id: 'r1', kind: 'classify' as const, trigger: 'manual' as const, modelId: 'us.amazon.ergo-1.0', status: 'failed' as const,
+      createdAt: '2026-02-01T10:00:00.000Z', finishedAt: null, inputTokens: null, outputTokens: null, latencyMs: null,
+      errorCode: 'guardrail_intervened', filters: {}, report: null, stats: { guardrail: { blockedInput: 2, masked: 1 } },
+    };
+    const source: DataSource = sourceFromRows(demoRows, { admin: fakeAdmin([repo()]), listInsightsRuns: async () => [blocked] });
+    render(
+      <DataProvider source={source}>
+        <Admin role="admin" />
+      </DataProvider>,
+    );
+    const table = await screen.findByRole('table', { name: 'Recent AI runs' });
+    expect(within(table).getByText('failed (Blocked by guardrail) [2 blocked, 1 masked]')).toBeInTheDocument();
+  });
+});
 describe('Admin AI analysis', () => {
   it('saves the model, max tokens and schedule', async () => {
     const api = fakeAdmin([repo()]);

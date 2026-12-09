@@ -16,6 +16,7 @@ import { hasInstallReturn } from './router';
 import { EmptyState, ErrorState, Loading } from './states';
 import { ToolBadge } from './ToolBadge';
 import { useAsync } from './useAsync';
+import { guardrailSummary, runErrorLabel } from './guardrailLabels';
 
 const message = (e: unknown) => (e instanceof Error ? e.message : 'Something went wrong. Try again.');
 const formatDate = (iso: string | null) => (iso ? new Date(iso).toLocaleString() : 'Never');
@@ -414,6 +415,7 @@ function AiSection({ api }: { api: AdminApi }) {
   const [version, setVersion] = useState(0);
   const [settingsVersion, setSettingsVersion] = useState(0);
   const settings = useAsync(() => api.getAiSettings(), `ai:${settingsVersion}`);
+  const guardrail = useAsync(() => api.getGuardrail(), 'ai-guardrail');
   const source = useDataSource();
   const runs = useAsync(() => source.listInsightsRuns(), `ai-runs:${version}`);
   const [edit, setEdit] = useState<Partial<AiSettings>>({});
@@ -462,6 +464,13 @@ function AiSection({ api }: { api: AdminApi }) {
   const working = busy !== null;
   return (
     <>
+      {guardrail.state.status === 'ready' && guardrail.state.data ? (
+        <p className="panel-note" data-testid="guardrail-info">
+          {guardrail.state.data.configured
+            ? `Guardrail: ${guardrail.state.data.id}, version ${guardrail.state.data.version} (Classic tier). Every model call must pass it.`
+            : 'No guardrail configured: AI is disabled.'}
+        </p>
+      ) : null}
       <p className="panel-note">The model reads masked reply text to classify replies and to write the Insights report. Viewers see the results; only admins run it.</p>
       <div className="admin-field">
         <label htmlFor="ai-model">Model</label>
@@ -510,7 +519,7 @@ function AiSection({ api }: { api: AdminApi }) {
                 <td>{formatDate(r.createdAt)}</td>
                 <td>{r.kind}</td>
                 <td>{r.modelId === DEMO_MODEL_ID ? 'Sample data (no model called)' : r.modelId}</td>
-                <td>{r.status}{r.errorCode ? ` (${r.errorCode})` : ''}</td>
+                <td>{r.status}{r.errorCode ? ` (${runErrorLabel(r.errorCode)})` : ''}{guardrailSummary(r.stats) ? ` [${guardrailSummary(r.stats)}]` : ''}</td>
                 <td className="num">{r.inputTokens ?? '-'}</td>
                 <td className="num">{r.outputTokens ?? '-'}</td>
               </tr>

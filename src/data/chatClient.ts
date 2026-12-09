@@ -1,4 +1,4 @@
-import type { ChatErrorCode, ChatEvent, ChatQuota } from '@findingtrail/domain';
+import { parseGuardrailStats, type ChatErrorCode, type ChatEvent, type ChatQuota } from '@findingtrail/domain';
 import { isExpiredSessionError, notifySessionExpired } from './sessionExpired';
 import type { BackendClientLike, SyncEndpoint } from './postgrestSource';
 import type { ChatApi, ChatConversation, ChatMessage } from './types';
@@ -57,6 +57,10 @@ export function parseChatEvent(line: string): ChatEvent | null {
         quota: quota(v.quota),
       };
     }
+    case 'blocked':
+      return typeof v.messageId === 'string' && (v.direction === 'input' || v.direction === 'output')
+        ? { type: 'blocked', messageId: v.messageId, direction: v.direction, quota: quota(v.quota) }
+        : null;
     case 'error':
       return { type: 'error', code: str(v.code, 'internal_error') as ChatErrorCode };
     default:
@@ -70,7 +74,7 @@ async function readEvents(res: Response, onEvent: (e: ChatEvent) => void): Promi
   const handle = (line: string) => {
     const e = line.trim() ? parseChatEvent(line) : null;
     if (!e) return;
-    if (e.type === 'done' || e.type === 'error') terminal = true;
+    if (e.type === 'done' || e.type === 'error' || e.type === 'blocked') terminal = true;
     onEvent(e);
   };
   const reader = res.body?.getReader();
@@ -100,7 +104,14 @@ function mapConversation(r: Rec): ChatConversation {
   return { id: str(r.id), title: str(r.title) || 'New chat', createdAt: str(r.created_at), updatedAt: str(r.updated_at) };
 }
 function mapMessage(r: Rec): ChatMessage {
-  return { id: str(r.id), role: r.role === 'assistant' ? 'assistant' : 'user', content: str(r.content), createdAt: str(r.created_at) };
+  const g = parseGuardrailStats(typeof r.guardrail === 'string' ? safeParse(r.guardrail) : r.guardrail);
+  return {
+    id: str(r.id),
+    role: r.role === 'assistant' ? 'assistant' : 'user',
+    content: str(r.content),
+    createdAt: str(r.created_at),
+    ...(g && g.blockedInput + g.blockedOutput > 0 ? { blocked: true } : {}),
+  };
 }
 function failed(error: unknown): never {
   if (isExpiredSessionError(error)) notifySessionExpired();

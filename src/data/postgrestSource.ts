@@ -17,7 +17,7 @@ export { mapThread, mapPullRequest, mapComment };
 import { createChatApi } from './chatClient';
 import { createDataSource } from './createDataSource';
 import { isExpiredSessionError, notifySessionExpired } from './sessionExpired';
-import type { AdminApi, AiSettings, DataSource, RepoSetting, SyncRunInfo } from './types';
+import type { AdminApi, AiSettings, DataSource, GuardrailInfo, RepoSetting, SyncRunInfo } from './types';
 type Rec = Record<string, unknown>;
 interface Result<T> {
   data: T | null;
@@ -313,6 +313,15 @@ function createAdminApi(client: BackendClientLike, sync: SyncEndpoint): AdminApi
     },
     setChatLimit: (limit) =>
       updateRow(client, 'app_config', { chat_daily_limit: Math.min(MAX_CHAT_DAILY_LIMIT, Math.max(MIN_CHAT_DAILY_LIMIT, Math.round(limit))) }, 'id', 'singleton'),
+    async getGuardrail() {
+      if (!sync.url) return null;
+      const r = await call<Rec>('GET', '/ai/guardrail');
+      if (!isObject(r) || typeof r.configured !== 'boolean') throw new Error(SYNC_ERROR);
+      const info: GuardrailInfo = { configured: r.configured, id: '', version: '', tier: typeof r.tier === 'string' ? r.tier : '' };
+      if (!r.configured) return info;
+      if (typeof r.id !== 'string' || !r.id || typeof r.version !== 'string' || !/^[1-9]\d*$/.test(r.version)) throw new Error(SYNC_ERROR);
+      return { ...info, id: r.id, version: r.version };
+    },
     async getChatUsage() {
       const { data, error } = await client.rpc('chat_usage_admin');
       if (isExpiredSessionError(error)) notifySessionExpired();

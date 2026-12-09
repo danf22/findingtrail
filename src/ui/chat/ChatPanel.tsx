@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
-import { MAX_CHAT_MESSAGE_CHARS, STARTER_QUESTIONS, type ChatEvent, type ChatQuota } from '@findingtrail/domain';
+import { GUARDRAIL_ASSISTANT_BLOCKED_TEXT, MAX_CHAT_MESSAGE_CHARS, STARTER_QUESTIONS, type ChatEvent, type ChatQuota } from '@findingtrail/domain';
 import { chatErrorMessage } from '../../data/chatClient';
 import type { ChatApi, ChatConversation } from '../../data/types';
 import { ChatMarkdown } from './ChatMarkdown';
@@ -9,6 +9,7 @@ interface UiMessage {
   role: 'user' | 'assistant';
   content: string;
   sample?: boolean;
+  blocked?: boolean;
   streaming?: boolean;
   stopped?: boolean;
 }
@@ -86,7 +87,7 @@ export function ChatPanel({ api, open, onClose }: { api: ChatApi; open: boolean;
     try {
       const list = await api.getMessages(id);
       setConversationId(id);
-      setMessages(list.map((m) => ({ id: m.id, role: m.role, content: m.content, ...(m.sample ? { sample: true } : {}) })));
+      setMessages(list.map((m) => ({ id: m.id, role: m.role, content: m.content, ...(m.sample ? { sample: true } : {}), ...(m.blocked ? { blocked: true } : {}) })));
       setFollowUps([]);
       setError(null);
       setStatus('');
@@ -149,6 +150,14 @@ export function ChatPanel({ api, open, onClose }: { api: ChatApi; open: boolean;
           patch((m) => ({ ...m, streaming: false }));
           // The full answer is announced once, not per delta.
           setStatus(plain(answer) || 'Answer ready');
+          break;
+        case 'blocked':
+          // The streamed text was only the guardrail's canned message: replace it with the friendly text.
+          setUsage(e.quota);
+          answer = '';
+          patch((m) => ({ ...m, content: GUARDRAIL_ASSISTANT_BLOCKED_TEXT, streaming: false, blocked: true }));
+          setFollowUps([]);
+          setStatus('Blocked by guardrail');
           break;
         case 'error':
           // The question was not stored on the server: drop the partial answer and offer to ask again.
@@ -262,6 +271,7 @@ export function ChatPanel({ api, open, onClose }: { api: ChatApi; open: boolean;
                 <li key={m.id} className={`chat-message chat-${m.role}`} aria-busy={m.streaming ? true : undefined}>
                   <span className="chat-author">{m.role === 'user' ? 'You' : 'Assistant'}</span>
                   {m.role === 'assistant' && m.sample ? <span className="chat-badge">Sample answer (no model call)</span> : null}
+                  {m.role === 'assistant' && m.blocked ? <span className="chat-badge chat-badge-blocked">Blocked by guardrail</span> : null}
                   {m.role === 'user' ? (
                     <p className="chat-text">{m.content}</p>
                   ) : m.content ? (
