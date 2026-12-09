@@ -24,9 +24,9 @@ export function SignInScreen() {
   return (
     <main className="auth-screen">
       <form className="auth-card" onSubmit={submit} aria-labelledby="signin-title">
-        <div className="brand"><BrandMark /><span>Aikido PR Insights</span></div>
+        <div className="brand"><BrandMark /><span>FindingTrail</span></div>
         <h1 id="signin-title">Sign in</h1>
-        <p className="auth-hint">Sign in to explore Aikido findings in your pull requests.</p>
+        <p className="auth-hint">Sign in to track the security findings that scanners post on your pull requests and how developers answer them.</p>
         {notice ? <p role="status" className="auth-notice">{notice}</p> : null}
         <label htmlFor="signin-email">Email</label>
         <input id="signin-email" ref={emailRef} type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} />

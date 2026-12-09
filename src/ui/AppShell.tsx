@@ -23,7 +23,7 @@ export function AppShell({
       <header className="topbar">
         <div className="brand">
           <BrandMark />
-          <h1>Aikido PR Insights</h1>
+          <h1>FindingTrail</h1>
         </div>
         <nav aria-label="Main">
           <a href={listHref()} aria-current={active === 'list' ? 'page' : undefined}>Threads</a>

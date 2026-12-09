@@ -35,6 +35,18 @@
   --sev-medium-text: #854d0e;
   --sev-low-text: #166534;
   --sev-unknown-text: #475569;
+  --tool-aikido-bg: #ede9fe;
+  --tool-aikido-text: #5b21b6;
+  --tool-snyk-bg: #e0e7ff;
+  --tool-snyk-text: #3730a3;
+  --tool-wiz-bg: #cffafe;
+  --tool-wiz-text: #155e75;
+  --tool-sonarqube-bg: #fce7f3;
+  --tool-sonarqube-text: #9d174d;
+  --tool-dependabot-bg: #e2e8f0;
+  --tool-dependabot-text: #334155;
+  --tool-other-bg: #e5e7eb;
+  --tool-other-text: #374151;
   --sev-info-text: #4b5563;
 
   --ok: #166534;
@@ -103,6 +115,18 @@
   --sev-medium-text: #fde047;
   --sev-low-text: #86efac;
   --sev-unknown-text: #cbd5e1;
+  --tool-aikido-bg: #2e1f5e;
+  --tool-aikido-text: #c4b5fd;
+  --tool-snyk-bg: #1e2a5e;
+  --tool-snyk-text: #a5b4fc;
+  --tool-wiz-bg: #0c3a47;
+  --tool-wiz-text: #67e8f9;
+  --tool-sonarqube-bg: #4a1636;
+  --tool-sonarqube-text: #f9a8d4;
+  --tool-dependabot-bg: #2b3750;
+  --tool-dependabot-text: #cbd5e1;
+  --tool-other-bg: #2f3541;
+  --tool-other-text: #d1d5db;
   --sev-info-text: #d1d5db;
 
   --ok: #86efac;

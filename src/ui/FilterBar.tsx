@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import type { Severity, ThreadFilters } from '@aikido-insights/domain';
-import { PR_STATE_LABEL, SEVERITIES, SEVERITY_LABEL, typeLabel } from './labels';
+import { PR_STATE_LABEL, SEVERITIES, SEVERITY_LABEL, toolLabel, typeLabel } from './labels';
 export interface FilterOptions {
   repos: string[];
+  tools: string[];
   types: string[];
   prAuthors: string[];
   devs: string[];
@@ -13,6 +14,7 @@ const yesNo = (v: boolean | undefined, yes: string, no: string) => (v ? yes : no
 function activeChips(f: ThreadFilters): { key: keyof ThreadFilters; label: string }[] {
   const chips: { key: keyof ThreadFilters; label: string }[] = [];
   if (f.repo) chips.push({ key: 'repo', label: `Repository: ${f.repo}` });
+  if (f.tool) chips.push({ key: 'tool', label: `Tool: ${toolLabel(f.tool)}` });
   if (f.from) chips.push({ key: 'from', label: `From: ${f.from}` });
   if (f.to) chips.push({ key: 'to', label: `To: ${f.to}` });
   if (f.type) chips.push({ key: 'type', label: `Type: ${typeLabel(f.type)}` });
@@ -57,6 +59,15 @@ export function FilterBar({
           <option value="">All</option>
           {options.repos.map((r) => (
             <option key={r} value={r}>{r}</option>
+          ))}
+        </select>
+      </label>
+      <label>
+        Tool
+        <select value={filters.tool ?? ''} onChange={(e) => set({ tool: e.target.value || undefined })}>
+          <option value="">All</option>
+          {options.tools.map((t) => (
+            <option key={t} value={t}>{toolLabel(t)}</option>
           ))}
         </select>
       </label>

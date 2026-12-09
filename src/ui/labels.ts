@@ -23,6 +23,14 @@ export const TYPE_LABEL: Record<string, string> = {
   zen_update: 'Zen update',
   unknown: 'Unknown',
 };
+export const TOOL_LABEL: Record<string, string> = {
+  aikido: 'Aikido',
+  snyk: 'Snyk',
+  wiz: 'Wiz Code',
+  sonarqube: 'SonarQube Cloud',
+  dependabot: 'Dependabot',
+};
+export const toolLabel = (id: string) => TOOL_LABEL[id] ?? id;
 export const typeLabel = (t: string) => TYPE_LABEL[t] ?? t;
 
 export const formatDate = (iso: string) =>

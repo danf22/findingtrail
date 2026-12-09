@@ -1,6 +1,7 @@
 import type { Page } from '../data';
 import type { ThreadFilters, ThreadRow } from '@aikido-insights/domain';
 import { formatDate, PR_STATE_LABEL, relativeTime, SEVERITY_LABEL, typeLabel } from './labels';
+import { ToolBadge } from './ToolBadge';
 import { ResolutionPill } from './ResolutionPill';
 import { threadHref } from './router';
 import { EmptyState, ErrorState, Loading } from './states';
@@ -31,13 +32,14 @@ export function ThreadList({
         <table className="threads">
           <thead>
             <tr>
-              <th>Repository</th><th>PR</th><th>Type</th><th>Severity</th><th>Status</th><th>Reply</th><th>File</th><th>Date</th>
+              <th>Repository</th><th>Tool</th><th>PR</th><th>Type</th><th>Severity</th><th>Status</th><th>Reply</th><th>File</th><th>Date</th>
             </tr>
           </thead>
           <tbody>
             {items.map(({ thread: t, pr }) => (
               <tr key={t.id}>
                 <td data-label="Repository" className="repo-pr">{t.repo}</td>
+                <td data-label="Tool"><ToolBadge tool={t.tool} /></td>
                 <td data-label="PR">
                   #{t.prNumber} {pr ? <span className="muted">({PR_STATE_LABEL[pr.state]})</span> : null}
                 </td>

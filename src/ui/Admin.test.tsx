@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '../test/setup';
+import { DEFAULT_TOOLS } from '@aikido-insights/domain';
 import { DataProvider } from '../data/DataProvider';
 import type { AdminApi, DataSource, RepoSetting } from '../data/types';
 import { Admin } from './Admin';
@@ -38,8 +39,8 @@ function fakeAdmin(repos: RepoSetting[], over: Partial<AdminApi> = {}) {
     removePublicRepo: vi.fn(async () => {}),
     syncRepos: vi.fn(async () => ({ accessible: 2, added: 1, lost: 0 })),
     startBackfill: vi.fn(async () => ({ status: 'ok' as const, remaining: [] })),
-    getAdminSettings: vi.fn(async () => ({ botPattern: 'aikido', demoMode: true })),
-    setBotPattern: vi.fn(async () => {}),
+    getAdminSettings: vi.fn(async () => ({ tools: DEFAULT_TOOLS.map((t) => ({ ...t })), demoMode: true })),
+    setTools: vi.fn(async () => {}),
     setDemoMode: vi.fn(async () => {}),
     listSyncRuns: vi.fn(async () => []),
     ...over,
@@ -182,18 +183,30 @@ describe('Admin sync and settings', () => {
     renderAdmin(fakeAdmin([repo({ included: true, syncState: 'error', lastError: 'rate_limited' })]));
     expect(await screen.findByText('rate_limited')).toBeInTheDocument();
   });
-  it('validates the bot pattern and saves a valid one', async () => {
+  it('lists the scanner tools and flags unverified ones', async () => {
+    renderAdmin(fakeAdmin([]));
+    const table = await screen.findByRole('table', { name: 'Scanner tools' });
+    expect(within(table).getAllByRole('row')).toHaveLength(DEFAULT_TOOLS.length + 1);
+    expect(within(table).getByText('Unverified')).toBeInTheDocument();
+    expect(screen.getByRole('switch', { name: 'Enable Dependabot' })).not.toBeChecked();
+    expect(screen.getByRole('switch', { name: 'Enable Snyk' })).toBeChecked();
+  });
+  it('validates a bot pattern, then saves toggled and edited tools', async () => {
     const api = fakeAdmin([]);
     renderAdmin(api);
-    const input = await screen.findByLabelText('Bot login pattern');
+    const input = await screen.findByLabelText('Bot login pattern for Snyk');
     await userEvent.clear(input);
     await userEvent.type(input, '(');
     expect(screen.getByRole('alert')).toHaveTextContent('valid regular expression');
-    expect(screen.getByRole('button', { name: 'Save pattern' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Save tools' })).toBeDisabled();
     await userEvent.clear(input);
-    await userEvent.type(input, 'aikido|snyk');
-    await userEvent.click(screen.getByRole('button', { name: 'Save pattern' }));
-    expect(api.setBotPattern).toHaveBeenCalledWith('aikido|snyk');
+    await userEvent.type(input, 'snyk-bot');
+    await userEvent.click(screen.getByRole('switch', { name: 'Enable Dependabot' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save tools' }));
+    const saved = (api.setTools as ReturnType<typeof vi.fn>).mock.calls[0]![0] as typeof DEFAULT_TOOLS;
+    expect(saved.find((t) => t.id === 'snyk')!.botPattern).toBe('snyk-bot');
+    expect(saved.find((t) => t.id === 'dependabot')!.enabled).toBe(true);
+    expect(await screen.findByText('Scanner tools saved.')).toBeInTheDocument();
   });
   it('toggles Show demo data', async () => {
     const api = fakeAdmin([]);

@@ -26,7 +26,7 @@ export function MfaChallengeScreen() {
   return (
     <main className="auth-screen">
       <form className="auth-card" onSubmit={submit} aria-labelledby="mfa-title">
-        <div className="brand"><BrandMark /><span>Aikido PR Insights</span></div>
+        <div className="brand"><BrandMark /><span>FindingTrail</span></div>
         <h1 id="mfa-title">Two-step verification</h1>
         <p className="auth-hint">
           {backup ? 'Enter one of your backup codes.' : 'Enter the 6-digit code from your authenticator app.'}

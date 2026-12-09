@@ -13,7 +13,7 @@ describe('Dashboard', () => {
     renderApp(createDemoSource(), '#/metrics');
     expect(await screen.findByRole('link', { name: new RegExp(`^Threads: ${agg.total.count}`) })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: new RegExp(`With dev reply: ${agg.withReply.pct}%`) })).toBeInTheDocument();
-    for (const t of ['By finding type', 'By severity', 'By repository', 'Weekly trend', 'Backlog without reply', 'Merged PRs with open finding']) {
+    for (const t of ['By tool', 'By finding type', 'By severity', 'By repository', 'Weekly trend', 'Backlog without reply', 'Merged PRs with open finding']) {
       expect(screen.getByRole('region', { name: t })).toBeInTheDocument();
     }
   });
@@ -43,7 +43,7 @@ describe('Dashboard', () => {
     renderApp(createDemoSource(), '#/metrics');
     const repo = demoRows[0].thread.repo;
     await userEvent.selectOptions(await screen.findByLabelText('Repository'), repo);
-    const expected = demoRows.filter((r) => r.thread.repo === repo).length;
+    const expected = aggregateSnapshots(buildSnapshots(demoRows.filter((r) => r.thread.repo === repo).map((r) => r.thread)), {}).total.count;
     expect(await screen.findByRole('link', { name: new RegExp(`^Threads: ${expected}`) })).toBeInTheDocument();
   });
   it('empty, loading and error states with retry', async () => {

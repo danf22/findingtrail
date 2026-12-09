@@ -2,8 +2,10 @@ import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import type { Role } from '../auth/authClient';
 import { useDataSource } from '../data/DataProvider';
 import type { AdminApi, RepoSetting } from '../data/types';
+import type { ToolConfig } from '@aikido-insights/domain';
 import { hasInstallReturn } from './router';
 import { EmptyState, ErrorState, Loading } from './states';
+import { ToolBadge } from './ToolBadge';
 import { useAsync } from './useAsync';
 
 const message = (e: unknown) => (e instanceof Error ? e.message : 'Something went wrong. Try again.');
@@ -302,27 +304,32 @@ function SyncPanel({ api, repos, onChanged, version }: { api: AdminApi; repos: R
   );
 }
 
+const validRegex = (p: string) => {
+  try {
+    new RegExp(p, 'i');
+    return true;
+  } catch {
+    return false;
+  }
+};
 function SettingsPanel({ api, onChanged }: { api: AdminApi; onChanged: () => void }) {
   const settings = useAsync(() => api.getAdminSettings(), 'settings');
-  const [pattern, setPattern] = useState<string | null>(null);
+  const [edits, setEdits] = useState<Record<string, Partial<Pick<ToolConfig, 'enabled' | 'botPattern'>>>>({});
   const [demo, setDemo] = useState<boolean | null>(null);
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
   if (settings.state.status === 'loading') return <Loading label="Loading settings" rows={2} />;
   if (settings.state.status === 'error') return <ErrorState message="Could not load settings." retry={settings.retry} />;
   const loaded = settings.state.data;
-  const botPattern = pattern ?? (loaded.botPattern || 'aikido');
+  const tools = loaded.tools.map((t) => ({ ...t, ...edits[t.id] }));
   const demoMode = demo ?? loaded.demoMode;
-  let invalid = false;
-  try {
-    new RegExp(botPattern, 'i');
-  } catch {
-    invalid = true;
-  }
-  async function savePattern() {
+  const edit = (id: string, patch: Partial<Pick<ToolConfig, 'enabled' | 'botPattern'>>) =>
+    setEdits((e) => ({ ...e, [id]: { ...e[id], ...patch } }));
+  const canSave = tools.every((t) => validRegex(t.botPattern) && t.botPattern.trim() !== '');
+  async function saveTools() {
     setNotice(null);
     try {
-      await api.setBotPattern(botPattern);
-      setNotice({ ok: true, text: 'Bot pattern saved.' });
+      await api.setTools(tools);
+      setNotice({ ok: true, text: 'Scanner tools saved.' });
     } catch (e) {
       setNotice({ ok: false, text: message(e) });
     }
@@ -341,12 +348,44 @@ function SettingsPanel({ api, onChanged }: { api: AdminApi; onChanged: () => voi
   }
   return (
     <>
-      <div className="admin-field">
-        <label htmlFor="bot-pattern">Bot login pattern</label>
-        <input id="bot-pattern" type="text" value={botPattern} onChange={(e) => setPattern(e.target.value)} aria-invalid={invalid} />
-        <button type="button" onClick={savePattern} disabled={invalid || botPattern.trim() === ''}>Save pattern</button>
-        {invalid ? <p role="alert" className="status-error">Enter a valid regular expression.</p> : null}
+      <h4>Scanner tools</h4>
+      <p className="panel-note">Enabled tools open threads from the bot logins that match their pattern (a regular expression). Parser rules are kept per tool and are not edited here.</p>
+      <div className="table-wrap">
+        <table className="threads admin-table" aria-label="Scanner tools">
+          <thead>
+            <tr><th>Enabled</th><th>Tool</th><th>Bot login pattern</th></tr>
+          </thead>
+          <tbody>
+            {tools.map((t) => {
+              const invalid = !validRegex(t.botPattern);
+              return (
+                <tr key={t.id}>
+                  <td data-label="Enabled">
+                    <input type="checkbox" role="switch" aria-label={`Enable ${t.name}`} checked={t.enabled} onChange={(e) => edit(t.id, { enabled: e.target.checked })} />
+                  </td>
+                  <td data-label="Tool">
+                    <ToolBadge tool={t.id} />{' '}
+                    {!t.verified ? <span className="pill pill-muted">Unverified</span> : null}
+                  </td>
+                  <td data-label="Bot login pattern">
+                    <input
+                      type="text"
+                      aria-label={`Bot login pattern for ${t.name}`}
+                      value={t.botPattern}
+                      onChange={(e) => edit(t.id, { botPattern: e.target.value })}
+                      aria-invalid={invalid}
+                    />
+                    {invalid ? <p role="alert" className="status-error">Enter a valid regular expression.</p> : null}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
       </div>
+      <p>
+        <button type="button" onClick={() => void saveTools()} disabled={!canSave}>Save tools</button>
+      </p>
       <label className="admin-switch">
         <input type="checkbox" role="switch" checked={demoMode} onChange={(e) => void toggleDemo(e.target.checked)} />
         Show demo data

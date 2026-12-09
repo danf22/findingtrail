@@ -17,13 +17,14 @@ export function Explorer({ filters }: { filters: ThreadFilters }) {
     const rows = await source.listAllThreadRows();
     return {
       repos: uniq(rows.map((r) => r.thread.repo)),
+      tools: uniq(rows.map((r) => r.thread.tool)),
       types: uniq(rows.map((r) => r.thread.findingType)),
       prAuthors: uniq(rows.flatMap((r) => (r.pr ? [r.pr.author] : []))),
       devs: uniq(rows.flatMap((r) => r.comments.filter((c) => c.role === 'dev').map((c) => c.author))),
     } satisfies FilterOptions;
   }, 'options');
   const list = useAsync(() => source.listThreadRows(filters, { page, pageSize: PAGE_SIZE }), `${key}|${page}`);
-  const empty: FilterOptions = { repos: [], types: [], prAuthors: [], devs: [] };
+  const empty: FilterOptions = { repos: [], tools: [], types: [], prAuthors: [], devs: [] };
   const opts = useMemo(() => (options.state.status === 'ready' ? options.state.data : empty), [options.state]);
   return (
     <section aria-labelledby="explorer-title">

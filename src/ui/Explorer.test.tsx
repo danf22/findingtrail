@@ -2,7 +2,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import type { ThreadRow } from '@aikido-insights/domain';
+import { applyFilters, type ThreadRow } from '@aikido-insights/domain';
 import { createDemoSource } from '../data/demoSource';
 import { demoRows, renderApp, setupUi, sourceFromRows } from './testUtils';
 setupUi();
@@ -24,6 +24,14 @@ describe('Explorer', () => {
     expect(await screen.findByText(`${expected} threads`)).toBeInTheDocument();
     expect(window.location.hash).toContain('severity=critical');
   });
+  it('filters by tool and shows tool badges', async () => {
+    renderApp(createDemoSource());
+    await screen.findByText(`${demoRows.length} threads`);
+    expect(screen.getAllByText('Aikido', { selector: '.tool-badge' }).length).toBeGreaterThan(0);
+    await userEvent.selectOptions(screen.getByLabelText('Tool'), 'aikido');
+    expect(window.location.hash).toContain('tool=aikido');
+    expect(screen.getByText('Tool: Aikido')).toBeInTheDocument();
+  });
   it('filters by free text with debounce', async () => {
     renderApp(createDemoSource());
     await screen.findByText(`${demoRows.length} threads`);
@@ -34,7 +42,7 @@ describe('Explorer', () => {
   });
   it('initializes the filters from the hash', async () => {
     renderApp(createDemoSource(), '#/?resolved=0&severity=high');
-    const expected = demoRows.filter((r) => r.thread.severity === 'high' && !r.thread.resolved).length;
+    const expected = applyFilters(demoRows, { resolved: false, severity: 'high' }).length;
     expect(await screen.findByText(`${expected} threads`)).toBeInTheDocument();
     expect(screen.getByLabelText('Severity')).toHaveValue('high');
   });
@@ -62,7 +70,7 @@ describe('Explorer', () => {
   });
 });
 describe('Detail', () => {
-  const base: ThreadRow = demoRows[0];
+  const base: ThreadRow = demoRows.find((r) => r.thread.kind === 'inline')!;
   const row = (body: string, kind: 'inline' | 'conversation' = 'inline'): ThreadRow => ({
     ...base,
     thread: { ...base.thread, kind },

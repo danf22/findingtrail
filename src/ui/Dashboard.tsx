@@ -12,7 +12,7 @@ import {
 } from '@aikido-insights/domain';
 import { useDataSource } from '../data/DataProvider';
 import { BarList, TrendChart } from './charts';
-import { formatDate, SEVERITY_LABEL, typeLabel } from './labels';
+import { formatDate, SEVERITY_LABEL, toolLabel, typeLabel } from './labels';
 import { listHref, metricsHref, navigate, threadHref } from './router';
 import { EmptyState, ErrorState, Loading } from './states';
 import { useAsync } from './useAsync';
@@ -92,6 +92,7 @@ function Body({ data }: { data: DashboardData }) {
         <MetricCard label="Median time to resolution" value={formatDuration(agg.medianResolution.medianMs)} detail={`${agg.medianResolution.count} threads`} href={listHref(agg.medianResolution.drillDown)} />
       </div>
       <div className="panels">
+        <BarList title="By tool" buckets={agg.byTool} label={toolLabel} />
         <BarList title="By finding type" buckets={agg.byType} label={typeLabel} />
         <BarList
           title="By severity"
