@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { AI_MODELS } from '@findingtrail/domain';
+import { AI_MODELS, GUARDRAIL_BLOCKED_INPUT_MESSAGE, GUARDRAIL_BLOCKED_OUTPUT_MESSAGE } from '@findingtrail/domain';
 import { describe, expect, it } from 'vitest';
 const template = readFileSync(new URL('../../template.yaml', import.meta.url), 'utf8');
 const count = (text: string, part: string) => text.split(part).length - 1;
@@ -17,8 +17,10 @@ describe('template.yaml AI settings', () => {
     expect(template.match(/Action: bedrock:(\S+)/g)).toEqual([
       'Action: bedrock:InvokeModel',
       'Action: bedrock:InvokeModel',
+      'Action: bedrock:ApplyGuardrail',
       'Action: bedrock:InvokeModelWithResponseStream',
       'Action: bedrock:InvokeModelWithResponseStream',
+      'Action: bedrock:ApplyGuardrail',
     ]);
     expect(count(template, 'bedrock:InferenceProfileArn')).toBe(2);
   });
@@ -59,5 +61,58 @@ describe('template.yaml chat function', () => {
   });
   it('schedules the daily chat cleanup on the sync function', () => {
     expect(sync).toContain(`Input: '{"source":"aws.scheduler","task":"chat_cleanup"}'`);
+  });
+});
+
+describe('template.yaml guardrail', () => {
+  const sync = template.slice(template.indexOf('\n  GithubSyncFunction:'), template.indexOf('\n  # Streaming chat assistant'));
+  const chat = template.slice(template.indexOf('\n  ChatFunction:'), template.indexOf('\nOutputs:'));
+  const guardrail = template.slice(template.indexOf('\n  FindingTrailGuardrail:'), template.indexOf('\n  GithubSyncFunction:'));
+  const version = template.slice(template.indexOf('\n  FindingTrailGuardrailVersion:'), template.indexOf('\n  GithubSyncFunction:'));
+  const arn = '${FindingTrailGuardrail.GuardrailArn}:${FindingTrailGuardrailVersion.Version}';
+  it('defines one guardrail and one numbered version, never DRAFT', () => {
+    expect(count(template, 'Type: AWS::Bedrock::Guardrail\n')).toBe(1);
+    expect(count(template, 'Type: AWS::Bedrock::GuardrailVersion\n')).toBe(1);
+    expect(version).toContain('GuardrailIdentifier: !GetAtt FindingTrailGuardrail.GuardrailId');
+    expect(template).not.toContain('DRAFT');
+    expect(template).not.toMatch(/FindingTrailGuardrail\.Version/);
+    expect(template).toContain('GuardrailPolicyRevision:');
+  });
+  it('uses the classic tier and the expected content filters', () => {
+    expect(guardrail).toMatch(/ContentFiltersTierConfig:\n\s+TierName: CLASSIC/);
+    expect(guardrail).toMatch(/TopicsTierConfig:\n\s+TierName: CLASSIC/);
+    expect(guardrail).toMatch(/Type: PROMPT_ATTACK\n\s+InputStrength: HIGH\n\s+OutputStrength: NONE/);
+    for (const t of ['HATE', 'INSULTS', 'SEXUAL', 'VIOLENCE', 'MISCONDUCT']) expect(guardrail).toContain(`Type: ${t}\n`);
+  });
+  it('uses the shared blocked messages byte for byte', () => {
+    expect(guardrail).toContain(`BlockedInputMessaging: ${GUARDRAIL_BLOCKED_INPUT_MESSAGE}\n`);
+    expect(guardrail).toContain(`BlockedOutputsMessaging: ${GUARDRAIL_BLOCKED_OUTPUT_MESSAGE}\n`);
+  });
+  it('blocks credentials and anonymizes email', () => {
+    for (const t of ['AWS_ACCESS_KEY', 'AWS_SECRET_KEY', 'PASSWORD']) expect(guardrail).toMatch(new RegExp(`Type: ${t}\\n\\s+Action: BLOCK`));
+    expect(guardrail).toMatch(/Type: EMAIL\n\s+Action: ANONYMIZE/);
+  });
+  it('has no KMS key, word policy, grounding policy, cross-Region config or stream mode', () => {
+    for (const k of ['KmsKeyArn', 'CrossRegionConfig', 'WordPolicyConfig', 'ContextualGroundingPolicyConfig', 'streamProcessingMode']) {
+      expect(template).not.toContain(k);
+    }
+  });
+  it.each([
+    ['sync', () => sync],
+    ['chat', () => chat],
+  ])('wires the guardrail into the %s function', (_n, get) => {
+    const b = get();
+    expect(b).toContain('GUARDRAIL_ID: !GetAtt FindingTrailGuardrail.GuardrailId');
+    expect(b).toContain('GUARDRAIL_VERSION: !GetAtt FindingTrailGuardrailVersion.Version');
+    expect(b).toMatch(/Action: bedrock:ApplyGuardrail\n\s+Resource: !GetAtt FindingTrailGuardrail\.GuardrailArn/);
+    expect(b).toMatch(/Effect: Deny\n\s+Action:\n\s+- bedrock:InvokeModel\n\s+- bedrock:InvokeModelWithResponseStream\n/);
+    expect(b).toContain('inference-profile/*\n');
+    expect(b).toContain('bedrock:*::foundation-model/*\n');
+    expect(b).toMatch(/StringNotEquals:\n\s+bedrock:GuardrailIdentifier: !Sub /);
+    expect(b).toContain(`bedrock:GuardrailIdentifier: !Sub ${arn}\n`);
+  });
+  it('exports the guardrail id and version', () => {
+    expect(template).toContain('  GuardrailId:\n');
+    expect(template).toContain('  GuardrailVersion:\n');
   });
 });

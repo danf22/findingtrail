@@ -17,6 +17,7 @@ export * from './ai/validate';
 export * from './ai/aggregates';
 export * from './ai/prompt';
 export * from './ai/demo';
+export * from './ai/guardrail';
 export * from './chat/types';
 export * from './chat/help';
 export * from './chat/tools';
