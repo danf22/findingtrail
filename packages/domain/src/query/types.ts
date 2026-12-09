@@ -1,4 +1,5 @@
 import type { Severity } from '../types';
+import type { ReplyClassification, ReplyLabel } from '../ai/types';
 /** Flat thread as served by the data layer (without comments). */
 export interface RowThread {
   id: string;
@@ -47,6 +48,8 @@ export interface ThreadRow {
   thread: RowThread;
   pr: RowPullRequest | null;
   comments: RowComment[];
+  /** Label of the dev replies of this thread (AI or admin correction). Absent until classified. */
+  classification?: ReplyClassification | null;
 }
 export interface ThreadFilters {
   repo?: string;
@@ -71,6 +74,8 @@ export interface ThreadFilters {
   mergedWithOpenFinding?: boolean;
   /** Excludes `zen_update` threads, which are not security findings. Dashboard metrics and their drill-downs set it. */
   findingsOnly?: boolean;
+  /** Reply classification label (AI or admin). */
+  classification?: ReplyLabel;
   /** PR number (together with repo). */
   pr?: number;
 }

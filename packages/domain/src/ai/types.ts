@@ -1,0 +1,72 @@
+export const REPLY_LABELS = ['false_positive', 'fixed', 'risk_accepted', 'question', 'other'] as const;
+export type ReplyLabel = (typeof REPLY_LABELS)[number];
+
+export const isReplyLabel = (v: unknown): v is ReplyLabel => typeof v === 'string' && (REPLY_LABELS as readonly string[]).includes(v);
+
+export interface ReplyClassification {
+  label: ReplyLabel;
+  /** 0..1 */
+  confidence: number;
+  source: 'ai' | 'admin';
+  modelId: string | null;
+  classifiedAt: string | null;
+  correctedBy: string | null;
+  correctedAt: string | null;
+}
+
+export type Effectiveness = 'high' | 'medium' | 'low' | 'insufficient_data';
+
+export interface ToolAggregate {
+  tool: string;
+  threads: number;
+  bySeverity: Record<string, number>;
+  withReplyPct: number;
+  medianFirstReplyMs: number | null;
+  medianResolutionMs: number | null;
+  resolvedByBot: number;
+  resolvedByPerson: number;
+  mergedWithOpenFinding: number;
+  /** Count per reply label over classified threads. */
+  classificationMix: Record<string, number>;
+  classified: number;
+  /** false_positive / classified, 0..1; null when nothing is classified. */
+  falsePositiveRate: number | null;
+}
+
+export interface ToolInsight {
+  tool: string;
+  effectiveness: Effectiveness;
+  noise: string;
+  falsePositiveSignals: string[];
+  autofixAcceptance: string | null;
+  strengths: string[];
+  weaknesses: string[];
+  recommendations: string[];
+}
+
+export interface InsightsReport {
+  summary: string;
+  tools: ToolInsight[];
+  comparison: { ranking: { tool: string; rationale: string }[]; notes: string };
+  recommendations: string[];
+  developers: { login: string; summary: string }[];
+  /** Server-computed numbers; shown next to model prose instead of any number the model writes. */
+  metrics: ToolAggregate[];
+}
+
+export interface InsightsRun {
+  id: string;
+  kind: 'insights' | 'classify' | 'test';
+  trigger: 'manual' | 'schedule';
+  modelId: string;
+  status: 'running' | 'succeeded' | 'partial' | 'failed';
+  createdAt: string;
+  finishedAt: string | null;
+  inputTokens: number | null;
+  outputTokens: number | null;
+  latencyMs: number | null;
+  errorCode: string | null;
+  filters: { repo?: string; from?: string; to?: string };
+  report: InsightsReport | null;
+  stats: Record<string, unknown>;
+}

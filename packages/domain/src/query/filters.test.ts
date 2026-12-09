@@ -98,3 +98,16 @@ describe('filter serialization', () => {
     expect(filtersFromSearch('severity=zzz&prState=zzz&pr=abc&resolved=2')).toEqual({});
   });
 });
+
+describe('classification filter', () => {
+  const cls = (label: 'fixed' | 'question') => ({ label, confidence: 0.8, source: 'ai' as const, modelId: 'm', classifiedAt: null, correctedBy: null, correctedAt: null });
+  const labelled = [{ ...rows[0], classification: cls('fixed') }, { ...rows[1], classification: cls('question') }, rows[2]];
+  it('matches only rows with that label', () => {
+    expect(applyFilters(labelled, { classification: 'fixed' })).toEqual([labelled[0]]);
+    expect(applyFilters(labelled, { classification: 'other' })).toHaveLength(0);
+  });
+  it('round-trips through the search string and ignores unknown labels', () => {
+    expect(filtersFromSearch(filtersToSearch({ classification: 'risk_accepted', tool: 'snyk' }))).toEqual({ classification: 'risk_accepted', tool: 'snyk' });
+    expect(filtersFromSearch('classification=bogus')).toEqual({});
+  });
+});

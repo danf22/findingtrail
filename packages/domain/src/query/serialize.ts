@@ -1,4 +1,5 @@
 import type { Severity } from '../types';
+import { REPLY_LABELS, type ReplyLabel } from '../ai/types';
 import type { ThreadFilters } from './types';
 const STRING_KEYS = ['repo', 'tool', 'from', 'to', 'type', 'prAuthor', 'devResponder', 'text'] as const;
 const BOOL_KEYS = ['resolved', 'hasDevReply', 'mergedWithOpenFinding', 'findingsOnly'] as const;
@@ -11,6 +12,7 @@ export function filtersToSearch(f: ThreadFilters): string {
   for (const k of BOOL_KEYS) if (f[k] !== undefined) p.set(k, f[k] ? '1' : '0');
   if (f.severity) p.set('severity', f.severity);
   if (f.prState) p.set('prState', f.prState);
+  if (f.classification) p.set('classification', f.classification);
   if (f.pr !== undefined) p.set('pr', String(f.pr));
   return p.toString();
 }
@@ -30,6 +32,8 @@ export function filtersFromSearch(search: string): ThreadFilters {
   if (sev && (SEVERITIES as string[]).includes(sev)) f.severity = sev as Severity;
   const st = p.get('prState');
   if (st && (PR_STATES as readonly string[]).includes(st)) f.prState = st as (typeof PR_STATES)[number];
+  const cl = p.get('classification');
+  if (cl && (REPLY_LABELS as readonly string[]).includes(cl)) f.classification = cl as ReplyLabel;
   const pr = p.get('pr');
   if (pr && /^\d+$/.test(pr)) f.pr = Number(pr);
   return f;
