@@ -15,6 +15,7 @@
     "build:function": "tsx scripts/build-function.ts"
   },
   "devDependencies": {
+    "@aws-sdk/client-bedrock-runtime": "^3.1187.0",
     "@aws-sdk/client-ssm": "^3.1187.0",
     "@aws-sdk/credential-providers": "^3.1187.0",
     "@testing-library/jest-dom": "^6.9.1",
