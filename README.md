@@ -31,7 +31,7 @@ Live URL: https://findingtrail.amplify.app. Judges: see [Judge access](#judge-ac
 - Thread detail: chronological conversation, sanitized Markdown, links to the comment and the PR on GitHub, credential masking.
 - Metrics dashboard: findings by type, severity and repo, weekly trend, reply and resolution rates, median time to first reply and to resolution, open backlog, merged PRs with open findings. Every metric drills down into the explorer.
 - CSV export of the active filters (UTF-8 with BOM, formula neutralization, credential masking). The audit row is written before the file is produced.
-- Sign-in with email and password plus mandatory TOTP (authenticator app) and backup codes; roles `admin` and `viewer`. One read-only demo account for judges skips MFA (see [Judge access](#judge-access)).
+- Sign-in with email and password plus mandatory TOTP (authenticator app) and backup codes; roles `admin`, `auditor` (read-only admin) and `viewer`. One read-only demo account for judges skips MFA (see [Judge access](#judge-access)).
 - Light and dark themes with a persisted toggle.
 - AI analysis with Amazon Bedrock (see [Bedrock AI analysis](#bedrock-ai-analysis)):
   - **Insights** screen: a per-tool diagnosis (noise, response, resolution) with recommendations, based on server-computed numbers.
@@ -295,6 +295,12 @@ Let a viewer skip MFA (used only for the judges' demo account; it is ignored for
 id=$(aws amplifygen3 backend user get --app findingtrail --env production --email <email> --query Id --output text)
 aws amplifygen3 db query "insert into public.mfa_exempt_users (user_id, note) values ('$id', 'demo account')" --app findingtrail --env production
 ```
+Grant the read-only admin (auditor) role. An auditor sees the whole Admin screen and the admin-only reads (`audit_log`, assistant usage) but changes nothing; a user listed as both admin and auditor is treated as an admin:
+```bash
+id=$(aws amplifygen3 backend user get --app findingtrail --env production --email <email> --query Id --output text)
+aws amplifygen3 db query "insert into public.auditors (user_id, note) values ('$id', 'judges')" --app findingtrail --env production
+```
+Revoke it with `delete from public.auditors where user_id = '<id>'`. The table has no grants to `authenticated` (migration `20260110000000_auditor_role.sql`).
 Remove the exemption with `delete from public.mfa_exempt_users where user_id = '<id>'`. The table has no grants to `authenticated`, so no signed-in user can read or change it.
 
 ## Seed demo data
@@ -330,4 +336,4 @@ Judges sign in with a read-only demo account that does not ask for MFA:
 - Email: `judges@findingtrail.demo`
 - Password: provided in the hackathon submission.
 
-The account is a `viewer`: it can browse threads, metrics, Insights, Developers and export CSV, but it cannot change settings, connect GitHub, start syncs or run AI analysis. All other accounts, including admins, must use TOTP. The exemption is a row in `public.mfa_exempt_users` (migration `20260107000000_mfa_exempt_demo.sql`); the client gate is in `src/auth/authClient.ts` and the policy note in `src/config/auth.ts`.
+The account is a read-only admin (`auditor`). It can browse threads, metrics, Insights and Developers, export CSV, and open the Admin screen to see the GitHub connection and installations, repositories (access, last sync, included state), sync state, scanner tools and patterns, the demo data setting, AI model, max tokens, schedule and run history, the guardrail id and version, and the assistant quota and usage. The Admin screen shows a "Read-only access" banner and has no action buttons: no include toggles, Remove, add public repository, Connect GitHub, sync, backfill, saves, Test model, Classify replies or Generate analysis, and no label corrections or quota changes. The database and the Lambda enforce it too: `is_admin()` is unchanged, so every write policy and admin RPC still refuses the account, and the Lambda answers 403 to every POST route for it. All other accounts, including admins, must use TOTP. An MFA-exempt account may be an auditor but never an admin. The exemption is a row in `public.mfa_exempt_users` (migration `20260107000000_mfa_exempt_demo.sql`); the client gate is in `src/auth/authClient.ts` and the policy note in `src/config/auth.ts`.

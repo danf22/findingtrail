@@ -7,6 +7,8 @@ const users = [
   { email: 'plain@x.io', password: 'right-password-2', mfa: false },
   { email: 'judge@x.io', password: 'right-password-4', mfa: false, mfaExempt: true },
   { email: 'exempt-admin@x.io', password: 'right-password-5', mfa: false, mfaExempt: true, admin: true },
+  { email: 'auditor@x.io', password: 'right-password-6', mfa: false, mfaExempt: true, auditor: true },
+  { email: 'admin-auditor@x.io', password: 'right-password-7', mfa: false, mfaExempt: true, admin: true, auditor: true },
   { email: 'locked@x.io', password: 'right-password-3', mfa: true, signInError: { code: 'ACCOUNT_TEMPORARILY_LOCKED', status: 403, retryAfter: 300 } },
 ];
 
@@ -14,6 +16,14 @@ describe('createAuthApi', () => {
   it('lets the MFA-exempt demo account in as a viewer without enrollment', async () => {
     const api = createAuthApi(createFakeAuthClient(users.map((u) => ({ ...u }))).client);
     expect(await api.signIn('judge@x.io', 'right-password-4')).toEqual({ kind: 'signed-in', role: 'viewer' });
+  });
+  it('lets the MFA-exempt judge account in as an auditor without enrollment', async () => {
+    const api = createAuthApi(createFakeAuthClient(users.map((u) => ({ ...u }))).client);
+    expect(await api.signIn('auditor@x.io', 'right-password-6')).toEqual({ kind: 'signed-in', role: 'auditor' });
+  });
+  it('never treats an account that is both admin and auditor as an auditor, nor exempts it', async () => {
+    const api = createAuthApi(createFakeAuthClient(users.map((u) => ({ ...u }))).client);
+    expect(await api.signIn('admin-auditor@x.io', 'right-password-7')).toEqual({ kind: 'needs-enrollment' });
   });
   it('never exempts an admin from MFA enrollment', async () => {
     const api = createAuthApi(createFakeAuthClient(users.map((u) => ({ ...u }))).client);

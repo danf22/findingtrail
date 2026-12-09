@@ -1,4 +1,5 @@
 import { useRef, useState, type ReactNode } from 'react';
+import type { Role } from '../auth/authClient';
 import { useDataSource } from '../data/DataProvider';
 import { BrandMark } from './BrandMark';
 import { ChatPanel } from './chat/ChatPanel';
@@ -12,7 +13,7 @@ export function AppShell({
 }: {
   active: 'list' | 'metrics' | 'insights' | 'developers' | 'admin';
   signOut?: () => void;
-  role?: 'admin' | 'viewer';
+  role?: Role;
   children: ReactNode;
 }) {
   const { mode, chat } = useDataSource();
@@ -37,7 +38,7 @@ export function AppShell({
           <a href={metricsHref()} aria-current={active === 'metrics' ? 'page' : undefined}>Metrics</a>
           <a href={insightsHref()} aria-current={active === 'insights' ? 'page' : undefined}>Insights</a>
           <a href={developersHref()} aria-current={active === 'developers' ? 'page' : undefined}>Developers</a>
-          {role === 'admin' ? (
+          {role === 'admin' || role === 'auditor' ? (
             <a href={adminHref()} aria-current={active === 'admin' ? 'page' : undefined}>Admin</a>
           ) : null}
         </nav>
@@ -54,7 +55,7 @@ export function AppShell({
             </button>
           ) : null}
           <ThemeToggle />
-          {role ? <span className="role-badge">{role === 'admin' ? 'Admin' : 'Viewer'}</span> : null}
+          {role ? <span className="role-badge">{role === 'admin' ? 'Admin' : role === 'auditor' ? 'Read-only admin' : 'Viewer'}</span> : null}
           {signOut ? <button type="button" onClick={signOut}>Sign out</button> : null}
         </div>
       </header>

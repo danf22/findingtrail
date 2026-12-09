@@ -1,6 +1,7 @@
 import { MFA_POLICY } from '../config/auth';
 
-export type Role = 'admin' | 'viewer';
+/** `auditor` is a read-only admin: sees the Admin screen but cannot change or start anything. */
+export type Role = 'admin' | 'auditor' | 'viewer';
 export type AuthErrorCode =
   | 'invalid-credentials'
   | 'invalid-code'
@@ -93,17 +94,19 @@ const fail = (error: SdkError | null | undefined) => ({ kind: 'error' as const, 
 export function createAuthApi(client: AuthClientLike) {
   const { auth } = client;
 
-  async function whoami(): Promise<{ is_admin?: unknown; mfa_exempt?: unknown } | null> {
+  async function whoami(): Promise<{ is_admin?: unknown; is_auditor?: unknown; mfa_exempt?: unknown } | null> {
     try {
       const { data, error } = await client.rpc('whoami');
       if (error) return null;
-      return ((Array.isArray(data) ? data[0] : data) as { is_admin?: unknown; mfa_exempt?: unknown } | null) ?? null;
+      return ((Array.isArray(data) ? data[0] : data) as { is_admin?: unknown; is_auditor?: unknown; mfa_exempt?: unknown } | null) ?? null;
     } catch {
       return null;
     }
   }
   async function role(): Promise<Role> {
-    return (await whoami())?.is_admin === true ? 'admin' : 'viewer';
+    const who = await whoami();
+    if (who?.is_admin === true) return 'admin';
+    return who?.is_auditor === true ? 'auditor' : 'viewer';
   }
   async function complete(): Promise<StepResult> {
     return { kind: 'signed-in', role: await role() };

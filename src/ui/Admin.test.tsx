@@ -58,7 +58,7 @@ function fakeAdmin(repos: RepoSetting[], over: Partial<AdminApi> = {}) {
   return api;
 }
 
-function renderAdmin(api: AdminApi, role: 'admin' | 'viewer' | undefined = 'admin') {
+function renderAdmin(api: AdminApi, role: 'admin' | 'auditor' | 'viewer' | undefined = 'admin') {
   const source: DataSource = sourceFromRows(demoRows, { admin: api });
   return render(
     <DataProvider source={source}>
@@ -78,7 +78,7 @@ describe('Admin access', () => {
     for (const fn of Object.values(api)) expect(fn).not.toHaveBeenCalled();
   });
   it('shows the Admin nav link only to admins', () => {
-    const shell = (role: 'admin' | 'viewer' | undefined) => (
+    const shell = (role: 'admin' | 'auditor' | 'viewer' | undefined) => (
       <DataProvider source={sourceFromRows(demoRows)}>
         <AppShell active="list" role={role}>x</AppShell>
       </DataProvider>
@@ -87,6 +87,9 @@ describe('Admin access', () => {
     expect(screen.queryByRole('link', { name: 'Admin' })).toBeNull();
     rerender(shell('admin'));
     expect(screen.getByRole('link', { name: 'Admin' })).toHaveAttribute('href', '#/admin');
+    rerender(shell('auditor'));
+    expect(screen.getByRole('link', { name: 'Admin' })).toHaveAttribute('href', '#/admin');
+    expect(screen.getByText('Read-only admin')).toBeInTheDocument();
   });
   it('routes #/admin', () => {
     expect(parseHash('#/admin')).toEqual({ name: 'admin' });
@@ -328,5 +331,35 @@ describe('Admin assistant', () => {
     await userEvent.clear(input);
     await userEvent.type(input, '501');
     expect(screen.getByRole('button', { name: 'Save assistant limit' })).toBeDisabled();
+  });
+});
+
+describe('Admin read-only (auditor)', () => {
+  it('shows every section and the banner, with no action control and no request', async () => {
+    const api = fakeAdmin([repo({ external: true, included: true })], { getGithubStatus: vi.fn(async () => ({ configured: true, connected: true, installations: [{ installationId: 1, account: 'acme', repositorySelection: 'selected', suspended: false }] })) });
+    renderAdmin(api, 'auditor');
+    expect(screen.getByTestId('read-only-banner')).toHaveTextContent('Read-only access');
+    expect((await screen.findAllByText('acme/api')).length).toBeGreaterThan(0);
+    expect(await screen.findByText('acme')).toBeInTheDocument();
+    expect(await screen.findByTestId('guardrail-info')).toHaveTextContent('gr-abc123');
+    expect(await screen.findByTestId('chat-admin-usage')).toHaveTextContent('12 messages');
+    for (const name of [/connect github/i, /sync repository list/i, /add public repository/i, /remove/i, /run backfill/i, /save tools/i, /save ai settings/i, /test model/i, /generate analysis/i, /classify replies/i, /save assistant limit/i]) {
+      expect(screen.queryByRole('button', { name })).toBeNull();
+    }
+    expect(screen.getByRole('checkbox', { name: 'Include acme/api' })).toBeDisabled();
+    for (const sw of screen.getAllByRole('switch')) expect(sw).toBeDisabled();
+    expect(screen.getByLabelText('Model')).toBeDisabled();
+    expect(screen.getByLabelText('Max output tokens')).toBeDisabled();
+    expect(screen.getByLabelText('Messages per user per day')).toBeDisabled();
+    for (const fn of ['setRepoIncluded', 'startGithubConnect', 'completeGithubConnect', 'addPublicRepo', 'removePublicRepo', 'syncRepos', 'startBackfill', 'setTools', 'setDemoMode', 'setAiSettings', 'testModel', 'generateInsights', 'classifyReplies', 'correctClassification', 'setChatLimit'] as const) {
+      expect(api[fn]).not.toHaveBeenCalled();
+    }
+  });
+  it('does not complete an install return for an auditor', async () => {
+    window.history.replaceState(null, '', '/?installation_id=5&state=s#/admin');
+    const api = fakeAdmin([repo()]);
+    renderAdmin(api, 'auditor');
+    await screen.findAllByText('acme/api');
+    expect(api.completeGithubConnect).not.toHaveBeenCalled();
   });
 });

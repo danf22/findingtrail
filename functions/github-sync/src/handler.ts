@@ -135,7 +135,10 @@ async function route(event: FunctionUrlEvent, deps: Deps, deadline: number): Pro
   if (!token) return reply(401, { error: 'unauthorized' });
   const who = await (await deps.user(token)).rpc('whoami');
   if (who.error || !who.data) return reply(401, { error: 'unauthorized' });
-  if ((who.data as { is_admin?: unknown }).is_admin !== true) return reply(403, { error: 'forbidden' });
+  const caller = who.data as { is_admin?: unknown; is_auditor?: unknown };
+  // Auditors (read-only admins) may call the GET status routes only; every POST action stays admin-only.
+  const allowed = caller.is_admin === true || (expected === 'GET' && caller.is_auditor === true);
+  if (!allowed) return reply(403, { error: 'forbidden' });
   const userId = tokenSubject(token);
   if (!userId) return reply(401, { error: 'unauthorized' });
 

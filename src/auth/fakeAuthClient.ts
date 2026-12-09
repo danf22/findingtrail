@@ -9,6 +9,8 @@ export interface FakeUser {
   password: string;
   mfa: boolean;
   admin?: boolean;
+  /** Read-only admin (ignored for admins, like the database). */
+  auditor?: boolean;
   /** Listed in public.mfa_exempt_users (ignored for admins, like the database). */
   mfaExempt?: boolean;
   /** Set to make signIn answer with this error. */
@@ -77,7 +79,7 @@ export function createFakeAuthClient(users: FakeUser[], opts: { restoredSession?
     },
     async rpc(fn) {
       calls.push(`rpc:${fn}`);
-      return { data: { is_admin: current?.admin === true, mfa_exempt: current?.mfaExempt === true && current?.admin !== true }, error: null };
+      return { data: { is_admin: current?.admin === true, is_auditor: current?.auditor === true && current?.admin !== true, mfa_exempt: current?.mfaExempt === true && current?.admin !== true }, error: null };
     },
   };
   return { client, calls };

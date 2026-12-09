@@ -42,9 +42,9 @@ function completeInstallReturn(api: AdminApi): Promise<Completion> | null {
 
 export function Admin({ role }: { role?: Role }) {
   const source = useDataSource();
-  if (role !== 'admin') return <p role="alert">Admins only.</p>;
+  if (role !== 'admin' && role !== 'auditor') return <p role="alert">Admins only.</p>;
   if (!source.admin) return <p role="status">Admin tools are not available for this data source.</p>;
-  return <AdminPanel api={source.admin} />;
+  return <AdminPanel api={source.admin} readOnly={role === 'auditor'} />;
 }
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
@@ -56,39 +56,45 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-function AdminPanel({ api }: { api: AdminApi }) {
+function AdminPanel({ api, readOnly }: { api: AdminApi; readOnly: boolean }) {
   const [version, setVersion] = useState(0);
   const reload = () => setVersion((v) => v + 1);
   const repos = useAsync(() => api.listRepoSettings(), `repos:${version}`);
   return (
     <div className="admin">
       <h2>Admin</h2>
-      <ConnectionCard api={api} onChanged={reload} />
+      {readOnly ? (
+        <p role="status" className="panel-note" data-testid="read-only-banner">
+          <strong>Read-only access.</strong> You can see every admin setting and result, but you cannot change settings or start actions.
+        </p>
+      ) : null}
+      <ConnectionCard api={api} onChanged={reload} readOnly={readOnly} />
       <Section title="Repositories">
-        <RepositoriesTable api={api} state={repos.state} retry={repos.retry} onChanged={reload} />
+        <RepositoriesTable api={api} state={repos.state} retry={repos.retry} onChanged={reload} readOnly={readOnly} />
       </Section>
       <Section title="Sync">
-        <SyncPanel api={api} repos={repos.state.status === 'ready' ? repos.state.data : []} onChanged={reload} version={version} />
+        <SyncPanel api={api} repos={repos.state.status === 'ready' ? repos.state.data : []} onChanged={reload} version={version} readOnly={readOnly} />
       </Section>
       <Section title="Settings">
-        <SettingsPanel api={api} onChanged={reload} />
+        <SettingsPanel api={api} onChanged={reload} readOnly={readOnly} />
       </Section>
       <Section title="AI analysis">
-        <AiSection api={api} />
+        <AiSection api={api} readOnly={readOnly} />
       </Section>
       <Section title="Assistant">
-        <AssistantSection api={api} />
+        <AssistantSection api={api} readOnly={readOnly} />
       </Section>
     </div>
   );
 }
 
-function ConnectionCard({ api, onChanged }: { api: AdminApi; onChanged: () => void }) {
+function ConnectionCard({ api, onChanged, readOnly }: { api: AdminApi; onChanged: () => void; readOnly: boolean }) {
   const [version, setVersion] = useState(0);
   const status = useAsync(() => api.getGithubStatus(), `status:${version}`);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<{ ok: true; text: string } | { ok: false; text: string } | null>(null);
   useEffect(() => {
+    if (readOnly) return;
     const pending = completeInstallReturn(api);
     if (!pending) return;
     setBusy(true);
@@ -133,9 +139,11 @@ function ConnectionCard({ api, onChanged }: { api: AdminApi; onChanged: () => vo
           ) : (
             <p className="panel-note">Not connected. Install the read-only GitHub App to choose which repositories to track.</p>
           )}
-          <button type="button" className="btn-primary" onClick={connect} disabled={busy || !status.state.data.configured}>
-            {busy ? 'Working…' : 'Connect GitHub'}
-          </button>
+          {readOnly ? null : (
+            <button type="button" className="btn-primary" onClick={connect} disabled={busy || !status.state.data.configured}>
+              {busy ? 'Working…' : 'Connect GitHub'}
+            </button>
+          )}
         </>
       ) : null}
       {result ? (
@@ -150,11 +158,13 @@ function RepositoriesTable({
   state,
   retry,
   onChanged,
+  readOnly,
 }: {
   api: AdminApi;
   state: ReturnType<typeof useAsync<RepoSetting[]>>['state'];
   retry: () => void;
   onChanged: () => void;
+  readOnly: boolean;
 }) {
   const [overrides, setOverrides] = useState<Record<string, boolean>>({});
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
@@ -217,14 +227,18 @@ function RepositoriesTable({
   }
   return (
     <>
-      <p>
-        <button type="button" onClick={syncList} disabled={syncing}>{syncing ? 'Syncing…' : 'Sync repository list'}</button>
-      </p>
-      <form className="admin-field" onSubmit={(e) => void addPublic(e)}>
-        <label htmlFor="public-repo">Add a public repository</label>
-        <input id="public-repo" type="text" placeholder="owner/repo" value={publicInput} onChange={(e) => setPublicInput(e.target.value)} />
-        <button type="submit" disabled={adding || publicInput.trim() === ''}>{adding ? 'Adding…' : 'Add public repository'}</button>
-      </form>
+      {readOnly ? null : (
+        <>
+          <p>
+            <button type="button" onClick={syncList} disabled={syncing}>{syncing ? 'Syncing…' : 'Sync repository list'}</button>
+          </p>
+          <form className="admin-field" onSubmit={(e) => void addPublic(e)}>
+            <label htmlFor="public-repo">Add a public repository</label>
+            <input id="public-repo" type="text" placeholder="owner/repo" value={publicInput} onChange={(e) => setPublicInput(e.target.value)} />
+            <button type="submit" disabled={adding || publicInput.trim() === ''}>{adding ? 'Adding…' : 'Add public repository'}</button>
+          </form>
+        </>
+      )}
       <p className="panel-note">Public repositories outside the GitHub App installation are read-only and refreshed on the schedule. They get no webhooks.</p>
       {notice ? <p role={notice.ok ? 'status' : 'alert'} className={notice.ok ? 'status-ok' : 'status-error'}>{notice.text}</p> : null}
       {state.status === 'loading' ? <Loading label="Loading repositories" rows={3} /> : null}
@@ -254,10 +268,10 @@ function RepositoriesTable({
                       type="checkbox"
                       aria-label={`Include ${r.fullName}`}
                       checked={overrides[r.fullName] ?? r.included}
-                      disabled={r.accessState === 'no_access'}
+                      disabled={readOnly || r.accessState === 'no_access'}
                       onChange={(e) => void toggle(r, e.target.checked)}
                     />
-                    {r.external ? (
+                    {r.external && !readOnly ? (
                       <button type="button" className="btn-link" aria-label={`Remove ${r.fullName}`} onClick={() => void remove(r)}>Remove</button>
                     ) : null}
                   </td>
@@ -271,7 +285,7 @@ function RepositoriesTable({
   );
 }
 
-function SyncPanel({ api, repos, onChanged, version }: { api: AdminApi; repos: RepoSetting[]; onChanged: () => void; version: number }) {
+function SyncPanel({ api, repos, onChanged, version, readOnly }: { api: AdminApi; repos: RepoSetting[]; onChanged: () => void; version: number; readOnly: boolean }) {
   const eligible = repos.filter((r) => r.source === 'github' && r.included && r.accessState === 'ok');
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
@@ -295,9 +309,11 @@ function SyncPanel({ api, repos, onChanged, version }: { api: AdminApi; repos: R
   return (
     <>
       <p className="panel-note">Backfill reads the pull request comments of included repositories. Nothing is read from a repository until you include it.</p>
-      <p>
-        <button type="button" onClick={run} disabled={busy || eligible.length === 0}>{busy ? 'Running…' : 'Run backfill'}</button>
-      </p>
+      {readOnly ? null : (
+        <p>
+          <button type="button" onClick={run} disabled={busy || eligible.length === 0}>{busy ? 'Running…' : 'Run backfill'}</button>
+        </p>
+      )}
       {notice ? <p role={notice.ok ? 'status' : 'alert'} className={notice.ok ? 'status-ok' : 'status-error'}>{notice.text}</p> : null}
       {eligible.length === 0 ? <p className="panel-note">No GitHub repositories are included yet.</p> : (
         <table className="mini-table" aria-label="Sync state">
@@ -328,7 +344,7 @@ const validRegex = (p: string) => {
     return false;
   }
 };
-function SettingsPanel({ api, onChanged }: { api: AdminApi; onChanged: () => void }) {
+function SettingsPanel({ api, onChanged, readOnly }: { api: AdminApi; onChanged: () => void; readOnly: boolean }) {
   const settings = useAsync(() => api.getAdminSettings(), 'settings');
   const [edits, setEdits] = useState<Record<string, Partial<Pick<ToolConfig, 'enabled' | 'botPattern'>>>>({});
   const [demo, setDemo] = useState<boolean | null>(null);
@@ -377,7 +393,7 @@ function SettingsPanel({ api, onChanged }: { api: AdminApi; onChanged: () => voi
               return (
                 <tr key={t.id}>
                   <td data-label="Enabled">
-                    <input type="checkbox" role="switch" aria-label={`Enable ${t.name}`} checked={t.enabled} onChange={(e) => edit(t.id, { enabled: e.target.checked })} />
+                    <input type="checkbox" role="switch" aria-label={`Enable ${t.name}`} checked={t.enabled} disabled={readOnly} onChange={(e) => edit(t.id, { enabled: e.target.checked })} />
                   </td>
                   <td data-label="Tool">
                     <ToolBadge tool={t.id} />{' '}
@@ -388,6 +404,7 @@ function SettingsPanel({ api, onChanged }: { api: AdminApi; onChanged: () => voi
                       type="text"
                       aria-label={`Bot login pattern for ${t.name}`}
                       value={t.botPattern}
+                      readOnly={readOnly}
                       onChange={(e) => edit(t.id, { botPattern: e.target.value })}
                       aria-invalid={invalid}
                     />
@@ -399,11 +416,13 @@ function SettingsPanel({ api, onChanged }: { api: AdminApi; onChanged: () => voi
           </tbody>
         </table>
       </div>
-      <p>
-        <button type="button" onClick={() => void saveTools()} disabled={!canSave}>Save tools</button>
-      </p>
+      {readOnly ? null : (
+        <p>
+          <button type="button" onClick={() => void saveTools()} disabled={!canSave}>Save tools</button>
+        </p>
+      )}
       <label className="admin-switch">
-        <input type="checkbox" role="switch" checked={demoMode} onChange={(e) => void toggleDemo(e.target.checked)} />
+        <input type="checkbox" role="switch" checked={demoMode} disabled={readOnly} onChange={(e) => void toggleDemo(e.target.checked)} />
         Show demo data
       </label>
       {notice ? <p role={notice.ok ? 'status' : 'alert'} className={notice.ok ? 'status-ok' : 'status-error'}>{notice.text}</p> : null}
@@ -411,7 +430,7 @@ function SettingsPanel({ api, onChanged }: { api: AdminApi; onChanged: () => voi
   );
 }
 
-function AiSection({ api }: { api: AdminApi }) {
+function AiSection({ api, readOnly }: { api: AdminApi; readOnly: boolean }) {
   const [version, setVersion] = useState(0);
   const [settingsVersion, setSettingsVersion] = useState(0);
   const settings = useAsync(() => api.getAiSettings(), `ai:${settingsVersion}`);
@@ -474,7 +493,7 @@ function AiSection({ api }: { api: AdminApi }) {
       <p className="panel-note">The model reads masked reply text to classify replies and to write the Insights report. Viewers see the results; only admins run it.</p>
       <div className="admin-field">
         <label htmlFor="ai-model">Model</label>
-        <select id="ai-model" value={current.modelId} onChange={(e) => setEdit((s) => ({ ...s, modelId: e.target.value }))}>
+        <select id="ai-model" value={current.modelId} disabled={readOnly} onChange={(e) => setEdit((s) => ({ ...s, modelId: e.target.value }))}>
           {AI_MODELS.map((m) => <option key={m.id} value={m.id}>{m.label} ({m.vendor})</option>)}
         </select>
       </div>
@@ -486,22 +505,25 @@ function AiSection({ api }: { api: AdminApi }) {
           min={MIN_AI_MAX_TOKENS}
           max={MAX_AI_MAX_TOKENS}
           value={Number.isFinite(current.maxTokens) ? current.maxTokens : ''}
+          disabled={readOnly}
           aria-invalid={!validTokens}
           onChange={(e) => setEdit((s) => ({ ...s, maxTokens: e.target.value === '' ? NaN : Number(e.target.value) }))}
         />
         {!validTokens ? <p role="alert" className="status-error">Enter a whole number from {MIN_AI_MAX_TOKENS} to {MAX_AI_MAX_TOKENS}.</p> : null}
       </div>
       <label className="admin-switch">
-        <input type="checkbox" role="switch" checked={current.scheduleEnabled} onChange={(e) => setEdit((s) => ({ ...s, scheduleEnabled: e.target.checked }))} />
+        <input type="checkbox" role="switch" checked={current.scheduleEnabled} disabled={readOnly} onChange={(e) => setEdit((s) => ({ ...s, scheduleEnabled: e.target.checked }))} />
         Weekly scheduled analysis
       </label>
       <p className="panel-note">The schedule also needs the SAM stack deployed with its analysis schedule. Without it this switch has no effect.</p>
+      {readOnly ? null : (
       <p className="admin-actions">
         <button type="button" className="btn-primary" onClick={() => void save()} disabled={working || !validTokens}>{busy === 'save' ? 'Saving…' : 'Save AI settings'}</button>{' '}
         <button type="button" onClick={() => void testModel()} disabled={working}>{busy === 'test' ? 'Testing…' : 'Test model'}</button>{' '}
         <button type="button" onClick={() => void generate()} disabled={working}>{busy === 'insights' ? 'Generating analysis…' : 'Generate analysis'}</button>{' '}
         <button type="button" onClick={() => void classify()} disabled={working}>{busy === 'classify' ? 'Classifying replies…' : 'Classify replies'}</button>
       </p>
+      )}
       {busy === 'insights' || busy === 'classify' ? <p role="status">This can take a minute. Keep this page open.</p> : null}
       {notice ? <p role={notice.ok ? 'status' : 'alert'} className={notice.ok ? 'status-ok' : 'status-error'}>{notice.text}</p> : null}
       {test ? (
@@ -530,7 +552,7 @@ function AiSection({ api }: { api: AdminApi }) {
     </>
   );
 }
-function AssistantSection({ api }: { api: AdminApi }) {
+function AssistantSection({ api, readOnly }: { api: AdminApi; readOnly: boolean }) {
   const [version, setVersion] = useState(0);
   const limit = useAsync(() => api.getChatLimit(), `chat-limit:${version}`);
   const usage = useAsync(() => api.getChatUsage(), `chat-usage:${version}`);
@@ -566,14 +588,17 @@ function AssistantSection({ api }: { api: AdminApi }) {
           min={MIN_CHAT_DAILY_LIMIT}
           max={MAX_CHAT_DAILY_LIMIT}
           value={Number.isFinite(value) ? value : ''}
+          disabled={readOnly}
           aria-invalid={!valid}
           onChange={(e) => setEdit(e.target.value === '' ? NaN : Number(e.target.value))}
         />
         {!valid ? <p role="alert" className="status-error">Enter a whole number from {MIN_CHAT_DAILY_LIMIT} to {MAX_CHAT_DAILY_LIMIT}.</p> : null}
       </div>
-      <p className="admin-actions">
-        <button type="button" className="btn-primary" onClick={() => void save()} disabled={busy || !valid}>{busy ? 'Saving…' : 'Save assistant limit'}</button>
-      </p>
+      {readOnly ? null : (
+        <p className="admin-actions">
+          <button type="button" className="btn-primary" onClick={() => void save()} disabled={busy || !valid}>{busy ? 'Saving…' : 'Save assistant limit'}</button>
+        </p>
+      )}
       {notice ? <p role={notice.ok ? 'status' : 'alert'} className={notice.ok ? 'status-ok' : 'status-error'}>{notice.text}</p> : null}
       {usage.state.status === 'ready' ? (
         <p className="panel-note" data-testid="chat-admin-usage">

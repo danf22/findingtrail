@@ -54,6 +54,22 @@ describe('auth', () => {
     expect((await call(s.handler, 'POST', '/connect/start', jwtFor('u1'))).statusCode).toBe(403);
     expect((await call(s.handler, 'POST', '/repos/sync', jwtFor('u1'))).statusCode).toBe(403);
   });
+  it('lets an auditor read the GET status routes', async () => {
+    const s = setup({ whoami: { is_admin: false, is_auditor: true }, seed: { github_installations: [] } });
+    expect((await call(s.handler, 'GET', '/connect/status', jwtFor('j1'))).statusCode).toBe(200);
+    expect((await call(s.handler, 'GET', '/ai/guardrail', jwtFor('j1'))).statusCode).toBe(200);
+  });
+  it('403 for an auditor on every POST action and no side effects', async () => {
+    const s = setup({ whoami: { is_admin: false, is_auditor: true } });
+    const posts = ['/connect/start', '/connect/complete', '/repos/sync', '/repos/public', '/repos/public/remove', '/sync/backfill', '/ai/test', '/ai/classify', '/ai/insights'];
+    for (const path of posts) expect((await call(s.handler, 'POST', path, jwtFor('j1'), {})).statusCode, path).toBe(403);
+    expect(s.gh.calls).toHaveLength(0);
+  });
+  it('403 on GET routes when the caller is neither admin nor auditor', async () => {
+    const s = setup({ whoami: { is_admin: false, is_auditor: false } });
+    expect((await call(s.handler, 'GET', '/connect/status', jwtFor('u1'))).statusCode).toBe(403);
+    expect((await call(s.handler, 'GET', '/ai/guardrail', jwtFor('u1'))).statusCode).toBe(403);
+  });
   it('404 for unknown paths and 405 for wrong method', async () => {
     const s = setup();
     expect((await call(s.handler, 'GET', '/nope')).statusCode).toBe(404);
