@@ -147,7 +147,7 @@ aws amplifygen3 deploy --env production                 # backend and migrations
 aws amplifygen3 backend info --env production           # BackendUrl, PublishableKey, BranchArn
 npm run build:function                                  # bundles functions/github-sync/dist/index.mjs
 sam deploy --template-file functions/template.yaml --stack-name aikido-github-sync --capabilities CAPABILITY_IAM \
-  --parameter-overrides BackendUrl=<url> PublishableKey=<key> BranchArn=<arn> GithubAppSlug=<slug>
+  --parameter-overrides BackendUrl=<url> PublishableKey=<key> BranchArn=<arn> GithubAppSlug=findingtrail
 aws amplifygen3 var set VITE_GITHUB_SYNC_URL <FunctionUrl> --env production   # FunctionUrl is a stack output
 aws amplifygen3 deploy --env production                 # rebuild the SPA so it knows the Function URL
 ```
@@ -161,7 +161,7 @@ Sign in as an admin, open **Admin**, press **Connect GitHub**, install the App o
 ## Names kept until after the hackathon
 These identifiers still use the old product name and are intentionally unchanged, so nothing deployed breaks. Do not rename them before the hackathon ends:
 - Lambda stack name `aikido-github-sync`
-- GitHub App slug `aikido-review-tracker` (the `GithubAppSlug` parameter)
+- (The GitHub App was renamed: its slug is now `findingtrail`)
 - SSM parameter prefix `/aikido-pr-insights/production/github`
 - The browser localStorage key
 - The local directory name (the repository is now danf22/findingtrail)
