@@ -2,7 +2,7 @@
 // Pending decision (judge access): whether the demo account keeps required MFA. See src/config/auth.ts
 // and the comment above private.can_read() in migrations/20260101000100_admins_and_read_gate.sql.
 {
-  "name": "aikido-review-tracker",
+  "name": "findingtrail",
   "deploy": {
     "install": "npm install --no-audit --no-fund",
     "build": "npm run build",
@@ -19,7 +19,7 @@
       "backupRetentionDays": 1
     },
     "auth": {
-      "appName": "Aikido PR Insights",
+      "appName": "FindingTrail",
       "emailAndPassword": {
         "enabled": true,
         "disableSignUp": true,
@@ -33,7 +33,7 @@
       },
       "trustedOrigins": [
         "http://localhost:5173",
-        "https://aikido-review-tracker.amplify.app"
+        "https://findingtrail.amplify.app"
       ],
       "session": {
         "expiresIn": 28800

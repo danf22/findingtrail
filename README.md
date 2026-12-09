@@ -23,7 +23,7 @@ Only the comment formats observed in those repositories are parsed. Summary comm
 - **Admin**: Settings has a Scanner tools table to enable or disable each tool and edit its bot login pattern.
 - **Stored values**: the role value `aikido` and `resolved_by_kind = 'aikido'` are kept as the generic "scanner bot" value (no data migration). The UI shows the tool name.
 
-Live URL: https://aikido-review-tracker.amplify.app (sign-in requires an account created by an admin, see [Pending decision](#pending-decision-judge-access)).
+Live URL: https://findingtrail.amplify.app (sign-in requires an account created by an admin, see [Pending decision](#pending-decision-judge-access)).
 
 ## Features
 - Multi-tool: Aikido, Wiz Code, Snyk, SonarQube Cloud and Dependabot (see [Supported tools](#supported-tools)).
@@ -89,16 +89,16 @@ What was validated with `local run`: `amplify.jsonc` accepted, the seven migrati
 
 ## Deploy
 
-The existing Amplify app `aikido-review-tracker` was created without a backend. These commands change AWS resources, so run them yourself with an IAM identity for account `524419233997`:
+The existing Amplify app `findingtrail` was created without a backend. These commands change AWS resources, so run them yourself with an IAM identity for account `524419233997`:
 
 ```bash
 export AWS_REGION=us-east-1
 
 # 1. Do not run preview deployments for pull requests from forks
-aws amplifygen3 env edit --app aikido-review-tracker --env preview --deploy-on-fork-pull-request disable
+aws amplifygen3 env edit --app findingtrail --env preview --deploy-on-fork-pull-request disable
 
 # 2. Create the backend for the existing app (either command)
-aws amplifygen3 app edit --app aikido-review-tracker --backend add
+aws amplifygen3 app edit --app findingtrail --backend add
 # or:
 aws amplifygen3 deploy --env preview
 
@@ -120,9 +120,9 @@ Architecture: the SPA calls the `github-sync` Lambda (`functions/github-sync`, d
 ### 1. Create the GitHub App
 In GitHub, go to Settings > Developer settings > GitHub Apps > New GitHub App (use the organization's settings if the repos belong to an organization):
 - GitHub App name: for example `FindingTrail <your-org>` (an existing app may keep its old name and slug). The URL slug (`github.com/apps/<slug>`) becomes `GithubAppSlug` below.
-- Homepage URL: `https://aikido-review-tracker.amplify.app`
+- Homepage URL: `https://findingtrail.amplify.app`
 - Callback URL: leave empty. Expire user authorization tokens and Request user authorization: off.
-- Setup URL: `https://aikido-review-tracker.amplify.app/` (the site root, not a `#/` route). Enable **Redirect on update**. The app detects `installation_id` in the query string on load and moves to `#/admin`.
+- Setup URL: `https://findingtrail.amplify.app/` (the site root, not a `#/` route). Enable **Redirect on update**. The app detects `installation_id` in the query string on load and moves to `#/admin`.
 - Webhook: Active. Webhook URL: the Lambda `FunctionUrl` followed by `webhook` (known after step 3; edit it then). Webhook secret: a long random string you generate and keep for step 2.
 - Repository permissions (all Read-only): Pull requests, Issues, Metadata. Contents is not needed.
 - Subscribe to events: Pull request, Pull request review comment, Pull request review thread, Issue comment. The `installation` and `installation_repositories` events are delivered to every App.
@@ -160,11 +160,11 @@ Sign in as an admin, open **Admin**, press **Connect GitHub**, install the App o
 `migrations/20260104000000_multi_tool.sql` adds `threads.tool` (`not null default 'aikido'`) and `app_config.tools` (jsonb; null means the code defaults, and the legacy `bot_pattern` and `parser_rules` still feed the Aikido tool). The column default already tags every existing production row as `aikido`, so no data migration is needed. To re-derive threads for other tools from comments already stored, run a backfill from the Admin screen.
 ## Names kept until after the hackathon
 These identifiers still use the old product name and are intentionally unchanged, so nothing deployed breaks. Do not rename them before the hackathon ends:
-- Amplify app name and URL: `aikido-review-tracker` / https://aikido-review-tracker.amplify.app
-- GitHub App slug (the `GithubAppSlug` parameter)
+- Lambda stack name `aikido-github-sync`
+- GitHub App slug `aikido-review-tracker` (the `GithubAppSlug` parameter)
 - SSM parameter prefix `/aikido-pr-insights/production/github`
 - The browser localStorage key
-- The GitHub repository name and the local directory
+- The local directory name (the repository is now danf22/findingtrail)
 ## Create users
 
 Sign-up is closed. Create every user. The password needs at least 12 characters (`minPasswordLength`):
@@ -198,7 +198,7 @@ aws amplifygen3 migration list --env production
 aws amplifygen3 db query "select column_name from information_schema.columns where table_schema='auth' and table_name='user'" --env production
 ```
 
-The last query confirms that `twoFactorEnabled` exists on `auth."user"`. The app reads that flag from the sign-in response and `getSession()`, not from SQL. No database function depends on it (an earlier `private.mfa_ok()` gate was dropped because SQL cannot read the column). Then sign in to https://aikido-review-tracker.amplify.app with an admin user, complete TOTP enrollment, and open the explorer, a thread, the dashboard and the CSV export; the export should add a row visible to admins in `audit_log`.
+The last query confirms that `twoFactorEnabled` exists on `auth."user"`. The app reads that flag from the sign-in response and `getSession()`, not from SQL. No database function depends on it (an earlier `private.mfa_ok()` gate was dropped because SQL cannot read the column). Then sign in to https://findingtrail.amplify.app with an admin user, complete TOTP enrollment, and open the explorer, a thread, the dashboard and the CSV export; the export should add a row visible to admins in `audit_log`.
 
 ## Unverified
 

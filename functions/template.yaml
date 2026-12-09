@@ -14,7 +14,7 @@ Parameters:
     Description: Branch ARN; the function is allowed amplifygen3:Connect on it to write as service_role.
   AppOrigin:
     Type: String
-    Default: https://aikido-review-tracker.amplify.app
+    Default: https://findingtrail.amplify.app
     Description: Origin of the deployed SPA, allowed by CORS.
   GithubAppSlug:
     Type: String
