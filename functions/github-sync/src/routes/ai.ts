@@ -1,6 +1,6 @@
 import { effectiveMaxTokens, isAllowedModel } from '@findingtrail/domain';
 import { isAiError } from '../ai/bedrock';
-import { runClassify } from '../ai/classify';
+import { DEADLINE_MARGIN_MS, runClassify } from '../ai/classify';
 import { runInsights, type InsightsFilters } from '../ai/insights';
 import { loadConfig } from '../ai/load';
 import { errorCodeOf, finishRun, hasRecentRunning, startRun } from '../ai/runs';
@@ -79,6 +79,8 @@ export async function aiScheduled(ctx: Ctx, deadline: number): Promise<Reply> {
   if ((await hasRecentRunning(ctx, 'classify')) || (await hasRecentRunning(ctx, 'insights'))) return reply(200, { skipped: true });
   const opts = { trigger: 'schedule' as const, requestedBy: null, deadline };
   const classify = await runClassify(ctx, ctx.bedrock, opts);
+  // Insights is a single call that cannot be interrupted, so skip it when the classify pass used up the time.
+  if (deadline - ctx.now() < DEADLINE_MARGIN_MS) return reply(200, { classify: classify.status, insights: 'skipped' });
   const insights = await runInsights(ctx, ctx.bedrock, { ...opts, filters: {} });
   return reply(200, { classify: classify.status, insights: insights.status });
 }

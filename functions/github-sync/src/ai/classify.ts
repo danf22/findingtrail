@@ -7,7 +7,7 @@ import {
   type ThreadRow,
 } from '@findingtrail/domain';
 import type { Ctx } from '../context';
-import { upsertBatches } from '../sync/db';
+import { ok, upsertBatches } from '../sync/db';
 import { isAiError, type BedrockInvoker } from './bedrock';
 import { loadConfig, loadRows } from './load';
 import { errorCodeOf, finishRun, startRun, type RunStatus } from './runs';
@@ -78,7 +78,9 @@ export async function runClassify(ctx: Ctx, bedrock: BedrockInvoker, opts: RunOp
       latencyMs += res.latencyMs;
       const parsed = res.stopReason === 'max_tokens' ? new Map() : parseClassificationOutput(res.text, prompt.ids);
       const at = new Date(ctx.now()).toISOString();
-      const upserts = [...parsed].map(([id, v]) => ({
+      // Re-read corrections right before writing: an admin may have corrected a thread while the model was running.
+      const admins = new Set(((await ok(ctx.service.from('reply_classifications').select('thread_id').eq('source', 'admin'))) ?? []).map((r) => r.thread_id));
+      const upserts = [...parsed].filter(([id]) => !admins.has(id)).map(([id, v]) => ({
         thread_id: id,
         label: v.label,
         confidence: v.confidence,

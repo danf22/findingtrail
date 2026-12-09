@@ -40,6 +40,21 @@ describe('runClassify', () => {
     expect(rc.t4).toMatchObject({ label: 'question', input_hash: 'stale' });
     expect(backend.rows('ai_runs')[0]).toMatchObject({ kind: 'classify', status: 'succeeded', input_tokens: 100, output_tokens: 20, trigger: 'manual', requested_by: 'u1' });
   });
+  it('does not overwrite a correction made while the model was running', async () => {
+    let backendRef: ReturnType<typeof aiCtx>['backend'] | undefined;
+    const model = fakeModel((r) => {
+      const hit = backendRef!.rows('reply_classifications').find((x) => x.thread_id === 't1');
+      const corrected = { thread_id: 't1', label: 'risk_accepted', confidence: 1, source: 'admin', ai_label: null };
+      if (hit) Object.assign(hit, corrected);
+      else backendRef!.rows('reply_classifications').push(corrected);
+      return answer(r.messages[0].content[0].text);
+    });
+    const { ctx, backend } = aiCtx(seeded(), model);
+    backendRef = backend;
+    await runClassify(ctx, ctx.bedrock!, opts);
+    const t1 = backend.rows('reply_classifications').find((r) => r.thread_id === 't1');
+    expect(t1).toMatchObject({ label: 'risk_accepted', source: 'admin' });
+  });
   it('stops as partial when less than 60 s remain before the deadline', async () => {
     const model = fakeModel((r) => answer(r.messages[0].content[0].text));
     const { ctx, backend } = aiCtx(aiSeed(), model);

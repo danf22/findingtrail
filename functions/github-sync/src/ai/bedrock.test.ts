@@ -33,7 +33,7 @@ describe('invokeModel', () => {
     expect(m.requests).toHaveLength(3);
     expect(sleeps).toEqual([250, 500]);
   });
-  it.each(['ServiceUnavailableException', 'ModelTimeoutException', 'InternalServerException'])('retries %s', async (name) => {
+  it.each(['ServiceUnavailableException', 'ModelTimeoutException'])('retries %s', async (name) => {
     const m = fakeModel((_r, n) => (n < 2 ? awsError(name) : 'ok'));
     expect((await invokerFor(m).invokeModel(input)).text).toBe('ok');
     expect(m.requests).toHaveLength(2);
