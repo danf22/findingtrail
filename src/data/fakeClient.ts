@@ -80,12 +80,14 @@ export function fakeBackendClient(
       ...(opts.extraComments ?? []),
     ],
     metrics_snapshots: [],
-    app_config: [{ id: 'singleton', demo_mode: true, bot_pattern: 'aikido', tools: ds.appConfig.tools }],
+    reply_classifications: [],
+    ai_runs: [],
+    app_config: [{ id: 'singleton', demo_mode: true, bot_pattern: 'aikido', tools: ds.appConfig.tools, ai_model_id: null, ai_max_tokens: null, ai_schedule_enabled: false }],
   };
   const cmp = (a: unknown, b: unknown) => (a! < b! ? -1 : a! > b! ? 1 : 0);
   function query(table: string, patch?: Rec): QueryLike {
     const eqs: [string, unknown][] = [];
-    const orders: string[] = [];
+    const orders: [string, number][] = [];
     let window: [number, number] | null = null;
     const run = async () => {
       if (patch) {
@@ -96,14 +98,14 @@ export function fakeBackendClient(
       }
       if (opts.failList) return { data: null, error: { message: 'boom' } };
       let rows = (tables[table] ?? []).filter((r) => eqs.every(([c, v]) => r[c] === v));
-      rows = [...rows].sort((a, b) => orders.reduce((d, c) => d || cmp(a[c], b[c]), 0));
+      rows = [...rows].sort((a, b) => orders.reduce((d, [c, sign]) => d || sign * cmp(a[c], b[c]), 0));
       const [from, to] = window ?? [0, Infinity];
       maxBlock = Math.max(maxBlock, to - from + 1);
       return { data: rows.slice(from, Math.min(to + 1, from + cap)), error: null };
     };
     const q: QueryLike = {
       eq: (c, v) => (eqs.push([c, v]), q),
-      order: (c) => (orders.push(c), q),
+      order: (c, o) => (orders.push([c, o?.ascending === false ? -1 : 1]), q),
       range: (from, to) => ((window = [from, to]), q),
       then: (ok, bad) => run().then(ok, bad),
     };
@@ -123,7 +125,15 @@ export function fakeBackendClient(
     rpc: async (fn, args) => {
       calls.push(`rpc:${fn}`);
       rpcArgs.push({ fn, args });
-      return opts.failRpc ? { data: null, error: { message: 'denied' } } : { data: null, error: null };
+      if (opts.failRpc) return { data: null, error: { message: 'denied' } };
+      if (fn === 'correct_classification') {
+        const id = args?.p_thread_id;
+        const row = tables.reply_classifications.find((r) => r.thread_id === id);
+        const patch = { label: args?.p_label, source: 'admin', corrected_by: 'fake-admin', corrected_at: '2026-01-01T00:00:00.000Z' };
+        if (row) Object.assign(row, patch);
+        else tables.reply_classifications.push({ thread_id: id, confidence: 1, ...patch });
+      }
+      return { data: null, error: null };
     },
   };
   return { client, calls, rpcArgs, updates, tables, maxBlock: () => maxBlock };

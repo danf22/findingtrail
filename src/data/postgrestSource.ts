@@ -1,10 +1,19 @@
-import { isParserRules, mapComment, mapPullRequest, mapThread, resolveTools } from '@findingtrail/domain';
-import type { MetricsSnapshot, RowComment, ThreadRow } from '@findingtrail/domain';
+import {
+  clampMaxTokens,
+  isParserRules,
+  mapClassification,
+  mapComment,
+  mapPullRequest,
+  mapThread,
+  resolveModelId,
+  resolveTools,
+} from '@findingtrail/domain';
+import type { InsightsReport, InsightsRun, MetricsSnapshot, ReplyClassification, RowComment, ThreadRow } from '@findingtrail/domain';
 
 export { mapThread, mapPullRequest, mapComment };
 import { createDataSource } from './createDataSource';
 import { isExpiredSessionError, notifySessionExpired } from './sessionExpired';
-import type { AdminApi, DataSource, RepoSetting, SyncRunInfo } from './types';
+import type { AdminApi, AiSettings, DataSource, RepoSetting, SyncRunInfo } from './types';
 type Rec = Record<string, unknown>;
 interface Result<T> {
   data: T | null;
@@ -96,8 +105,45 @@ export function mapRepoSetting(r: Rec): RepoSetting {
     lastError: strOrNull(r.last_error),
   };
 }
+const RUN_KINDS = ['insights', 'classify', 'test'] as const;
+const RUN_STATUSES = ['running', 'succeeded', 'partial', 'failed'] as const;
+const pick = <T extends string>(v: unknown, allowed: readonly T[], fallback: T): T => (allowed.includes(v as T) ? (v as T) : fallback);
+const isObject = (v: unknown): v is Rec => typeof v === 'object' && v !== null && !Array.isArray(v);
+/** Maps an `ai_runs` row. The report was validated when it was stored, so only its shape is checked here. */
+export function mapAiRun(r: Rec): InsightsRun {
+  const filters = json<Rec>(r.filters, {});
+  const report = json<unknown>(r.report, null);
+  const stats = json<unknown>(r.stats, {});
+  return {
+    id: str(r.id),
+    kind: pick(r.kind, RUN_KINDS, 'insights'),
+    trigger: r.trigger === 'schedule' ? 'schedule' : 'manual',
+    modelId: str(r.model_id),
+    status: pick(r.status, RUN_STATUSES, 'failed'),
+    createdAt: str(r.created_at),
+    finishedAt: strOrNull(r.finished_at),
+    inputTokens: numOrNull(r.input_tokens),
+    outputTokens: numOrNull(r.output_tokens),
+    latencyMs: numOrNull(r.latency_ms),
+    errorCode: strOrNull(r.error_code),
+    filters: {
+      ...(typeof filters.repo === 'string' ? { repo: filters.repo } : {}),
+      ...(typeof filters.from === 'string' ? { from: filters.from } : {}),
+      ...(typeof filters.to === 'string' ? { to: filters.to } : {}),
+    },
+    report: isObject(report) && Array.isArray(report.tools) ? (report as unknown as InsightsReport) : null,
+    stats: isObject(stats) ? stats : {},
+  };
+}
 const byCreated = (a: RowComment, b: RowComment) => a.createdAt.localeCompare(b.createdAt) || a.githubId - b.githubId;
 const prKey = (repo: string, n: number) => `${repo}#${n}`;
+const AI_MESSAGES: Record<number, string> = {
+  409: 'An analysis is already running. Try again in a few minutes.',
+  424: 'Model access is not enabled for this model. Enable it in the Amazon Bedrock console.',
+  429: 'The model is busy. Try again shortly.',
+  502: 'The model call failed. Try again.',
+  503: 'AI analysis is not available in this deployment.',
+};
 const SAVE_ERROR = 'Could not save the change.';
 const SYNC_ERROR = 'GitHub request failed. Try again.';
 const NOT_CONFIGURED = 'GitHub sync is not configured for this deployment.';
@@ -207,6 +253,53 @@ function createAdminApi(client: BackendClientLike, sync: SyncEndpoint): AdminApi
     },
     setTools: (tools) => updateRow(client, 'app_config', { tools }, 'id', 'singleton'),
     setDemoMode: (on) => updateRow(client, 'app_config', { demo_mode: on }, 'id', 'singleton'),
+    async getAiSettings(): Promise<AiSettings> {
+      const c = await config();
+      return {
+        modelId: resolveModelId(c.ai_model_id),
+        maxTokens: clampMaxTokens(c.ai_max_tokens),
+        scheduleEnabled: c.ai_schedule_enabled === true,
+      };
+    },
+    setAiSettings: (settings) =>
+      updateRow(
+        client,
+        'app_config',
+        { ai_model_id: settings.modelId, ai_max_tokens: settings.maxTokens, ai_schedule_enabled: settings.scheduleEnabled },
+        'id',
+        'singleton',
+      ),
+    async testModel(modelId) {
+      const r = await call<Rec>('POST', '/ai/test', modelId ? { modelId } : {}, { ...AI_MESSAGES, 400: 'That model is not available.' });
+      return {
+        modelId: str(r.modelId),
+        latencyMs: Number(r.latencyMs ?? 0),
+        inputTokens: Number(r.inputTokens ?? 0),
+        outputTokens: Number(r.outputTokens ?? 0),
+      };
+    },
+    async generateInsights(scope) {
+      const body = {
+        ...(scope.repo ? { repo: scope.repo } : {}),
+        ...(scope.from ? { from: scope.from } : {}),
+        ...(scope.to ? { to: scope.to } : {}),
+      };
+      const r = await call<Rec>('POST', '/ai/insights', body, { ...AI_MESSAGES, 400: 'There is no data to analyze for this scope.' });
+      return { status: r.status === 'partial' ? 'partial' : 'succeeded' };
+    },
+    async classifyReplies() {
+      const r = await call<{ status?: unknown; stats?: Rec }>('POST', '/ai/classify', {}, { ...AI_MESSAGES, 400: 'There are no replies to classify.' });
+      return {
+        status: r.status === 'partial' ? 'partial' : 'ok',
+        classified: Number(r.stats?.classified ?? 0),
+        remaining: Number(r.stats?.remaining ?? 0),
+      };
+    },
+    async correctClassification(threadId, label) {
+      const { error } = await client.rpc('correct_classification', { p_thread_id: threadId, p_label: label });
+      if (isExpiredSessionError(error)) notifySessionExpired();
+      if (error) throw new Error(SAVE_ERROR);
+    },
     async listSyncRuns() {
       const { data, error } = await client.from('sync_runs').select('*').order('started_at', { ascending: false }).range(0, 49);
       if (error || !data) loadFailed(error);
@@ -226,11 +319,17 @@ export function createBackendSource(client: BackendClientLike, sync?: SyncEndpoi
       return (await listAll(client, 'repos', ['full_name'])).map((r) => ({ fullName: str(r.full_name), source: str(r.source, 'github') }));
     },
     async loadRows() {
-      const [threads, prs, comments] = await Promise.all([
+      const [threads, prs, comments, classifications] = await Promise.all([
         listAll(client, 'threads', ['id']),
         listAll(client, 'pull_requests', ['repo', 'number']),
         listAll(client, 'comments', ['github_id']),
+        listAll(client, 'reply_classifications', ['thread_id']),
       ]);
+      const classByThread = new Map<string, ReplyClassification>();
+      for (const c of classifications) {
+        const mapped = mapClassification(c);
+        if (mapped) classByThread.set(str(c.thread_id), mapped);
+      }
       const prMap = new Map(prs.map(mapPullRequest).map((p) => [prKey(p.repo, p.number), p]));
       const byThread = new Map<string, RowComment[]>();
       for (const c of comments) {
@@ -245,11 +344,17 @@ export function createBackendSource(client: BackendClientLike, sync?: SyncEndpoi
           thread,
           pr: prMap.get(prKey(thread.repo, thread.prNumber)) ?? null,
           comments: (byThread.get(thread.id) ?? []).sort(byCreated),
+          ...(classByThread.has(thread.id) ? { classification: classByThread.get(thread.id)! } : {}),
         }))
         .sort((a, b) => b.thread.createdAt.localeCompare(a.thread.createdAt) || a.thread.id.localeCompare(b.thread.id));
     },
     async loadSnapshots() {
       return (await listAll(client, 'metrics_snapshots', ['repo', 'week_key'])).map(mapSnapshot);
+    },
+    async loadInsightsRuns() {
+      const { data, error } = await client.from('ai_runs').select('*').order('created_at', { ascending: false }).range(0, 49);
+      if (error || !data) loadFailed(error);
+      return data.map(mapAiRun);
     },
     async loadAppConfig() {
       const { data, error } = await client.from('app_config').select('*').eq('id', 'singleton').range(0, 0);
@@ -266,15 +371,19 @@ export function createBackendSource(client: BackendClientLike, sync?: SyncEndpoi
       if (error || !data) loadFailed(error);
       if (!data[0]) return null;
       const thread = mapThread(data[0]);
-      const [pr, comments] = await Promise.all([
+      const [pr, comments, cls] = await Promise.all([
         client.from('pull_requests').select('*').eq('repo', thread.repo).eq('number', thread.prNumber).range(0, 0),
         listAll(client, 'comments', ['created_at', 'github_id'], (q) => q.eq('thread_id', id)),
+        client.from('reply_classifications').select('*').eq('thread_id', id).range(0, 0),
       ]);
       if (pr.error || !pr.data) loadFailed(pr.error);
+      if (cls.error || !cls.data) loadFailed(cls.error);
+      const classification = cls.data[0] ? mapClassification(cls.data[0]) : null;
       return {
         thread,
         pr: pr.data[0] ? mapPullRequest(pr.data[0]) : null,
         comments: comments.map(mapComment).sort(byCreated),
+        ...(classification ? { classification } : {}),
       } satisfies ThreadRow;
     },
   });

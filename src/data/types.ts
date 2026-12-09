@@ -1,4 +1,4 @@
-import type { MetricsSnapshot, ThreadFilters, ThreadRow, ToolConfig } from '@findingtrail/domain';
+import type { InsightsRun, MetricsSnapshot, ReplyLabel, ThreadFilters, ThreadRow, ToolConfig } from '@findingtrail/domain';
 export type DataMode = 'demo' | 'amplify';
 export interface PageRequest {
   /** Base 0. */
@@ -65,6 +65,31 @@ export interface BackfillResult {
   status: 'ok' | 'partial';
   remaining: string[];
 }
+export interface AiSettings {
+  modelId: string;
+  maxTokens: number;
+  scheduleEnabled: boolean;
+}
+export interface AiTestResult {
+  modelId: string;
+  latencyMs: number;
+  inputTokens: number;
+  outputTokens: number;
+}
+export interface ClassifyResult {
+  status: 'ok' | 'partial';
+  classified: number;
+  remaining: number;
+}
+/** Scope of an insights run. Dates are YYYY-MM-DD. */
+export interface InsightsScope {
+  repo?: string;
+  from?: string;
+  to?: string;
+}
+export interface GenerateResult {
+  status: 'succeeded' | 'partial';
+}
 /** Admin capabilities. Only the signed-in admin UI calls them; the Lambda and RLS enforce it again. */
 export interface AdminApi {
   listRepoSettings(): Promise<RepoSetting[]>;
@@ -82,6 +107,13 @@ export interface AdminApi {
   setTools(tools: ToolConfig[]): Promise<void>;
   setDemoMode(on: boolean): Promise<void>;
   listSyncRuns(): Promise<SyncRunInfo[]>;
+  getAiSettings(): Promise<AiSettings>;
+  setAiSettings(settings: AiSettings): Promise<void>;
+  /** Tiny model call to check access; defaults to the saved model. */
+  testModel(modelId?: string): Promise<AiTestResult>;
+  generateInsights(scope: InsightsScope): Promise<GenerateResult>;
+  classifyReplies(): Promise<ClassifyResult>;
+  correctClassification(threadId: string, label: ReplyLabel): Promise<void>;
 }
 /** Single contract used by the UI and the tests; implemented by demoSource and postgrestSource. */
 export interface DataSource {
@@ -95,6 +127,8 @@ export interface DataSource {
   getThread(id: string): Promise<ThreadDetail | null>;
   getSnapshots(filters: ThreadFilters): Promise<MetricsSnapshot[]>;
   getAppConfig(): Promise<AppSettings>;
+  /** AI runs (insights and classify), newest first. */
+  listInsightsRuns(): Promise<InsightsRun[]>;
   /** Exports the threads matching the active filters (R8). */
   exportCsv(filters: ThreadFilters): Promise<ExportResult>;
 }

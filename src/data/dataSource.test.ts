@@ -237,3 +237,115 @@ describe('admin API (backend source)', () => {
     await expect(s.admin!.startBackfill()).rejects.toThrow('Only admins can do this.');
   });
 });
+describe('AI data (backend source)', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const endpoint = { url: 'https://fn.example', getToken: async () => 'tok' };
+  it('attaches the classification to the rows that have one', async () => {
+    const fake = fakeBackendClient(ds);
+    const withReply = ds.threads[2].id;
+    fake.tables.reply_classifications.push({ thread_id: withReply, label: 'false_positive', confidence: 0.8, source: 'ai', model_id: 'm', classified_at: '2026-01-02T00:00:00Z' });
+    fake.tables.reply_classifications.push({ thread_id: ds.threads[3].id, label: 'bogus', confidence: 1, source: 'ai' });
+    const s = createBackendSource(fake.client);
+    const rows = await s.listAllThreadRows();
+    expect(rows.find((r) => r.thread.id === withReply)?.classification).toMatchObject({ label: 'false_positive', confidence: 0.8, source: 'ai' });
+    expect(rows.filter((r) => r.classification)).toHaveLength(1);
+    expect((await s.getThread(withReply))?.row.classification?.label).toBe('false_positive');
+    expect((await s.getThread(ds.threads[4].id))?.row.classification).toBeUndefined();
+  });
+  it('maps ai_runs newest first', async () => {
+    const fake = fakeBackendClient(ds);
+    fake.tables.ai_runs.push(
+      { id: 'a', kind: 'insights', trigger: 'manual', model_id: 'us.amazon.ergo-1.0', status: 'failed', created_at: '2026-01-01T00:00:00Z', error_code: 'throttled', input_tokens: 10, output_tokens: 2, latency_ms: 50, filters: { repo: 'x/y' }, report: null, stats: {} },
+      { id: 'b', kind: 'classify', trigger: 'schedule', model_id: 'm', status: 'succeeded', created_at: '2026-01-03T00:00:00Z', filters: {}, report: null, stats: { classified: 3 } },
+    );
+    const runs = await createBackendSource(fake.client).listInsightsRuns();
+    expect(runs.map((r) => r.id)).toEqual(['b', 'a']);
+    expect(runs[1]).toMatchObject({ errorCode: 'throttled', inputTokens: 10, filters: { repo: 'x/y' }, report: null });
+    expect(runs[0]).toMatchObject({ kind: 'classify', trigger: 'schedule', inputTokens: null });
+  });
+  it('reads AI settings with defaults and saves them with one update', async () => {
+    const fake = fakeBackendClient(ds);
+    const admin = createBackendSource(fake.client).admin!;
+    expect(await admin.getAiSettings()).toEqual({ modelId: 'us.amazon.ergo-1.0', maxTokens: 8192, scheduleEnabled: false });
+    await admin.setAiSettings({ modelId: 'us.amazon.nova-pro-v1:0', maxTokens: 4000, scheduleEnabled: true });
+    expect(fake.updates.at(-1)).toEqual({
+      table: 'app_config',
+      values: { ai_model_id: 'us.amazon.nova-pro-v1:0', ai_max_tokens: 4000, ai_schedule_enabled: true },
+      eqs: [['id', 'singleton']],
+    });
+    expect(await admin.getAiSettings()).toEqual({ modelId: 'us.amazon.nova-pro-v1:0', maxTokens: 4000, scheduleEnabled: true });
+  });
+  it.each([
+    [409, 'An analysis is already running. Try again in a few minutes.'],
+    [424, 'Model access is not enabled for this model. Enable it in the Amazon Bedrock console.'],
+    [429, 'The model is busy. Try again shortly.'],
+    [502, 'The model call failed. Try again.'],
+    [503, 'AI analysis is not available in this deployment.'],
+  ])('maps status %i of the AI routes to a fixed message', async (status, text) => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('{"error":"secret-body"}', { status })));
+    const admin = createBackendSource(fakeBackendClient(ds).client, endpoint).admin!;
+    for (const call of [() => admin.testModel(), () => admin.generateInsights({}), () => admin.classifyReplies()]) {
+      await expect(call()).rejects.toThrow(text);
+    }
+  });
+  it('posts the scope and maps the responses', async () => {
+    const fetchMock = vi.fn(async (url: string) =>
+      new Response(JSON.stringify(url.endsWith('/ai/test') ? { modelId: 'm', latencyMs: 9, inputTokens: 4, outputTokens: 1 } : url.endsWith('/ai/classify') ? { status: 'partial', stats: { classified: 5, remaining: 7 } } : { status: 'succeeded' })),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    const admin = createBackendSource(fakeBackendClient(ds).client, endpoint).admin!;
+    expect(await admin.generateInsights({ repo: 'a/b', from: '2026-01-01' })).toEqual({ status: 'succeeded' });
+    expect(JSON.parse((fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1].body as string)).toEqual({ repo: 'a/b', from: '2026-01-01' });
+    expect(await admin.testModel('m')).toEqual({ modelId: 'm', latencyMs: 9, inputTokens: 4, outputTokens: 1 });
+    expect(await admin.classifyReplies()).toEqual({ status: 'partial', classified: 5, remaining: 7 });
+  });
+  it('corrects a classification through the rpc and resets cached rows', async () => {
+    const fake = fakeBackendClient(ds);
+    const s = createBackendSource(fake.client);
+    const id = ds.threads[0].id;
+    expect((await s.listAllThreadRows()).some((r) => r.classification)).toBe(false);
+    await s.admin!.correctClassification(id, 'risk_accepted');
+    expect(fake.rpcArgs.at(-1)).toEqual({ fn: 'correct_classification', args: { p_thread_id: id, p_label: 'risk_accepted' } });
+    const row = (await s.listAllThreadRows()).find((r) => r.thread.id === id);
+    expect(row?.classification).toMatchObject({ label: 'risk_accepted', source: 'admin' });
+  });
+  it('fails with a generic message when the rpc fails', async () => {
+    const s = createBackendSource(fakeBackendClient(ds, { failRpc: true }).client);
+    await expect(s.admin!.correctClassification('x', 'other')).rejects.toThrow('Could not save the change.');
+  });
+});
+describe('AI data (demo source)', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  it('serves classifications and sample runs without any network call', async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    const s = createDemoSource();
+    const rows = await s.listAllThreadRows();
+    expect(rows.some((r) => r.classification)).toBe(true);
+    const runs = await s.listInsightsRuns();
+    expect(runs.length).toBeGreaterThan(0);
+    expect(runs[0].report?.tools.length).toBeGreaterThan(0);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+  it('generates a new sample run for the selected scope and keeps settings in memory', async () => {
+    const s = createDemoSource();
+    const before = (await s.listInsightsRuns()).length;
+    const repo = ds.repos[0].fullName;
+    await s.admin!.generateInsights({ repo });
+    const runs = await s.listInsightsRuns();
+    expect(runs).toHaveLength(before + 1);
+    expect(runs[0].filters).toEqual({ repo });
+    expect(runs[0].report?.metrics.reduce((n, m) => n + m.threads, 0)).toBeGreaterThan(0);
+    await s.admin!.setAiSettings({ modelId: 'us.amazon.nova-lite-v1:0', maxTokens: 1000, scheduleEnabled: true });
+    expect(await s.admin!.getAiSettings()).toEqual({ modelId: 'us.amazon.nova-lite-v1:0', maxTokens: 1000, scheduleEnabled: true });
+    expect(await s.admin!.testModel()).toMatchObject({ latencyMs: 0, inputTokens: 0, outputTokens: 0 });
+    expect(await s.admin!.classifyReplies()).toEqual({ status: 'ok', classified: 0, remaining: 0 });
+  });
+  it('updates the classification of a thread', async () => {
+    const s = createDemoSource();
+    const row = (await s.listAllThreadRows()).find((r) => r.classification && r.classification.label !== 'question')!;
+    await s.admin!.correctClassification(row.thread.id, 'question');
+    const after = (await s.getThread(row.thread.id))!.row;
+    expect(after.classification).toMatchObject({ label: 'question', source: 'admin', confidence: 1 });
+  });
+});

@@ -2,6 +2,7 @@ import {
   applyFilters,
   buildCsv,
   buildSnapshots,
+  type InsightsRun,
   maskSecrets,
   type MetricsSnapshot,
   type ThreadFilters,
@@ -21,6 +22,8 @@ export interface DataLoader {
   /** Empty if the source has no computed snapshots; they are then derived from the rows. */
   loadSnapshots(): Promise<MetricsSnapshot[]>;
   loadAppConfig(): Promise<AppSettings>;
+  /** AI runs, newest first; sources without AI data return none. */
+  loadInsightsRuns?(): Promise<InsightsRun[]>;
   /** Direct load of a thread; if missing, it is looked up among the rows. */
   loadThread?(id: string): Promise<ThreadRow | null>;
   /** Records the export before the CSV is produced; if it throws, no file is generated. */
@@ -83,6 +86,25 @@ export function createDataSource(loader: DataLoader): DataSource {
       reset();
       return r;
     },
+    // Classification changes the rows (each carries its label), so cached rows are dropped.
+    async classifyReplies() {
+      try {
+        return await loader.admin!.classifyReplies();
+      } finally {
+        reset();
+      }
+    },
+    async correctClassification(threadId, label) {
+      await loader.admin!.correctClassification(threadId, label);
+      reset();
+    },
+    async generateInsights(scope) {
+      try {
+        return await loader.admin!.generateInsights(scope);
+      } finally {
+        reset();
+      }
+    },
   };
   const all = async (filters: ThreadFilters = {}) => applyFilters(await rows(), filters).map(maskRow);
   return {
@@ -112,6 +134,7 @@ export function createDataSource(loader: DataLoader): DataSource {
       return filters.repo ? snapshots.filter((s) => s.repo === filters.repo) : snapshots;
     },
     getAppConfig: () => loader.loadAppConfig(),
+    listInsightsRuns: async () => (loader.loadInsightsRuns ? loader.loadInsightsRuns() : []),
     async exportCsv(filters) {
       await loader.auditExport?.(filters);
       return { kind: 'download', filename: 'findingtrail-threads.csv', csv: buildCsv(await all(filters)) };
