@@ -1,3 +1,4 @@
+import { isParserRules, resolveTools } from '@aikido-insights/domain';
 import type { MetricsSnapshot, RowComment, RowPullRequest, RowThread, ThreadRow } from '@aikido-insights/domain';
 import { createDataSource } from './createDataSource';
 import { isExpiredSessionError, notifySessionExpired } from './sessionExpired';
@@ -69,6 +70,7 @@ export function mapThread(r: Rec): RowThread {
     repo: str(r.repo),
     prNumber: Number(r.pr_number ?? 0),
     kind: r.kind === 'conversation' ? 'conversation' : 'inline',
+    tool: str(r.tool, 'aikido'),
     path: strOrNull(r.path),
     line: numOrNull(r.line),
     findingType: str(r.finding_type, 'unknown'),
@@ -114,6 +116,7 @@ export function mapSnapshot(r: Rec): MetricsSnapshot {
     weekKey: str(r.week_key),
     countsByType: json(r.counts_by_type, {}),
     countsBySeverity: bySeverity,
+    countsByTool: {},
     threadsTotal: Object.values(bySeverity).reduce((a, b) => a + b, 0),
     threadsWithReply: Number(r.threads_with_reply ?? 0),
     // Stored snapshots carry no conversation/inline split; none are written today, so all threads count.
@@ -240,9 +243,12 @@ function createAdminApi(client: BackendClientLike, sync: SyncEndpoint): AdminApi
     },
     async getAdminSettings() {
       const c = await config();
-      return { botPattern: str(c.bot_pattern, ''), demoMode: c.demo_mode === true };
+      return {
+        tools: resolveTools(c.tools, strOrNull(c.bot_pattern), isParserRules(c.parser_rules) ? c.parser_rules : null),
+        demoMode: c.demo_mode === true,
+      };
     },
-    setBotPattern: (pattern) => updateRow(client, 'app_config', { bot_pattern: pattern }, 'id', 'singleton'),
+    setTools: (tools) => updateRow(client, 'app_config', { tools }, 'id', 'singleton'),
     setDemoMode: (on) => updateRow(client, 'app_config', { demo_mode: on }, 'id', 'singleton'),
     async listSyncRuns() {
       const { data, error } = await client.from('sync_runs').select('*').order('started_at', { ascending: false }).range(0, 49);

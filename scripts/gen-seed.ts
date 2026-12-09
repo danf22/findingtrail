@@ -38,6 +38,7 @@ export function buildSeedSql(ds: DemoDataset): string {
     {
       id: 'singleton',
       bot_pattern: c.botPattern,
+      tools: c.tools,
       repos: c.repos,
       history_start: c.historyStart,
       reconcile_hours: c.reconcileHours,
@@ -51,9 +52,9 @@ export function buildSeedSql(ds: DemoDataset): string {
     '-- Idempotent: safe to run repeatedly.',
     upsert('repos', ['full_name'], ['full_name', 'archived', 'included', 'access_state', 'last_sync_ok_at', 'sync_state', 'cursor', 'source'], repos),
     upsert('pull_requests', ['repo', 'number'], ['repo', 'number', 'title', 'author', 'state', 'base_ref', 'created_at', 'merged_at', 'closed_at', 'url', 'merged_with_open_finding'], prs),
-    upsert('threads', ['id'], ['id', 'repo', 'pr_number', 'kind', 'path', 'line', 'finding_type', 'severity', 'resolved', 'resolved_state', 'resolved_by', 'resolved_by_kind', 'outdated', 'first_dev_reply_at', 'resolved_at', 'created_at'], threads),
+    upsert('threads', ['id'], ['id', 'repo', 'pr_number', 'kind', 'tool', 'path', 'line', 'finding_type', 'severity', 'resolved', 'resolved_state', 'resolved_by', 'resolved_by_kind', 'outdated', 'first_dev_reply_at', 'resolved_at', 'created_at'], threads),
     upsert('comments', ['github_id'], ['github_id', 'thread_id', 'author', 'role', 'body', 'created_at', 'updated_at', 'deleted', 'url'], comments),
-    upsert('app_config', ['id'], ['id', 'bot_pattern', 'repos', 'history_start', 'reconcile_hours', 'retention_months', 'demo_mode'], config),
+    upsert('app_config', ['id'], ['id', 'bot_pattern', 'tools', 'repos', 'history_start', 'reconcile_hours', 'retention_months', 'demo_mode'], config),
   ].join('\n');
 }
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

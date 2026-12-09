@@ -1,7 +1,8 @@
 import {
   buildConversationThreads,
   buildInlineThreads,
-  parseFinding,
+  parseToolComment,
+  toolById,
   withPrTitleSeverity,
   type GithubComment,
   type Thread,
@@ -60,7 +61,8 @@ function fromRow(row: Rec, repo: string, pr: number, kind: 'inline' | 'conversat
 const NEW_THREAD_DEFAULTS = { resolved: false, resolved_state: 'open', resolved_by: null, resolved_by_kind: null, outdated: false, resolved_at: null, classification: null };
 function threadRow(t: Thread, existing: Rec | undefined, env: SyncEnv, prTitle: string | null, prBody: string | null): Rec {
   const first = t.comments.find((c) => c.role === 'aikido') ?? t.comments[0]!;
-  const finding = withPrTitleSeverity(parseFinding(first.body, env.rules, t.path), prTitle, prBody);
+  const parsed = parseToolComment(t.tool, first.body, toolById(env.tools, t.tool)?.rules, t.path);
+  const finding = t.tool === 'aikido' ? withPrTitleSeverity(parsed, prTitle, prBody) : parsed;
   return {
     ...NEW_THREAD_DEFAULTS,
     ...existing,
@@ -68,6 +70,7 @@ function threadRow(t: Thread, existing: Rec | undefined, env: SyncEnv, prTitle: 
     repo: t.repo,
     pr_number: t.prNumber,
     kind: t.kind,
+    tool: t.tool,
     path: t.path,
     line: t.line,
     finding_type: finding.type,
@@ -110,7 +113,11 @@ export async function ingestComments(ctx: Ctx, repo: string, input: IngestInput,
       }
     };
     for (const rootId of rootIds) await load(inlineThreadId(repo, pr, rootId), 'inline', rootId);
-    if (hasConversation) await load(conversationThreadId(repo, pr), 'conversation', null);
+    if (hasConversation) {
+      // A new comment can belong to any tool's thread: reload every stored conversation thread of the PR.
+      const stored = storedThreads.filter((t) => t.kind === 'conversation').map((t) => String(t.id));
+      for (const tid of stored.length ? stored : [conversationThreadId(repo, pr)]) await load(tid, 'conversation', null);
+    }
     for (const c of list) merged.set(c.id, c);
     for (const rootId of rootIds) {
       if (merged.has(rootId)) continue;
@@ -125,9 +132,9 @@ export async function ingestComments(ctx: Ctx, repo: string, input: IngestInput,
     }
     const all = [...merged.values()];
     const threads = [
-      ...buildInlineThreads(all, env.botPattern).filter((t) => t.prNumber === pr),
-      ...buildConversationThreads(all, env.botPattern).filter((t) => t.prNumber === pr),
-    ].filter((t) => touched.has(t.id));
+      ...buildInlineThreads(all, env.tools).filter((t) => t.prNumber === pr),
+      ...buildConversationThreads(all, env.tools).filter((t) => t.prNumber === pr),
+    ].filter((t) => touched.has(t.id) || (t.kind === 'conversation' && hasConversation));
     if (!threads.length) continue;
     const pull = input.pulls?.get(pr) ?? (await env.gh.request<ApiPull>('GET', `/repos/${repo}/pulls/${pr}`));
     await upsertBatches(ctx.service, 'threads', threads.map((t) => threadRow(t, threadById.get(t.id), env, pull.title ?? null, pull.body ?? null)), 'id');

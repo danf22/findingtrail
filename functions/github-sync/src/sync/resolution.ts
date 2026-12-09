@@ -1,4 +1,4 @@
-import { classifyAuthor } from '@aikido-insights/domain';
+import { classifyAuthor, type ToolConfig } from '@aikido-insights/domain';
 import type { Ctx } from '../context';
 import type { SyncEnv } from './config';
 import { ok, upsertBatches } from './db';
@@ -46,9 +46,9 @@ export async function applyResolution(
   ctx: Ctx,
   row: Rec,
   s: ThreadState,
-  botPattern: string,
+  tools: ToolConfig[],
 ): Promise<boolean> {
-  const kind = s.resolvedBy ? classifyAuthor(s.resolvedBy, 'User', botPattern) : null;
+  const kind = s.resolvedBy ? classifyAuthor(s.resolvedBy, 'User', tools) : null;
   const want = {
     resolved: s.resolved,
     resolved_state: s.resolved ? 'resolved' : 'open',
@@ -73,7 +73,7 @@ export async function refreshResolution(ctx: Ctx, env: SyncEnv, repo: string, pr
       if (row.kind !== 'inline') continue;
       const rootId = Number(/:inline:(\d+)$/.exec(String(row.id))?.[1]);
       const s = states.get(rootId);
-      if (s) await applyResolution(ctx, row, s, env.botPattern);
+      if (s) await applyResolution(ctx, row, s, env.tools);
     }
   }
 }

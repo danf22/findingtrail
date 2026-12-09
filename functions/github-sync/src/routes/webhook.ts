@@ -107,7 +107,7 @@ async function dispatch(ctx: Ctx, event: string | undefined, p: Payload): Promis
   const thread = ((await ok(ctx.service.from('threads').select('*').eq('id', tid))) ?? [])[0];
   if (!thread) return ACCEPTED;
   const by = p.sender?.login ?? null;
-  await applyResolution(ctx, thread, { resolved: p.action === 'resolved', outdated: thread.outdated === true, resolvedBy: by }, env.botPattern);
+  await applyResolution(ctx, thread, { resolved: p.action === 'resolved', outdated: thread.outdated === true, resolvedBy: by }, env.tools);
   await savePullRequests(ctx, name, new Map([[pr.number, prRow(name, pr)]]));
   return HANDLED;
 }

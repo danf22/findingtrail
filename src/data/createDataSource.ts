@@ -65,6 +65,10 @@ export function createDataSource(loader: DataLoader): DataSource {
       await loader.admin!.setRepoIncluded(fullName, included);
       reset();
     },
+    async setTools(tools) {
+      await loader.admin!.setTools(tools);
+      reset();
+    },
     async setDemoMode(on) {
       await loader.admin!.setDemoMode(on);
       reset();
@@ -110,7 +114,7 @@ export function createDataSource(loader: DataLoader): DataSource {
     getAppConfig: () => loader.loadAppConfig(),
     async exportCsv(filters) {
       await loader.auditExport?.(filters);
-      return { kind: 'download', filename: 'aikido-threads.csv', csv: buildCsv(await all(filters)) };
+      return { kind: 'download', filename: 'findingtrail-threads.csv', csv: buildCsv(await all(filters)) };
     },
   };
 }

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { generateDemoDataset } from '@aikido-insights/domain';
+import { NON_FINDING_TYPES, generateDemoDataset } from '@aikido-insights/domain';
 import { createDataSource } from './createDataSource';
 import { createDemoSource } from './demoSource';
 import { createBackendSource } from './postgrestSource';
@@ -31,7 +31,7 @@ describe.each(makers)('contrato DataSource: %s', (_name, make) => {
   it('filtra', async () => {
     const s = make();
     const page = await s.listThreadRows({ severity: 'critical', resolved: false }, { page: 0, pageSize: 500 });
-    expect(page.total).toBe(ds.threads.filter((t) => t.severity === 'critical' && !t.resolved).length);
+    expect(page.total).toBe(ds.threads.filter((t) => t.kind === 'inline' && t.severity === 'critical' && !t.resolved).length);
     expect(page.items.every((r) => r.thread.severity === 'critical' && !r.thread.resolved)).toBe(true);
   });
   it('returns the detail with comments in order', async () => {
@@ -50,7 +50,7 @@ describe.each(makers)('contrato DataSource: %s', (_name, make) => {
   it('derives snapshots and returns the configuration', async () => {
     const s = make();
     const snaps = await s.getSnapshots({});
-    expect(snaps.reduce((n, x) => n + x.threadsTotal, 0)).toBe(ds.threads.length);
+    expect(snaps.reduce((n, x) => n + x.threadsTotal, 0)).toBe(ds.threads.filter((t) => !NON_FINDING_TYPES.includes(t.findingType)).length);
     expect((await s.getSnapshots({ repo: ds.repos[0].fullName })).every((x) => x.repo === ds.repos[0].fullName)).toBe(true);
     expect((await s.getAppConfig()).demoMode).toBe(true);
   });

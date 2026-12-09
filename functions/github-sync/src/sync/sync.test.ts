@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { DEFAULT_TOOLS } from '@aikido-insights/domain';
 import type { Ctx } from '../context';
 import { createGithubClient } from '../github/client';
 import { fakeDb } from '../testing/fakeDb';
@@ -156,6 +157,59 @@ describe('backfill', () => {
     const s = setup();
     await run(s);
     expect(s.db.rows('comments').find((c) => c.github_id === 101)!.body).toBe(BODY_SECRET);
+  });
+});
+const SNYK = { login: 'snyk-bot', type: 'Bot' };
+const WIZ = { login: 'wiz-demo-tenant-app[bot]', type: 'Bot' };
+const SNYK_BODY = 'Snyk checks have failed. 5 issues have been found.\n| | Scan Engine | Critical | High | Medium | Low | Total |\n| :no_entry: | Open Source Security| 0 | 3 | 2 | 0 | [ 5 issues](https://example.test/x) |';
+const WIZ_BODY = '<img alt="High" src="https://example.test/high.svg"> **Misconfiguration in main.tf**\n<!-- WizRule-IaC -->';
+describe('multiple tools', () => {
+  it('creates one conversation thread per tool on the same PR', async () => {
+    const s = setup({
+      issue: () =>
+        jsonRes([
+          issueComment(301, 7, 'pull', SNYK, SNYK_BODY, '2026-01-10T00:00:00Z'),
+          issueComment(302, 7, 'pull', BOT, "Aikido's automated cron job opened a newer AutoFix.", '2026-01-10T01:00:00Z'),
+          issueComment(303, 7, 'pull', DEV, 'Looking at it', '2026-01-10T02:00:00Z'),
+        ]),
+      inline: () => jsonRes([]),
+    });
+    await run(s);
+    const threads = s.db.rows('threads');
+    expect(threads.find((t) => t.id === 'acme/a#7:conversation:snyk')).toMatchObject({ tool: 'snyk', kind: 'conversation', finding_type: 'dependencies', severity: 'high' });
+    expect(threads.find((t) => t.id === 'acme/a#7:conversation')).toMatchObject({ tool: 'aikido', kind: 'conversation', finding_type: 'autofix' });
+    expect(s.db.rows('comments').find((c) => c.github_id === 303)).toMatchObject({ thread_id: 'acme/a#7:conversation', role: 'dev' });
+  });
+  it('a later dev comment lands in the thread of the tool that spoke last', async () => {
+    const s = setup({
+      seed: {
+        threads: [{ id: 'acme/a#7:conversation:snyk', repo: 'acme/a', pr_number: 7, kind: 'conversation', tool: 'snyk' }],
+        comments: [{ github_id: 301, thread_id: 'acme/a#7:conversation:snyk', author: SNYK.login, role: 'aikido', body: SNYK_BODY, created_at: '2026-01-10T00:00:00Z', updated_at: '2026-01-10T00:00:00Z' }],
+      },
+      issue: () => jsonRes([issueComment(304, 7, 'pull', DEV, 'Fixed', '2026-01-11T00:00:00Z')]),
+      inline: () => jsonRes([]),
+    });
+    await run(s);
+    expect(s.db.rows('comments').find((c) => c.github_id === 304)).toMatchObject({ thread_id: 'acme/a#7:conversation:snyk' });
+    expect(s.db.rows('threads').find((t) => t.id === 'acme/a#7:conversation:snyk')).toMatchObject({ tool: 'snyk', first_dev_reply_at: '2026-01-11T00:00:00Z' });
+  });
+  it('stores tool wiz on an inline thread with the severity from the badge', async () => {
+    const s = setup({
+      inline: () => jsonRes([inlineRoot(401, 7, WIZ_BODY, '2026-01-10T00:00:00Z', { user: WIZ, path: 'infra/main.tf' })]),
+      issue: () => jsonRes([]),
+    });
+    await run(s);
+    expect(s.db.rows('threads').find((t) => t.id === 'acme/a#7:inline:401')).toMatchObject({ tool: 'wiz', finding_type: 'iac', severity: 'high' });
+  });
+  it('ignores a disabled tool', async () => {
+    const tools = DEFAULT_TOOLS.map((t) => (t.id === 'snyk' ? { ...t, enabled: false } : t));
+    const s = setup({
+      seed: { app_config: [{ id: 'singleton', history_start: '2026-01-01T00:00:00Z', tools }] },
+      issue: () => jsonRes([issueComment(301, 7, 'pull', SNYK, SNYK_BODY, '2026-01-10T00:00:00Z')]),
+      inline: () => jsonRes([]),
+    });
+    await run(s);
+    expect(s.db.rows('threads')).toEqual([]);
   });
 });
 describe('incremental deltas', () => {

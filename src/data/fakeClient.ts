@@ -38,6 +38,7 @@ export function fakeBackendClient(
       repo: t.repo,
       pr_number: t.prNumber,
       kind: t.kind,
+      tool: t.tool,
       path: t.path,
       line: t.line,
       finding_type: t.findingType,
@@ -79,7 +80,7 @@ export function fakeBackendClient(
       ...(opts.extraComments ?? []),
     ],
     metrics_snapshots: [],
-    app_config: [{ id: 'singleton', demo_mode: true, bot_pattern: 'aikido' }],
+    app_config: [{ id: 'singleton', demo_mode: true, bot_pattern: 'aikido', tools: ds.appConfig.tools }],
   };
   const cmp = (a: unknown, b: unknown) => (a! < b! ? -1 : a! > b! ? 1 : 0);
   function query(table: string, patch?: Rec): QueryLike {

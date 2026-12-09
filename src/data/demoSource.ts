@@ -1,4 +1,4 @@
-import { datasetToRows, generateDemoDataset, type DemoOptions } from '@aikido-insights/domain';
+import { datasetToRows, generateDemoDataset, resolveTools, type DemoOptions } from '@aikido-insights/domain';
 import { createDataSource } from './createDataSource';
 import type { AdminApi, DataSource, RepoSetting } from './types';
 
@@ -6,7 +6,7 @@ const CONNECT_DISABLED = 'Connecting GitHub is disabled in demo mode.';
 
 /** In-memory admin API over the synthetic repos. GitHub connection is unavailable. */
 function createDemoAdmin(repos: RepoSetting[]): AdminApi {
-  const settings = { botPattern: 'aikido', demoMode: true };
+  const settings = { tools: resolveTools(null), demoMode: true };
   return {
     async listRepoSettings() {
       return repos.map((r) => ({ ...r }));
@@ -37,10 +37,10 @@ function createDemoAdmin(repos: RepoSetting[]): AdminApi {
       throw new Error(CONNECT_DISABLED);
     },
     async getAdminSettings() {
-      return { ...settings };
+      return { tools: settings.tools.map((t) => ({ ...t })), demoMode: settings.demoMode };
     },
-    async setBotPattern(pattern) {
-      settings.botPattern = pattern;
+    async setTools(tools) {
+      settings.tools = tools.map((t) => ({ ...t }));
     },
     async setDemoMode(on) {
       settings.demoMode = on;

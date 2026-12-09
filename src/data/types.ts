@@ -1,4 +1,4 @@
-import type { MetricsSnapshot, ThreadFilters, ThreadRow } from '@aikido-insights/domain';
+import type { MetricsSnapshot, ThreadFilters, ThreadRow, ToolConfig } from '@aikido-insights/domain';
 export type DataMode = 'demo' | 'amplify';
 export interface PageRequest {
   /** Base 0. */
@@ -51,7 +51,7 @@ export interface GithubStatus {
   installations: GithubInstallationInfo[];
 }
 export interface AdminSettings {
-  botPattern: string;
+  tools: ToolConfig[];
   demoMode: boolean;
 }
 export interface SyncRunInfo {
@@ -79,7 +79,7 @@ export interface AdminApi {
   syncRepos(): Promise<{ accessible: number; added: number; lost: number }>;
   startBackfill(repos?: string[]): Promise<BackfillResult>;
   getAdminSettings(): Promise<AdminSettings>;
-  setBotPattern(pattern: string): Promise<void>;
+  setTools(tools: ToolConfig[]): Promise<void>;
   setDemoMode(on: boolean): Promise<void>;
   listSyncRuns(): Promise<SyncRunInfo[]>;
 }

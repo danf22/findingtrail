@@ -1,4 +1,4 @@
-import type { GithubComment } from '@aikido-insights/domain';
+import { conversationThreadId as toolConversationThreadId, type GithubComment } from '@aikido-insights/domain';
 /** Subset of the GitHub REST/webhook comment payloads that the sync reads. Bodies are never logged. */
 export interface ApiUser {
   login?: string;
@@ -82,7 +82,7 @@ export function mapIssue(repo: string, c: ApiIssueComment): GithubComment | null
   };
 }
 export const inlineThreadId = (repo: string, pr: number, rootId: number) => `${repo}#${pr}:inline:${rootId}`;
-export const conversationThreadId = (repo: string, pr: number) => `${repo}#${pr}:conversation`;
+export const conversationThreadId = (repo: string, pr: number, tool = 'aikido') => toolConversationThreadId(repo, pr, tool);
 export function prRow(repo: string, p: ApiPull) {
   const merged = Boolean(p.merged_at);
   return {
