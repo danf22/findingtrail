@@ -59,7 +59,7 @@ function fromRow(row: Rec, repo: string, pr: number, kind: 'inline' | 'conversat
 const NEW_THREAD_DEFAULTS = { resolved: false, resolved_state: 'open', resolved_by: null, resolved_by_kind: null, outdated: false, resolved_at: null, classification: null };
 function threadRow(t: Thread, existing: Rec | undefined, env: SyncEnv): Rec {
   const first = t.comments.find((c) => c.role === 'aikido') ?? t.comments[0]!;
-  const finding = parseFinding(first.body, env.rules);
+  const finding = parseFinding(first.body, env.rules, t.path);
   return {
     ...NEW_THREAD_DEFAULTS,
     ...existing,

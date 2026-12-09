@@ -1,11 +1,26 @@
 import type { ParsedFinding, ParserRules, Severity } from './types';
-
+/**
+ * Default rules, checked in order (first match wins). They follow the comment formats
+ * that Aikido posts on pull requests:
+ * - findings: `**<title>** - <severity> severity`, then a description;
+ * - package vulnerabilities: `**AIKIDO-2026-963596 in <package>** - low severity`;
+ * - AutoFix notices: "Aikido's automated cron job opened a newer AutoFix ...";
+ * - AI code review: free text with no bold title and no severity.
+ */
 export const DEFAULT_PARSER_RULES: ParserRules = {
   types: [
-    { value: 'secrets', pattern: 'secret|hardcoded (credential|password|key)' },
-    { value: 'sast', pattern: 'sast|injection|xss|insecure|vulnerab' },
-    { value: 'dependencies', pattern: 'dependenc|cve-\\d|outdated package|open source' },
-    { value: 'iac', pattern: 'iac|terraform|cloudformation|dockerfile|infrastructure as code' },
+    { value: 'autofix', pattern: 'opened a newer autofix|\\[aikido\\] fix \\d+' },
+    { value: 'secrets', pattern: 'secret|hardcoded (credential|password|key)|leaked (credential|token|key)' },
+    {
+      value: 'dependencies',
+      pattern: '\\baikido-\\d{4}-\\d+\\b|\\bcve-\\d{4}-\\d+|\\bghsa-|dependenc|outdated package|open source|vulnerable (package|version)',
+    },
+    {
+      value: 'iac',
+      pattern:
+        'iac|terraform|cloudformation|dockerfile|infrastructure as code|dnssec|\\bimds(v2)?\\b|\\bec2\\b|security group|s3 bucket|kubernetes|helm chart',
+    },
+    { value: 'sast', pattern: 'sast|injection|xss|ssrf|insecure|vulnerab|v-html|path traversal|deserializ' },
     { value: 'licenses', pattern: 'licen[sc]e' },
   ],
   severities: [
@@ -15,11 +30,13 @@ export const DEFAULT_PARSER_RULES: ParserRules = {
     { value: 'low', pattern: '\\blow\\b' },
   ],
 };
-
-function firstMatch<T extends string>(
-  body: string,
-  rules: { value: T; pattern: string }[],
-): T | null {
+/** Explicit severity label, as in `- high severity`. It wins over words found in the description. */
+const SEVERITY_LABEL = /\b(critical|high|medium|low)\s+severity\b/i;
+/** Files that hold infrastructure as code. */
+const IAC_PATH = /(\.tf|\.tfvars|\.hcl|dockerfile|\.ya?ml|\.template\.json|\.bicep)$/i;
+/** Aikido findings open with a bold title; AI code review comments do not. */
+const HAS_TITLE = /^\s*\*\*[^*]+\*\*/;
+function firstMatch<T extends string>(body: string, rules: { value: T; pattern: string }[]): T | null {
   for (const r of rules) {
     try {
       if (new RegExp(r.pattern, 'i').test(body)) return r.value;
@@ -29,12 +46,22 @@ function firstMatch<T extends string>(
   }
   return null;
 }
-
-/** Extrae tipo y severidad; si no puede, devuelve 'unknown' sin lanzar. */
-export function parseFinding(body: string, rules: ParserRules = DEFAULT_PARSER_RULES): ParsedFinding {
+/**
+ * Extracts the finding type and severity; returns 'unknown' instead of throwing.
+ * `path` is the file of an inline comment, used to recognize infrastructure-as-code files.
+ */
+export function parseFinding(
+  body: string,
+  rules: ParserRules = DEFAULT_PARSER_RULES,
+  path?: string | null,
+): ParsedFinding {
   const text = typeof body === 'string' ? body : '';
+  const label = SEVERITY_LABEL.exec(text)?.[1]?.toLowerCase() as Severity | undefined;
+  let type = firstMatch(text, rules.types);
+  if (!type && path && IAC_PATH.test(path)) type = 'iac';
+  if (!type && text.trim() !== '' && !HAS_TITLE.test(text)) type = 'code_quality';
   return {
-    type: firstMatch(text, rules.types) ?? 'unknown',
-    severity: (firstMatch(text, rules.severities) ?? 'unknown') as Severity,
+    type: type ?? 'unknown',
+    severity: label ?? ((firstMatch(text, rules.severities) ?? 'unknown') as Severity),
   };
 }

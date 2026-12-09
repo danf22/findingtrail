@@ -17,6 +17,8 @@ export const TYPE_LABEL: Record<string, string> = {
   dependencies: 'Dependencies',
   iac: 'IaC',
   licenses: 'Licenses',
+  code_quality: 'Code quality',
+  autofix: 'AutoFix',
   unknown: 'Unknown',
 };
 export const typeLabel = (t: string) => TYPE_LABEL[t] ?? t;
