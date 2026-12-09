@@ -58,9 +58,9 @@ function fromRow(row: Rec, repo: string, pr: number, kind: 'inline' | 'conversat
   };
 }
 const NEW_THREAD_DEFAULTS = { resolved: false, resolved_state: 'open', resolved_by: null, resolved_by_kind: null, outdated: false, resolved_at: null, classification: null };
-function threadRow(t: Thread, existing: Rec | undefined, env: SyncEnv, prTitle: string | null): Rec {
+function threadRow(t: Thread, existing: Rec | undefined, env: SyncEnv, prTitle: string | null, prBody: string | null): Rec {
   const first = t.comments.find((c) => c.role === 'aikido') ?? t.comments[0]!;
-  const finding = withPrTitleSeverity(parseFinding(first.body, env.rules, t.path), prTitle);
+  const finding = withPrTitleSeverity(parseFinding(first.body, env.rules, t.path), prTitle, prBody);
   return {
     ...NEW_THREAD_DEFAULTS,
     ...existing,
@@ -130,7 +130,7 @@ export async function ingestComments(ctx: Ctx, repo: string, input: IngestInput,
     ].filter((t) => touched.has(t.id));
     if (!threads.length) continue;
     const pull = input.pulls?.get(pr) ?? (await env.gh.request<ApiPull>('GET', `/repos/${repo}/pulls/${pr}`));
-    await upsertBatches(ctx.service, 'threads', threads.map((t) => threadRow(t, threadById.get(t.id), env, pull.title ?? null)), 'id');
+    await upsertBatches(ctx.service, 'threads', threads.map((t) => threadRow(t, threadById.get(t.id), env, pull.title ?? null, pull.body ?? null)), 'id');
     const commentRows = threads.flatMap((t) =>
       t.comments.map((c) => ({
         github_id: c.id,

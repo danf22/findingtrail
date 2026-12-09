@@ -72,9 +72,29 @@ export function severityFromPrTitle(title: string | null | undefined): Severity 
   if (typeof title !== 'string') return null;
   return (TITLE_SEVERITY.exec(title)?.[1]?.toLowerCase() as Severity | undefined) ?? null;
 }
-/** For AutoFix findings whose comment gives no severity, falls back to the severity in the PR title. */
-export function withPrTitleSeverity(finding: ParsedFinding, prTitle: string | null | undefined): ParsedFinding {
+/** Severity cells of the CVE table in an AutoFix PR description, as in `| <pre>HIGH</pre> |`. */
+const BODY_SEVERITY = /<pre>\s*(CRITICAL|HIGH|MEDIUM|LOW)\s*<\/pre>/gi;
+const RANK: Severity[] = ['critical', 'high', 'medium', 'low'];
+/** Highest severity listed in an AutoFix PR description; null when it lists none. */
+export function severityFromPrBody(body: string | null | undefined): Severity | null {
+  if (typeof body !== 'string') return null;
+  let best: number | null = null;
+  for (const m of body.matchAll(BODY_SEVERITY)) {
+    const i = RANK.indexOf(m[1]!.toLowerCase() as Severity);
+    if (i >= 0 && (best === null || i < best)) best = i;
+  }
+  return best === null ? null : RANK[best]!;
+}
+/**
+ * For AutoFix findings whose comment gives no severity, falls back to the severity in the PR
+ * title, then to the highest severity in the PR description's CVE table.
+ */
+export function withPrTitleSeverity(
+  finding: ParsedFinding,
+  prTitle: string | null | undefined,
+  prBody?: string | null,
+): ParsedFinding {
   if (finding.type !== 'autofix' || finding.severity !== 'unknown') return finding;
-  const fromTitle = severityFromPrTitle(prTitle);
-  return fromTitle ? { ...finding, severity: fromTitle } : finding;
+  const fromPr = severityFromPrTitle(prTitle) ?? severityFromPrBody(prBody);
+  return fromPr ? { ...finding, severity: fromPr } : finding;
 }

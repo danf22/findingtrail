@@ -29,6 +29,8 @@ export interface ApiIssueComment {
 export interface ApiPull {
   number: number;
   title?: string | null;
+  /** Description; read only to find an AutoFix severity, never stored. */
+  body?: string | null;
   user?: ApiUser | null;
   state?: string;
   merged_at?: string | null;

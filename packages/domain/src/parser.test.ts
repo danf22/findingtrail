@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseFinding, severityFromPrTitle, withPrTitleSeverity } from './parser';
+import { parseFinding, severityFromPrBody, severityFromPrTitle, withPrTitleSeverity } from './parser';
 import noTypeSeverity from '../tests/fixtures/no-type-severity.json';
 import inline from '../tests/fixtures/inline-with-replies.json';
 describe('parseFinding', () => {
@@ -96,5 +96,29 @@ describe('PR title severity fallback', () => {
     expect(withPrTitleSeverity({ type: 'autofix', severity: 'low' }, title)).toEqual({ type: 'autofix', severity: 'low' });
     expect(withPrTitleSeverity({ type: 'sast', severity: 'unknown' }, title)).toEqual({ type: 'sast', severity: 'unknown' });
     expect(withPrTitleSeverity({ type: 'autofix', severity: 'unknown' }, '[Aikido] Fix 12 security issues')).toEqual({ type: 'autofix', severity: 'unknown' });
+  });
+});
+describe('AutoFix severity from the PR description', () => {
+  // CVE table from Aikido-demo-apps/vulnerable-demo-app-1 PR #50 ("Fix 3 security issues ...").
+  const body = [
+    '| Issue | Severity | Description |',
+    '| --- | --- | --- |',
+    '| <pre>[CVE-2026-54466](https://app.us.aikido.dev/issues/1)</pre> | <pre>HIGH</pre> | [websocket-driver] integer overflow |',
+    '| <pre>[CVE-2026-54490](https://app.us.aikido.dev/issues/2)</pre> | <pre>MEDIUM</pre> | [websocket-driver] size bypass |',
+    '| <pre>[AIKIDO-2025-10745](https://app.us.aikido.dev/issues/3)</pre> | <pre>MEDIUM</pre> | [@babel/traverse] RCE |',
+  ].join('\n');
+  const autofix = { type: 'autofix', severity: 'unknown' as const };
+  it('takes the highest severity in the CVE table', () => {
+    expect(severityFromPrBody(body)).toBe('high');
+    expect(withPrTitleSeverity(autofix, '[Aikido] Fix 3 security issues in websocket-driver, @babel/traverse', body)).toEqual({ type: 'autofix', severity: 'high' });
+  });
+  it('prefers the title, and stays unknown when neither gives a level', () => {
+    expect(withPrTitleSeverity(autofix, '[Aikido] Fix 1 critical issue in cross-spawn', body).severity).toBe('critical');
+    expect(withPrTitleSeverity(autofix, '[Aikido] Update Zen firewall to 1.8.45', 'Updates the firewall.').severity).toBe('unknown');
+    expect(severityFromPrBody(null)).toBeNull();
+  });
+  it('does not change findings that already have a severity or are not AutoFix', () => {
+    expect(withPrTitleSeverity({ type: 'autofix', severity: 'low' }, null, body).severity).toBe('low');
+    expect(withPrTitleSeverity({ type: 'sast', severity: 'unknown' }, null, body).severity).toBe('unknown');
   });
 });
