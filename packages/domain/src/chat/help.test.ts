@@ -19,3 +19,12 @@ describe('APP_HELP', () => {
     for (const t of APP_HELP_TOPICS) expect(APP_HELP[t].text.length).toBeGreaterThan(20);
   });
 });
+
+describe('dashboards help', () => {
+  it('documents saving, sharing and the limits', () => {
+    expect(APP_HELP_TOPICS).toContain('dashboards');
+    expect(APP_HELP.dashboards.text).toMatch(/Save to Metrics/);
+    expect(APP_HELP.dashboards.text).toMatch(/only admins can publish/i);
+    expect(APP_HELP.dashboards.text).toMatch(/20 dashboards.*12 widgets/);
+  });
+});

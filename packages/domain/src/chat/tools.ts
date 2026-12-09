@@ -2,6 +2,9 @@ import { REPLY_LABELS, type ReplyLabel } from '../ai/types';
 import type { DevTrackingSortKey } from '../ai/aggregates';
 import type { ThreadFilters } from '../query/types';
 import type { Severity } from '../types';
+import { dashboardToolInputSchema } from '../dashboards/spec';
+import { parseDashboardToolInput } from '../dashboards/validate';
+import type { DashboardDraft } from '../dashboards/spec';
 import { APP_HELP_TOPICS, type AppHelpTopic } from './help';
 import { isChatToolName, type ChatToolName } from './types';
 
@@ -26,7 +29,8 @@ export type ChatToolInput =
   | { name: 'get_developer_tracking'; filters: ThreadFilters; limit: number; sort: DevTrackingSortKey; dir: 'asc' | 'desc' }
   | { name: 'get_latest_insights' }
   | { name: 'get_app_help'; topic: AppHelpTopic }
-  | { name: 'make_app_link'; page: LinkPage; filters: ThreadFilters; threadId?: string };
+  | { name: 'make_app_link'; page: LinkPage; filters: ThreadFilters; threadId?: string }
+  | { name: 'propose_dashboard'; draft: DashboardDraft };
 
 export type ParseResult = { ok: true; input: ChatToolInput } | { ok: false; message: string };
 
@@ -86,6 +90,18 @@ export const CHAT_TOOL_SPECS: readonly ChatToolSpec[] = [
     filters: FILTERS_SCHEMA,
     threadId: { type: 'string' },
   }, ['page']),
+  {
+    toolSpec: {
+      name: 'propose_dashboard',
+      description: 'Proposes a dashboard for the Metrics page as a declarative spec. Use only the fixed widget types, at most 12 widgets. It does not save anything: the user sees a live preview and saves it with one click. When refining, send the complete updated widget list.',
+      // Lazy: dashboards/spec imports FILTERS_SCHEMA from this module, so the schema cannot be built while this module loads.
+      inputSchema: {
+        get json() {
+          return dashboardToolInputSchema();
+        },
+      },
+    },
+  },
 ];
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -202,6 +218,10 @@ export function parseToolInput(name: string, raw: unknown): ParseResult {
       case 'get_app_help':
         onlyKeys(r, ['topic'], name);
         return { ok: true, input: { name, topic: oneOf(r.topic, APP_HELP_TOPICS, undefined, 'topic') } };
+      case 'propose_dashboard': {
+        const parsed = parseDashboardToolInput(r);
+        return parsed.ok ? { ok: true, input: { name, draft: parsed.draft } } : { ok: false, message: parsed.message };
+      }
       case 'make_app_link': {
         onlyKeys(r, ['page', 'filters', 'threadId'], name);
         const page = oneOf(r.page, LINK_PAGES, undefined, 'page');

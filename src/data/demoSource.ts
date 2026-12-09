@@ -77,7 +77,7 @@ function createDemoChat(rows: () => ThreadRow[], state: DemoChatState): ChatApi 
       state.used += 1;
       conv.messages.push({ id: nextId('msg'), role: 'user', content: input.text, createdAt: now.toISOString() });
       onEvent({ type: 'meta', conversationId: conv.id, quota: { used: state.used, limit: state.limit } });
-      const reply = demoChatReply(input.text, rows(), now);
+      const reply = demoChatReply(input.text, rows(), now, input.draft);
       for (const name of reply.tools) {
         await sleep(10);
         if (signal?.aborted) throw abortError();
@@ -88,6 +88,7 @@ function createDemoChat(rows: () => ThreadRow[], state: DemoChatState): ChatApi 
         if (signal?.aborted) throw abortError();
         onEvent({ type: 'delta', text });
       }
+      if (reply.dashboard) onEvent({ type: 'dashboard', draft: reply.dashboard });
       const id = nextId('msg');
       const done = new Date().toISOString();
       conv.messages.push({ id, role: 'assistant', content: reply.answer, createdAt: done, sample: true });

@@ -39,6 +39,7 @@ Live URL: https://findingtrail.amplify.app. Judges: see [Judge access](#judge-ac
   - **Reply classification**: each thread with a developer reply gets a label (`false_positive`, `fixed`, `risk_accepted`, `question`, `other`) and a confidence; admins can correct it, and the AI never overwrites a correction. The explorer can filter by label.
   - **Admin controls**: model picker, max tokens, "Test model", "Classify replies", "Generate insights" and a scheduled-analysis toggle.
 - **Assistant**: a chat panel for every signed-in user that answers CISO and AppSec questions about the findings and guides you through the app, with in-app links to the matching pages (see [Chat assistant](#chat-assistant)).
+- **Dashboards**: ask the assistant for a custom dashboard, preview it in the chat and save it to Metrics; admins can share it (see [Dashboards](#dashboards)).
 - **Guardrails**: every Bedrock call goes through one Amazon Bedrock guardrail, enforced by IAM (see [Guardrails](#guardrails)).
 - Demo mode with synthetic data and no sign-in. In demo mode the AI screens show deterministic sample output labelled "sample, no model called"; Bedrock is never called from the browser.
 
@@ -176,9 +177,55 @@ From the Amazon Bedrock pricing page examples: content filters $0.15, denied top
 - `ApplyGuardrail` rate limit of 100 requests per second in us-east-1 (documented); chat and classify stay far below.
 - The `InvokeGuardrailChecks` API exists in the SDK and on the pricing page but was not evaluated.
 
+## Dashboards
+Ask the assistant for a dashboard ("Build a dashboard of open critical findings by repo with a weekly trend"). The `propose_dashboard` tool returns a declarative spec; the chat shows a live preview computed from the rows you can read, with **Save to Metrics** and **Refine**. The tool has no side effects: nothing is stored until you click Save, and the model never writes queries. **Refine** focuses the composer; your next message is sent together with the latest draft (`draft` request field) so the assistant returns the full updated widget list. Drafts are not stored: a preview does not survive a reload unless saved.
+
+Saved dashboards appear in Metrics under **My dashboards**. **Shared** lists dashboards that an admin published. You can rename, reorder, duplicate and delete your own.
+
+### Widget catalog (spec version 1)
+| Type | Shows | Options |
+| --- | --- | --- |
+| `kpi` | One headline number | `metric`: threads, open, with_reply_pct, resolved_pct, median_first_reply, median_resolution, merged_with_open |
+| `breakdown` | Counts as a bar list | `by`: severity, tool, type, repo, developer; `limit` 1-15 (default 8) |
+| `trend` | Findings per week | `weeks` 4-52 (default 12) |
+| `top_table` | Top repos or developers | `by`: repo, developer; `limit` 1-20 (default 5) |
+| `backlog_age` | Open threads by age bucket and severity | none |
+| `false_positive_rate` | False-positive share of classified replies, per scanner | none |
+| `response_time` | Median hours per group | `metric`: first_reply, resolution; `group_by`: tool, repo, severity |
+| `merged_open` | Merged PRs that still have open findings | `limit` 1-10 (default 5) |
+
+Every widget also takes `id` (`^[a-z0-9-]{1,24}$`, unique), optional `title` and optional `filters` (the same filters as the assistant tools; `findingsOnly` is always added by the app). Each number drills down into the Threads explorer.
+```json
+{ "title": "Critical risk", "spec": { "version": 1, "widgets": [
+  { "id": "open-crit", "type": "kpi", "metric": "open", "filters": { "severity": "critical" } },
+  { "id": "trend", "type": "trend", "weeks": 12 }
+] } }
+```
+
+### Validation and limits
+One strict parser (`parseDashboardDraft` in `packages/domain`) is used by the Lambda tool, the client before saving and when reading rows, and the tests. It rejects unknown keys and widget types, options that do not belong to the type, bad enums, out-of-range numbers (never clamped), more than 12 widgets, duplicate ids, titles over 80 characters or with control characters, and specs over 16,384 characters. Limits: 20 dashboards per user, 12 widgets per dashboard, 80-character titles.
+
+### Who can do what
+Policies and triggers in `migrations/20260111000000_dashboards.sql`:
+| Rule | Enforced by |
+| --- | --- |
+| Read your own dashboards and published ones | RLS select policy |
+| Create, update and delete only your own (auditors included) | RLS insert, update and delete policies |
+| At most 20 dashboards per owner | BEFORE INSERT trigger (errcode 54000) |
+| 1 to 12 widgets, stored spec at most 32,768 characters | check constraint |
+| Only admins publish, only their own; admins can unpublish anyone's | BEFORE UPDATE trigger and `unpublish_dashboard()` (errcode 42501) |
+
+The client talks to `public.dashboards` through the data API; there is no Lambda route and no SAM change for saving.
+
+### Demo mode
+The assistant answers a dashboard request with a deterministic sample proposal (open critical KPI, weekly trend, noisiest scanner, backlog by age) and supports a few refinements ("add a weekly trend", "remove the table"). Saving writes to an in-memory store labelled "Sample"; nothing leaves the browser and no model is called.
+
+### Not verified
+Live Bedrock behavior of `propose_dashboard` with the chosen model (tool use, retries after a rejected spec), the preview in a real browser and with a screen reader, and the migration's policies on a deployed backend.
+
 ## Chat assistant
-The **Assistant** button in the top bar opens a chat panel on every page. Anyone who can sign in can use it (viewers and admins). It answers questions such as "Which critical findings were merged and are still unresolved?", "Which scanner is the noisiest?" or "What evidence can I show an auditor for SOC 2?", and explains how to use the app ("How do I connect GitHub?"). Answers link to the matching Threads, Metrics, Insights or Developers view. It is read-only: it never changes data.
-How it works: a second Lambda, `ChatFunction`, runs a bounded Bedrock Converse tool loop (`ConverseStream`). The model does not see the database. It calls eight tools (metrics summary, thread search, thread detail, tool aggregates, developer tracking, latest insights, app help, link builder) that run over the rows the caller can read, and every number in an answer comes from a tool result. The tool executor lives in `packages/domain/src/chat` and is shared with the demo responder.
+The **Assistant** button in the top bar opens a chat panel on every page. Anyone who can sign in can use it (viewers and admins). It answers questions such as "Which critical findings were merged and are still unresolved?", "Which scanner is the noisiest?" or "What evidence can I show an auditor for SOC 2?", and explains how to use the app ("How do I connect GitHub?"). Answers link to the matching Threads, Metrics, Insights or Developers view. It never changes data, settings or GitHub. It can propose a dashboard for the Metrics page, but only a click on **Save to Metrics** stores it (see [Dashboards](#dashboards)).
+How it works: a second Lambda, `ChatFunction`, runs a bounded Bedrock Converse tool loop (`ConverseStream`). The model does not see the database. It calls nine tools (metrics summary, thread search, thread detail, tool aggregates, developer tracking, latest insights, app help, link builder, dashboard proposal) that run over the rows the caller can read, and every number in an answer comes from a tool result. The tool executor lives in `packages/domain/src/chat` and is shared with the demo responder.
 - **Model**: the one chosen in Admin under AI analysis (default Amazon Ergo 1.0). Ergo's `ConverseStream`, tool use and prompt caching are unverified until the first live test. If it misbehaves, pick a Claude or Nova model in Admin; no redeploy is needed.
 - **Guardrails**: every model call and every tool result is checked, see [Guardrails](#guardrails). A blocked turn shows "Blocked by guardrail".
 - **Quota**: 30 messages per user per UTC day by default. An admin changes it under **Assistant** in Admin (1 to 500). Answers that fail do not count. Deleting a conversation does not give messages back.
@@ -186,7 +233,7 @@ How it works: a second Lambda, `ChatFunction`, runs a bounded Bedrock Converse t
 - **Streaming**: the answer arrives as it is written. The client reads the stream when the browser supports it and otherwise reads the whole response.
 - **Demo mode**: answers are templated from the sample data, labelled "Sample answer (no model call)", and the limit works in memory. Bedrock is never called from the browser.
 ### Route
-`POST {ChatFunctionUrl}/chat/message` with `Authorization: Bearer <session token>` and body `{message: string (1 to 2000 chars), conversationId?: uuid}`. A successful answer is `application/x-ndjson`, one JSON event per line: `meta` (conversation id and quota), `tool` (which tool is running), `delta` (answer text), `followups` (up to 3 suggested questions), `done` (message id, token usage, quota) or a terminal `error` (`model_access_denied`, `throttled`, `model_error`, `invalid_tool_use`, `turn_limit`, `internal_error`). Failures before streaming are one-line JSON: 400 `invalid_request`, 401 `unauthorized`, 404 `not_found`, 405 `method_not_allowed`, 429 `quota_exceeded` (with `used` and `limit`), 503 `ai_unavailable`, 500 `internal_error`.
+`POST {ChatFunctionUrl}/chat/message` with `Authorization: Bearer <session token>` and body `{message: string (1 to 2000 chars), conversationId?: uuid, draft?: {title, spec}}`. `draft` is the dashboard the user is refining; it is validated with the same strict parser as the tool (an invalid draft is a 400 `invalid_request`), appended to the guarded question and never stored. A successful answer is `application/x-ndjson`, one JSON event per line: `meta` (conversation id and quota), `tool` (which tool is running), `dashboard` (a validated dashboard draft, sent only after the guardrail passed the tool result), `delta` (answer text), `followups` (up to 3 suggested questions), `done` (message id, token usage, quota) or a terminal `error` (`model_access_denied`, `throttled`, `model_error`, `invalid_tool_use`, `turn_limit`, `internal_error`). Failures before streaming are one-line JSON: 400 `invalid_request`, 401 `unauthorized`, 404 `not_found`, 405 `method_not_allowed`, 429 `quota_exceeded` (with `used` and `limit`), 503 `ai_unavailable`, 500 `internal_error`.
 ### Why a separate streaming function
 `InvokeMode: RESPONSE_STREAM` is set per Function URL and needs a differently wrapped handler. Switching the existing `GithubSyncFunction` URL would change the response contract of the webhook, connect, sync and AI routes, so streaming lives in its own function and URL. Both bundles are built from the same `functions/github-sync/src` (`npm run build:function` writes `dist/` and `dist-chat/`). A second function adds no fixed cost and Lambda response streaming has no extra per-request fee.
 ### SAM, IAM and database changes

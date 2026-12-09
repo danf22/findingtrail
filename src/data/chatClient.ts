@@ -1,4 +1,4 @@
-import { parseGuardrailStats, type ChatErrorCode, type ChatEvent, type ChatQuota } from '@findingtrail/domain';
+import { parseDashboardDraft, parseGuardrailStats, type ChatErrorCode, type ChatEvent, type ChatQuota } from '@findingtrail/domain';
 import { isExpiredSessionError, notifySessionExpired } from './sessionExpired';
 import type { BackendClientLike, SyncEndpoint } from './postgrestSource';
 import type { ChatApi, ChatConversation, ChatMessage } from './types';
@@ -46,6 +46,10 @@ export function parseChatEvent(line: string): ChatEvent | null {
       return { type: 'tool', name: str(v.name, 'unknown') };
     case 'delta':
       return typeof v.text === 'string' ? { type: 'delta', text: v.text } : null;
+    case 'dashboard': {
+      const d = parseDashboardDraft(v.draft);
+      return d.ok ? { type: 'dashboard', draft: d.draft } : null;
+    }
     case 'followups':
       return { type: 'followups', items: Array.isArray(v.items) ? v.items.filter((x): x is string => typeof x === 'string').slice(0, 3) : [] };
     case 'done': {
@@ -161,7 +165,7 @@ export function createChatApi(client: BackendClientLike, sync: SyncEndpoint): Ch
         res = await fetch(`${base}/chat/message`, {
           method: 'POST',
           headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
-          body: JSON.stringify({ message: input.text, ...(input.conversationId ? { conversationId: input.conversationId } : {}) }),
+          body: JSON.stringify({ message: input.text, ...(input.conversationId ? { conversationId: input.conversationId } : {}), ...(input.draft ? { draft: input.draft } : {}) }),
           signal,
         });
       } catch (e) {

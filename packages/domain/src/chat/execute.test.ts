@@ -80,3 +80,24 @@ describe('capJson', () => {
     expect(capJson({ a: 1 })).toBe('{"a":1}');
   });
 });
+
+describe('runTool propose_dashboard', () => {
+  const widgets = [{ id: 'trend', type: 'trend' }, { id: 'noise', type: 'false_positive_rate' }];
+  it('returns the validated draft and a summary that says it is not saved, without needing rows', () => {
+    const r = runTool('propose_dashboard', { title: 'Noise', widgets }, { rows: [], insightsRun: null, now: new Date(0) });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.dashboard?.title).toBe('Noise');
+    expect(r.dashboard?.spec.widgets.map((w) => w.id)).toEqual(['trend', 'noise']);
+    const text = JSON.parse(r.text);
+    expect(text).toMatchObject({ proposed: true, saved: false, widgets: [{ id: 'trend', type: 'trend' }, { id: 'noise', type: 'false_positive_rate' }] });
+  });
+  it('is deterministic (no side effects)', () => {
+    const c = { rows, insightsRun: null, now: new Date(0) };
+    expect(runTool('propose_dashboard', { title: 'A', widgets }, c)).toEqual(runTool('propose_dashboard', { title: 'A', widgets }, c));
+  });
+  it('rejects an invalid proposal as invalid input with no dashboard', () => {
+    const r = runTool('propose_dashboard', { title: 'A', widgets: [{ id: 'x', type: 'nope' }] }, { rows, insightsRun: null, now: new Date(0) });
+    expect(r).toMatchObject({ ok: false, invalid: true });
+  });
+});

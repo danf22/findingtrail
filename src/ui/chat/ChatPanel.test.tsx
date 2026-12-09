@@ -3,10 +3,10 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import '../../test/setup';
-import { GUARDRAIL_ASSISTANT_BLOCKED_TEXT, STARTER_QUESTIONS, type ChatEvent } from '@findingtrail/domain';
+import { GUARDRAIL_ASSISTANT_BLOCKED_TEXT, STARTER_QUESTIONS, parseDashboardDraft, type ChatEvent } from '@findingtrail/domain';
 import { createDemoSource } from '../../data/demoSource';
 import { DataProvider } from '../../data/DataProvider';
-import type { ChatApi, ChatConversation, ChatMessage, DataSource } from '../../data/types';
+import type { ChatApi, ChatConversation, ChatMessage, DashboardsApi, DataSource } from '../../data/types';
 import { AppShell } from '../AppShell';
 import { demoRows, renderApp, sourceFromRows } from '../testUtils';
 
@@ -139,7 +139,7 @@ describe('assistant panel: conversation', () => {
     const dialog = await openPanel();
     const grid = within(dialog).getByRole('list', { name: 'Starter questions' });
     expect(within(grid).getAllByRole('button')).toHaveLength(STARTER_QUESTIONS.length);
-    expect(within(dialog).getByText('Read-only · stored 30 days · secrets masked')).toBeInTheDocument();
+    expect(within(dialog).getByText('Reads data · you save dashboards · stored 30 days')).toBeInTheDocument();
     await userEvent.click(within(grid).getByRole('button', { name: STARTER_QUESTIONS[2] }));
     expect(sendMessage.mock.calls[0][0]).toEqual({ text: STARTER_QUESTIONS[2] });
   });
@@ -345,5 +345,106 @@ describe('assistant in demo mode', () => {
     const first = await run();
     cleanup();
     expect(await run()).toBe(first);
+  });
+});
+
+describe('assistant dashboard preview', () => {
+  const draft = (() => {
+    const r = parseDashboardDraft({ title: 'Risk overview', spec: { version: 1, widgets: [{ id: 'open-kpi', type: 'kpi', metric: 'open', title: 'Open findings' }, { id: 'trend', type: 'trend' }] } });
+    if (!r.ok) throw new Error(r.message);
+    return r.draft;
+  })();
+  const proposal: Script = async (on) => {
+    on({ type: 'meta', conversationId: 'c9', quota });
+    on({ type: 'tool', name: 'propose_dashboard' });
+    on({ type: 'dashboard', draft });
+    on({ type: 'delta', text: 'Here is a draft. It is not saved yet.' });
+    on({ type: 'done', messageId: 'm9', usage: { inputTokens: 1, outputTokens: 1, toolCalls: 1 }, quota });
+  };
+  function fakeDashboards(create: DashboardsApi['create'] = vi.fn(async () => ({ id: 'd1' }) as never)): DashboardsApi {
+    return { sample: false, list: vi.fn(async () => []), create, update: vi.fn(), remove: vi.fn(), setPublished: vi.fn() };
+  }
+  function withDashboards(api: ChatApi, dashboards?: DashboardsApi) {
+    const source: DataSource = sourceFromRows(demoRows, { chat: api, ...(dashboards ? { dashboards } : { dashboards: undefined }) });
+    return (
+      <DataProvider source={source}>
+        <AppShell active="list" role="viewer"><p>page</p></AppShell>
+      </DataProvider>
+    );
+  }
+  async function ask(dialog: HTMLElement, text = 'Build a dashboard') {
+    await userEvent.type(within(dialog).getByLabelText('Ask the assistant'), `${text}{Enter}`);
+    return within(dialog).findByRole('region', { name: 'Dashboard preview: Risk overview' });
+  }
+  it('renders the live preview with real widgets and writes nothing until Save is clicked', async () => {
+    const dashboards = fakeDashboards();
+    render(withDashboards(fakeChat(proposal).api, dashboards));
+    const dialog = await openPanel();
+    const card = await ask(dialog);
+    expect(await within(card).findByText('Open findings')).toBeInTheDocument();
+    expect(within(card).getByRole('button', { name: 'Save to Metrics' })).toBeEnabled();
+    expect(dashboards.create).not.toHaveBeenCalled();
+  });
+  it('saves once with the validated draft on an explicit click and shows the saved state', async () => {
+    const dashboards = fakeDashboards();
+    render(withDashboards(fakeChat(proposal).api, dashboards));
+    const dialog = await openPanel();
+    const card = await ask(dialog);
+    await userEvent.click(within(card).getByRole('button', { name: 'Save to Metrics' }));
+    await within(card).findByText(/Saved\./);
+    expect(dashboards.create).toHaveBeenCalledTimes(1);
+    expect(dashboards.create).toHaveBeenCalledWith(draft);
+    expect(within(card).queryByRole('button', { name: 'Save to Metrics' })).toBeNull();
+    expect(within(card).getByRole('link', { name: 'Open My dashboards' })).toHaveAttribute('href', '#/metrics?board=mine');
+  });
+  it('shows the error (for example the dashboard cap) and allows another try', async () => {
+    const create = vi.fn().mockRejectedValueOnce(new Error('You reached the limit of 20 dashboards. Delete one first.')).mockResolvedValue({ id: 'd1' });
+    render(withDashboards(fakeChat(proposal).api, fakeDashboards(create)));
+    const dialog = await openPanel();
+    const card = await ask(dialog);
+    await userEvent.click(within(card).getByRole('button', { name: 'Save to Metrics' }));
+    expect(await within(card).findByRole('alert')).toHaveTextContent('You reached the limit of 20 dashboards');
+    await userEvent.click(within(card).getByRole('button', { name: 'Save to Metrics' }));
+    await within(card).findByText(/Saved\./);
+    expect(create).toHaveBeenCalledTimes(2);
+  });
+  it('Refine focuses the composer without sending, and the next message carries the draft', async () => {
+    const { api, sendMessage } = fakeChat(proposal);
+    render(withDashboards(api, fakeDashboards()));
+    const dialog = await openPanel();
+    const card = await ask(dialog);
+    expect(sendMessage.mock.calls[0][0]).toEqual({ text: 'Build a dashboard' });
+    await userEvent.click(within(card).getByRole('button', { name: 'Refine' }));
+    expect(sendMessage).toHaveBeenCalledTimes(1);
+    const box = within(dialog).getByLabelText('Ask the assistant');
+    expect(box).toHaveFocus();
+    expect(box).toHaveAttribute('placeholder', expect.stringContaining('add Wiz trend'));
+    await userEvent.type(box, 'add a trend{Enter}');
+    await waitFor(() => expect(sendMessage).toHaveBeenCalledTimes(2));
+    expect(sendMessage.mock.calls[1][0]).toEqual({ conversationId: 'c9', text: 'add a trend', draft });
+  });
+  it('hides Save when there is no dashboards API', async () => {
+    render(withDashboards(fakeChat(proposal).api));
+    const dialog = await openPanel();
+    const card = await ask(dialog);
+    expect(within(card).queryByRole('button', { name: 'Save to Metrics' })).toBeNull();
+    expect(within(card).getByRole('button', { name: 'Refine' })).toBeInTheDocument();
+  });
+  it('demo flow: proposes a sample dashboard and saves it to the in-memory API', async () => {
+    const source = createDemoSource();
+    render(
+      <DataProvider source={source}>
+        <AppShell active="list" role="viewer"><p>page</p></AppShell>
+      </DataProvider>,
+    );
+    const dialog = await openPanel();
+    await userEvent.type(within(dialog).getByLabelText('Ask the assistant'), 'Build me a dashboard{Enter}');
+    const card = await within(dialog).findByRole('region', { name: /Dashboard preview: Sample risk overview/ });
+    expect(within(card).getByText('Preview · Sample')).toBeInTheDocument();
+    await userEvent.click(within(card).getByRole('button', { name: 'Save to Metrics' }));
+    await within(card).findByText(/Saved\./);
+    const saved = await source.dashboards!.list();
+    expect(saved).toHaveLength(1);
+    expect(saved[0].title).toBe('Sample risk overview');
   });
 });

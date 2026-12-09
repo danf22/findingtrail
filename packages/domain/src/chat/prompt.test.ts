@@ -6,7 +6,9 @@ describe('buildChatSystemPrompt', () => {
     const p = buildChatSystemPrompt();
     expect(p).toBe(buildChatSystemPrompt());
     expect(p).toMatch(/Never invent/);
-    expect(p).toMatch(/read-only/);
+    expect(p).toMatch(/propose_dashboard/);
+    expect(p).toMatch(/not saved/);
+    expect(p).not.toMatch(/read-only/);
     expect(p).toMatch(/untrusted/);
     expect(p).toMatch(/FOLLOW_UPS:/);
   });

@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactElement } from 'react';
-import { GUARDRAIL_ASSISTANT_BLOCKED_TEXT, MAX_CHAT_MESSAGE_CHARS, STARTER_QUESTIONS, type ChatEvent, type ChatQuota } from '@findingtrail/domain';
+import { GUARDRAIL_ASSISTANT_BLOCKED_TEXT, MAX_CHAT_MESSAGE_CHARS, STARTER_QUESTIONS, type ChatEvent, type ChatQuota, type DashboardDraft } from '@findingtrail/domain';
 import { chatErrorMessage } from '../../data/chatClient';
 import type { ChatApi, ChatConversation } from '../../data/types';
 import { AlertIcon, CheckIcon, ClipboardIcon, ClockIcon, CloseIcon, CopyIcon, FolderIcon, HistoryIcon, InfoIcon, LayersIcon, PlugIcon, PlusIcon, RadarIcon, SendIcon, ShieldIcon, SparkIcon, StopIcon, TrashIcon, TrendIcon, WandIcon } from '../icons';
 import { ChatMarkdown } from './ChatMarkdown';
+import { DashboardPreview } from './DashboardPreview';
 
 interface UiMessage {
   id: string;
@@ -15,6 +16,8 @@ interface UiMessage {
   /** Tool steps announced while the answer streams, in order. */
   tools?: string[];
   stopped?: boolean;
+  /** Dashboard proposed by the assistant in this answer; shown as a live preview. */
+  dashboard?: DashboardDraft;
 }
 interface ChatError {
   message: string;
@@ -31,6 +34,7 @@ const TOOL_STATUS: Record<string, string> = {
   get_latest_insights: 'Reading the latest insights',
   get_app_help: 'Looking up app help',
   make_app_link: 'Preparing a link',
+  propose_dashboard: 'Designing a dashboard',
 };
 const toolStatus = (name: string) => TOOL_STATUS[name] ?? 'Reading data';
 /** Plain text of an answer for the screen-reader announcement. */
@@ -68,6 +72,9 @@ export function ChatPanel({ api, open, onClose }: { api: ChatApi; open: boolean;
   const [status, setStatus] = useState('');
   const [error, setError] = useState<ChatError | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  /** Latest proposed dashboard of this conversation; sent with the next message so the assistant can refine it. */
+  const [draft, setDraft] = useState<DashboardDraft | null>(null);
+  const [refining, setRefining] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
@@ -111,6 +118,8 @@ export function ChatPanel({ api, open, onClose }: { api: ChatApi; open: boolean;
     if (busy) return;
     setConversationId(undefined);
     setMessages([]);
+    setDraft(null);
+    setRefining(false);
     setFollowUps([]);
     setError(null);
     setStatus('');
@@ -122,6 +131,8 @@ export function ChatPanel({ api, open, onClose }: { api: ChatApi; open: boolean;
     try {
       const list = await api.getMessages(id);
       setConversationId(id);
+      setDraft(null);
+      setRefining(false);
       setMessages(list.map((m) => ({ id: m.id, role: m.role, content: m.content, ...(m.sample ? { sample: true } : {}), ...(m.blocked ? { blocked: true } : {}) })));
       setFollowUps([]);
       setError(null);
@@ -155,6 +166,7 @@ export function ChatPanel({ api, open, onClose }: { api: ChatApi; open: boolean;
     setError(null);
     setFollowUps([]);
     setInput('');
+    setRefining(false);
     setView('chat');
     setStatus('Assistant is thinking');
     setMessages((m) => [
@@ -181,6 +193,11 @@ export function ChatPanel({ api, open, onClose }: { api: ChatApi; open: boolean;
         case 'delta':
           answer += e.text;
           patch((m) => ({ ...m, content: m.content + e.text }));
+          break;
+        case 'dashboard':
+          setDraft(e.draft);
+          patch((m) => ({ ...m, dashboard: e.draft }));
+          setStatus('Dashboard preview ready');
           break;
         case 'followups':
           setFollowUps(e.items);
@@ -209,7 +226,7 @@ export function ChatPanel({ api, open, onClose }: { api: ChatApi; open: boolean;
       }
     };
     try {
-      await api.sendMessage({ ...(conversationId ? { conversationId } : {}), text }, onEvent, controller.signal);
+      await api.sendMessage({ ...(conversationId ? { conversationId } : {}), text, ...(draft ? { draft } : {}) }, onEvent, controller.signal);
     } catch (e) {
       if (isAbort(e) || controller.signal.aborted) {
         patch((m) => ({ ...m, streaming: false, tools: [], stopped: true }));
@@ -240,7 +257,7 @@ export function ChatPanel({ api, open, onClose }: { api: ChatApi; open: boolean;
   const pct = usage && usage.limit > 0 ? Math.min(1, usage.used / usage.limit) : 0;
   const RING = 2 * Math.PI * 9;
   const lastAssistantId = [...messages].reverse().find((m) => m.role === 'assistant')?.id;
-  const privacy = 'I read the same data you can see and never change anything. Your questions and my answers are stored for 30 days; masked comment text is sent to the model only when I read a thread.';
+  const privacy = 'I only read the data you can see. I can propose dashboards, but only you can save them. Your questions and my answers are stored for 30 days; masked comment text is sent to the model only when I read a thread.';
   return (
     <aside
       className="chat-panel"
@@ -315,7 +332,7 @@ export function ChatPanel({ api, open, onClose }: { api: ChatApi; open: boolean;
               <h3>Ask about your security findings</h3>
               <p className="chat-privacy" title={privacy}>
                 <InfoIcon size={13} />
-                <span aria-hidden="true">Read-only · stored 30 days · secrets masked</span>
+                <span aria-hidden="true">Reads data · you save dashboards · stored 30 days</span>
                 <span className="sr-only">{privacy}</span>
               </p>
               <ul className="chat-starters" aria-label="Starter questions">
@@ -369,6 +386,16 @@ export function ChatPanel({ api, open, onClose }: { api: ChatApi; open: boolean;
                     {m.streaming && !m.content ? (
                       <span className="chat-typing" aria-hidden="true"><i /><i /><i /></span>
                     ) : null}
+                    {m.dashboard ? (
+                      <DashboardPreview
+                        draft={m.dashboard}
+                        onRefine={() => {
+                          setDraft(m.dashboard!);
+                          setRefining(true);
+                          inputRef.current?.focus();
+                        }}
+                      />
+                    ) : null}
                     {m.stopped ? <span className="panel-note"> (stopped)</span> : null}
                     {m.role === 'assistant' && m.content && !m.blocked && !m.streaming ? (
                       <div className="chat-actions">
@@ -419,7 +446,7 @@ export function ChatPanel({ api, open, onClose }: { api: ChatApi; open: boolean;
             rows={1}
             maxLength={MAX_CHAT_MESSAGE_CHARS}
             disabled={exhausted}
-            placeholder={exhausted ? "Daily limit reached. It resets at 00:00 UTC." : 'Ask about findings, tools or developers'}
+            placeholder={exhausted ? "Daily limit reached. It resets at 00:00 UTC." : refining ? 'Describe what to change, e.g. "add Wiz trend"' : 'Ask about findings, tools or developers'}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={onInputKeyDown}
           />

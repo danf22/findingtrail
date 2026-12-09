@@ -200,6 +200,31 @@ describe('chat handler: streaming', () => {
     expect(r.events.map((e) => e.type)).toEqual(['meta', 'tool', 'delta', 'done']);
     expect(r.events.at(-1)).toMatchObject({ usage: { toolCalls: 1, inputTokens: 200 } });
   });
+  it('streams a dashboard event from propose_dashboard, stores nothing but the text and the answer', async () => {
+    const s = setup({ steps: [{ tools: [{ name: 'propose_dashboard', input: { title: 'Risk', widgets: [{ id: 'trend', type: 'trend' }] } }] }, { text: 'Preview ready.' }] });
+    const r = await s.call();
+    expect(r.events.map((e) => e.type)).toEqual(['meta', 'tool', 'dashboard', 'delta', 'done']);
+    expect(JSON.stringify(s.mem.messages)).not.toContain('"widgets"');
+  });
+  it('passes a draft to the model inside the guarded block and does not store it', async () => {
+    const draft = { title: 'Old board', spec: { version: 1, widgets: [{ id: 'trend', type: 'trend', weeks: 12, filters: {} }] } };
+    const s = setup();
+    const r = await s.call({ body: { message: 'add a kpi', draft } });
+    expect(r.events.at(-1)).toMatchObject({ type: 'done' });
+    const guarded = s.requests[0].messages.at(-1)!.content.find((b) => 'guardContent' in b) as { guardContent: { text: { text: string } } };
+    expect(guarded.guardContent.text.text).toContain('add a kpi');
+    expect(guarded.guardContent.text.text).toContain('Current dashboard draft the user wants to change:');
+    expect(guarded.guardContent.text.text).toContain('"Old board"');
+    expect(s.mem.messages.find((m) => m.role === 'user')!.content).toBe('add a kpi');
+    expect([...s.mem.convs.values()][0].title).toBe('add a kpi');
+  });
+  it('400 for an invalid draft', async () => {
+    for (const draft of [{ title: 'x', spec: { version: 1, widgets: [{ id: 'a', type: 'sql' }] } }, 'nope', { title: '', spec: { version: 1, widgets: [] } }]) {
+      const s = setup();
+      expect((await s.call({ body: { message: 'hi', draft } })).meta.statusCode).toBe(400);
+      expect(s.requests).toHaveLength(0);
+    }
+  });
   it('releases the reserved message and emits an error event when the model fails', async () => {
     const cases: [AiError, string][] = [
       [new AiError('access_denied'), 'model_access_denied'],

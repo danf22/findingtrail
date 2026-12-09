@@ -109,6 +109,8 @@ export interface ChatMessage {
 export interface ChatSendInput {
   conversationId?: string;
   text: string;
+  /** The dashboard draft the user is refining; sent so the assistant can change it. */
+  draft?: DashboardDraft;
 }
 /** Chat assistant for any signed-in user. Rows are read under RLS; sending streams NDJSON events from the chat Lambda. */
 export interface ChatApi {

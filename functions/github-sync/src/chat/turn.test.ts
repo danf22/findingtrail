@@ -273,6 +273,40 @@ describe('runChatTurn guardrail', () => {
   });
 });
 
+describe('runChatTurn propose_dashboard', () => {
+  const proposal: Step = { tools: [{ name: 'propose_dashboard', input: { title: 'Risk', widgets: [{ id: 'trend', type: 'trend' }] } }] };
+  it('emits a dashboard event after the guardrail passes and performs no write', async () => {
+    const { result, events } = run([proposal, { text: 'Preview ready.' }]);
+    await result;
+    expect(events.map((e) => e.type)).toEqual(['tool', 'dashboard', 'delta']);
+    expect(events[1]).toMatchObject({ type: 'dashboard', draft: { title: 'Risk' } });
+  });
+  it('emits the dashboard when the result was only masked', async () => {
+    const g = fakeGuard(() => ({ action: 'masked', text: 'MASKED' }));
+    const { result, events } = run([proposal, { text: 'ok' }], { guard: g.guard });
+    await result;
+    expect(events.some((e) => e.type === 'dashboard')).toBe(true);
+  });
+  it('emits no dashboard when the guardrail blocks the tool result', async () => {
+    const g = fakeGuard(() => ({ action: 'blocked', policies: ['sensitive_information'] }));
+    const { result, events } = run([proposal, { text: 'ok' }], { guard: g.guard });
+    await result;
+    expect(events.some((e) => e.type === 'dashboard')).toBe(false);
+  });
+  it('returns an invalid proposal to the model as an error and lets it retry', async () => {
+    const bad: Step = { tools: [{ name: 'propose_dashboard', input: { title: 'Risk', widgets: [{ id: 'x', type: 'sql' }] } }] };
+    const { result, requests, events } = run([bad, proposal, { text: 'Done.' }]);
+    expect((await result).text).toBe('Done.');
+    expect(toolResultsOf(requests[1].messages.at(-1)!)[0].status).toBe('error');
+    expect(events.filter((e) => e.type === 'dashboard')).toHaveLength(1);
+  });
+  it('keeps the loop bounds', async () => {
+    const { result, requests } = run([proposal], { repeatLast: true });
+    const r = await result;
+    expect(r.bounded).toBe(true);
+    expect(requests).toHaveLength(MAX_ITERATIONS + 1);
+  });
+});
 describe('createDeltaFilter', () => {
   const collect = (chunks: string[]) => {
     const out: string[] = [];

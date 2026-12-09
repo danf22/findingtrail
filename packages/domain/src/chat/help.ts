@@ -10,6 +10,7 @@ export const APP_HELP_TOPICS = [
   'export',
   'theme',
   'assistant',
+  'dashboards',
 ] as const;
 export type AppHelpTopic = (typeof APP_HELP_TOPICS)[number];
 
@@ -25,7 +26,7 @@ export interface AppRoute {
 /** Navigation map of the app (hash router). Keep in sync with `src/ui/router.ts`. */
 export const APP_ROUTES: readonly AppRoute[] = [
   { path: '/', label: 'Threads', access: 'everyone', purpose: 'Explorer: every review thread opened by a scanner, with filters, search and CSV export.' },
-  { path: '/metrics', label: 'Metrics', access: 'everyone', purpose: 'Dashboard: reply and resolution rates, median times, distributions by severity, tool and repo, weekly trend, backlog and merged-with-open-finding lists.' },
+  { path: '/metrics', label: 'Metrics', access: 'everyone', purpose: 'Dashboards: the built-in one (reply and resolution rates, median times, distributions, weekly trend, backlog, merged-with-open-finding lists) plus My dashboards and Shared dashboards the assistant can draft.' },
   { path: '/insights', label: 'Insights', access: 'everyone', purpose: 'AI-written diagnosis per scanner tool, with numbers computed by the server. Admins generate it.' },
   { path: '/developers', label: 'Developers', access: 'everyone', purpose: 'Per engineer: open findings by severity, oldest open age, median first reply and median resolution.' },
   { path: '/thread/:id', label: 'Thread detail', access: 'everyone', purpose: 'One finding with its comments and a link to GitHub.' },
@@ -43,7 +44,7 @@ export const APP_HELP: Record<AppHelpTopic, { title: string; text: string }> = {
   },
   metrics: {
     title: 'Metrics',
-    text: 'The Metrics page shows the share of findings with a developer reply, the share resolved, median time to first reply and to resolution, distributions by severity, tool and repo, a weekly trend, the oldest open findings without a reply, and open findings in merged PRs. Clicking a number opens the matching threads.',
+    text: 'The Metrics page shows the share of findings with a developer reply, the share resolved, median time to first reply and to resolution, distributions by severity, tool and repo, a weekly trend, the oldest open findings without a reply, and open findings in merged PRs. Clicking a number opens the matching threads. The tabs My dashboards and Shared hold custom dashboards.',
   },
   insights: {
     title: 'Insights',
@@ -75,7 +76,11 @@ export const APP_HELP: Record<AppHelpTopic, { title: string; text: string }> = {
   },
   assistant: {
     title: 'Assistant',
-    text: 'The assistant answers questions about the data and the app. It reads the same data you can see, never changes anything, and has a daily message limit per user. Conversations are kept for 30 days.',
+    text: 'The assistant answers questions about the data and the app. It reads the same data you can see, never changes data, can propose dashboards that you save yourself, and has a daily message limit per user. Conversations are kept for 30 days.',
+  },
+  dashboards: {
+    title: 'Custom dashboards',
+    text: 'Ask the assistant to build a dashboard (for example "a dashboard of open critical findings by repo"). It shows a live preview in the chat; nothing is saved until you click Save to Metrics. Saved dashboards appear in Metrics under My dashboards, where you can rename, reorder, duplicate or delete them. Shared shows dashboards published by admins; only admins can publish. Limits: 20 dashboards per user and 12 widgets per dashboard.',
   },
 };
 

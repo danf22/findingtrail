@@ -1,3 +1,5 @@
+import type { DashboardDraft } from '../dashboards/spec';
+
 export type ChatRole = 'user' | 'assistant';
 
 export const CHAT_TOOL_NAMES = [
@@ -9,6 +11,7 @@ export const CHAT_TOOL_NAMES = [
   'get_latest_insights',
   'get_app_help',
   'make_app_link',
+  'propose_dashboard',
 ] as const;
 export type ChatToolName = (typeof CHAT_TOOL_NAMES)[number];
 export const isChatToolName = (v: unknown): v is ChatToolName => typeof v === 'string' && (CHAT_TOOL_NAMES as readonly string[]).includes(v);
@@ -32,7 +35,7 @@ export interface ChatUsage {
 
 /**
  * One event per line of the NDJSON body of `POST /chat/message`.
- * Order: `meta`, then any number of `tool` and `delta`, then `followups` (optional) and `done`; or `error` at any point.
+ * Order: `meta`, then any number of `tool` and `delta` (a `dashboard` proposal may follow a `tool` event, only after the guardrail passed the tool result), then `followups` (optional) and `done`; or `error` at any point.
  * `blocked` is terminal like `done`: the guardrail stopped the turn, the friendly assistant message is stored under `messageId`
  * and the quota use is kept.
  */
@@ -40,6 +43,7 @@ export type ChatEvent =
   | { type: 'meta'; conversationId: string; quota: ChatQuota }
   | { type: 'tool'; name: string }
   | { type: 'delta'; text: string }
+  | { type: 'dashboard'; draft: DashboardDraft }
   | { type: 'followups'; items: string[] }
   | { type: 'done'; messageId: string; usage: ChatUsage; quota: ChatQuota }
   | { type: 'blocked'; messageId: string; direction: 'input' | 'output'; quota: ChatQuota }

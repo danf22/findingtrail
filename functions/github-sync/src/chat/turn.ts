@@ -6,6 +6,7 @@ import {
   GUARDRAIL_TOOL_WITHHELD_TEXT,
   isChatToolName,
   type ChatErrorCode,
+  type DashboardDraft,
   type GuardrailPolicy,
   type GuardrailStats,
   type ToolOutcome,
@@ -64,7 +65,7 @@ export interface TurnInput {
   now(): number;
 }
 
-export type TurnEmit = (event: { type: 'tool'; name: string } | { type: 'delta'; text: string }) => void;
+export type TurnEmit = (event: { type: 'tool'; name: string } | { type: 'delta'; text: string } | { type: 'dashboard'; draft: DashboardDraft }) => void;
 
 export interface TurnResult {
   /** Everything that was streamed, including the FOLLOW_UPS line. */
@@ -249,6 +250,8 @@ export async function runChatTurn(input: TurnInput, emit: TurnEmit): Promise<Tur
           guardrail.toolResultsWithheld++;
           addPolicies(guardrail, verdict.policies);
         }
+        // Only after the guardrail passed (or masked) the result; a withheld result never reaches the user.
+        if (outcome.dashboard && verdict.action !== 'blocked') emit({ type: 'dashboard', draft: outcome.dashboard });
       }
       results.push({ toolResult: { toolUseId: tu.id, content: [{ text: resultText }], status } });
       if (consecutiveInvalid >= MAX_CONSECUTIVE_INVALID) throw new TurnError('invalid_tool_use');

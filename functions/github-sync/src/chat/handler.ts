@@ -6,12 +6,14 @@ import {
   hasGuardrailActivity,
   MAX_CHAT_MESSAGE_CHARS,
   maskSecrets,
+  parseDashboardDraft,
   parseFollowUps,
   runTool,
   type ChatErrorBody,
   type ChatErrorCode,
   type ChatEvent,
   type ChatInsightsRun,
+  type DashboardDraft,
   type InsightsReport,
   type ThreadRow,
 } from '@findingtrail/domain';
@@ -66,17 +68,27 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const NDJSON = { 'content-type': 'application/x-ndjson; charset=utf-8', 'cache-control': 'no-store' };
 const JSON_HEADERS = { 'content-type': 'application/json', 'cache-control': 'no-store' };
 
-function readBody(event: ChatEvent_): { message: string; conversationId: string | null } | null {
+const DRAFT_LABEL = 'Current dashboard draft the user wants to change:';
+/** The user's text plus, when refining, the draft as compact JSON. Both go through the guardrail; only the text is stored. */
+const withDraft = (message: string, draft: DashboardDraft | null) => (draft ? `${message}\n\n${DRAFT_LABEL}\n${JSON.stringify(draft)}` : message);
+
+function readBody(event: ChatEvent_): { message: string; conversationId: string | null; draft: DashboardDraft | null } | null {
   try {
     const raw = Buffer.from(event.body ?? '', event.isBase64Encoded ? 'base64' : 'utf8').toString('utf8');
     const v = JSON.parse(raw) as unknown;
     if (typeof v !== 'object' || v === null || Array.isArray(v)) return null;
-    const { message, conversationId } = v as Record<string, unknown>;
+    const { message, conversationId, draft } = v as Record<string, unknown>;
     if (typeof message !== 'string') return null;
     const text = message.trim();
     if (text.length < 1 || text.length > MAX_CHAT_MESSAGE_CHARS) return null;
     if (conversationId !== undefined && conversationId !== null && (typeof conversationId !== 'string' || !UUID.test(conversationId))) return null;
-    return { message: text, conversationId: (conversationId as string | null | undefined) ?? null };
+    let parsedDraft: DashboardDraft | null = null;
+    if (draft !== undefined && draft !== null) {
+      const d = parseDashboardDraft(draft);
+      if (!d.ok) return null;
+      parsedDraft = d.draft;
+    }
+    return { message: text, conversationId: (conversationId as string | null | undefined) ?? null, draft: parsedDraft };
   } catch {
     return null;
   }
@@ -154,7 +166,7 @@ export function createChatHandler(deps: ChatDeps) {
             runTool: (name, input) => runTool(name, input, { rows: data.rows, insightsRun: data.insightsRun, now }),
             history,
             contextLine: `Today (UTC): ${now.toISOString().slice(0, 10)}`,
-            userMessage: body.message,
+            userMessage: withDraft(body.message, body.draft),
             guard: deps.guard,
             deadline,
             now: deps.now,

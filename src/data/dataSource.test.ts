@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { NON_FINDING_TYPES, generateDemoDataset } from '@findingtrail/domain';
+import { NON_FINDING_TYPES, generateDemoDataset, type ChatEvent } from '@findingtrail/domain';
 import { createDataSource } from './createDataSource';
 import { createDemoSource } from './demoSource';
 import { createBackendSource } from './postgrestSource';
@@ -426,6 +426,25 @@ describe('chat API (backend source)', () => {
     expect(url).toBe('https://chat.example/chat/message');
     expect(init.headers).toMatchObject({ authorization: 'Bearer tok' });
     expect(JSON.parse(init.body as string)).toEqual({ message: 'hi' });
+  });
+  it('re-validates dashboard events and sends the draft with the next message', async () => {
+    const { source } = make();
+    const good = { title: 'Risk', spec: { version: 1, widgets: [{ id: 'trend', type: 'trend', weeks: 12, filters: {} }] } };
+    const bad = { title: 'Bad', spec: { version: 1, widgets: [{ id: 'x', type: 'sql' }] } };
+    const text = sse([
+      { type: 'meta', conversationId: 'c1', quota: { used: 1, limit: 30 } },
+      { type: 'dashboard', draft: bad },
+      { type: 'dashboard', draft: good },
+      { type: 'done', messageId: 'm2', usage: { inputTokens: 1, outputTokens: 2, toolCalls: 1 }, quota: { used: 1, limit: 30 } },
+    ]);
+    const fetchMock = vi.fn(async () => new Response(body(text), { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+    const events: ChatEvent[] = [];
+    await source.chat!.sendMessage({ text: 'add a kpi', draft: good as never }, (e) => events.push(e));
+    expect(events.map((e) => e.type)).toEqual(['meta', 'dashboard', 'done']);
+    expect(events[1]).toMatchObject({ type: 'dashboard', draft: { title: 'Risk' } });
+    const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(JSON.parse(init.body as string)).toEqual({ message: 'add a kpi', draft: good });
   });
   it('treats blocked as terminal and drops invalid blocked events', async () => {
     const { source } = make();

@@ -1,4 +1,5 @@
 import { buildDevTracking, buildToolAggregates, sortDevTracking } from '../ai/aggregates';
+import type { DashboardDraft } from '../dashboards/spec';
 import type { InsightsReport } from '../ai/types';
 import { maskSecrets } from '../masking';
 import { aggregateSnapshots } from '../metrics/aggregate';
@@ -26,7 +27,7 @@ export interface ToolContext {
 }
 
 /** `invalid` is true when the model's arguments were rejected (as opposed to a valid call that found nothing). */
-export type ToolOutcome = { ok: true; text: string } | { ok: false; message: string; invalid: boolean };
+export type ToolOutcome = { ok: true; text: string; dashboard?: DashboardDraft } | { ok: false; message: string; invalid: boolean };
 
 const SEVERITY_RANK: Record<string, number> = { critical: 0, high: 1, medium: 2, low: 3, info: 4, unknown: 5 };
 const hours = (ms: number | null): number | null => (ms === null ? null : Math.round(ms / 360_000) / 10);
@@ -235,6 +236,18 @@ export function runTool(name: string, raw: unknown, ctx: ToolContext): ToolOutco
       return { ok: true, text: capJson(latestInsights(ctx)) };
     case 'get_app_help':
       return { ok: true, text: capJson({ ...APP_HELP[i.topic], routes: i.topic === 'overview' ? APP_ROUTES : undefined }) };
+    case 'propose_dashboard':
+      return {
+        ok: true,
+        text: capJson({
+          proposed: true,
+          saved: false,
+          title: i.draft.title,
+          widgets: i.draft.spec.widgets.map((w) => ({ id: w.id, type: w.type })),
+          note: 'A live preview with Save and Refine buttons is shown to the user. Tell the user it is not saved until they click Save to Metrics.',
+        }),
+        dashboard: i.draft,
+      };
     case 'make_app_link':
       return { ok: true, text: capJson({ href: appLink(i.page, i.filters, i.threadId) }) };
   }

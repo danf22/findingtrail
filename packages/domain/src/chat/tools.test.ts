@@ -50,3 +50,28 @@ describe('parseToolInput', () => {
     expect(parseToolInput('make_app_link', { page: 'evil' }).ok).toBe(false);
   });
 });
+
+describe('propose_dashboard', () => {
+  const widgets = [{ id: 'open-crit', type: 'kpi', metric: 'open', filters: { severity: 'critical' } }, { id: 'trend', type: 'trend', weeks: 8 }];
+  it('is the last tool and its schema is built lazily from the dashboard module', () => {
+    const last = CHAT_TOOL_SPECS[CHAT_TOOL_SPECS.length - 1].toolSpec;
+    expect(last.name).toBe('propose_dashboard');
+    expect(last.inputSchema.json).toMatchObject({ type: 'object', required: ['title', 'widgets'], additionalProperties: false });
+    expect(JSON.stringify(CHAT_TOOL_SPECS)).toContain('"widgets"');
+  });
+  it('accepts a valid proposal', () => {
+    const r = parseToolInput('propose_dashboard', { title: 'Risk', widgets });
+    expect(r.ok && r.input.name === 'propose_dashboard' && r.input.draft.spec.widgets).toHaveLength(2);
+  });
+  it.each([
+    ['unknown widget type', { title: 'x', widgets: [{ id: 'a', type: 'sql' }] }],
+    ['unknown option', { title: 'x', widgets: [{ id: 'a', type: 'trend', limit: 3 }] }],
+    ['bad filters', { title: 'x', widgets: [{ id: 'a', type: 'kpi', metric: 'open', filters: { severity: 'urgent' } }] }],
+    ['13 widgets', { title: 'x', widgets: Array.from({ length: 13 }, (_, i) => ({ id: `w${i}`, type: 'backlog_age' })) }],
+    ['extra top-level field', { title: 'x', widgets, query: 'select 1' }],
+  ])('rejects %s with a short message', (_n, input) => {
+    const r = parseToolInput('propose_dashboard', input);
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.message.length).toBeLessThan(200);
+  });
+});

@@ -37,3 +37,23 @@ describe('demoChatReply', () => {
     expect(r.answer).toContain('sample mode');
   });
 });
+
+describe('demoChatReply dashboards', () => {
+  it('proposes a deterministic sample dashboard', () => {
+    const r = demoChatReply('Build me a dashboard of open critical findings', rows, now);
+    expect(r.tools).toContain('propose_dashboard');
+    expect(r.dashboard?.spec.widgets.map((w) => w.type)).toEqual(['kpi', 'trend', 'false_positive_rate', 'backlog_age']);
+    expect(r.answer).toMatch(/not saved/);
+    expect(demoChatReply('Build me a dashboard of open critical findings', rows, now)).toEqual(r);
+  });
+  it('refines the previous draft deterministically', () => {
+    const first = demoChatReply('make a dashboard', rows, now).dashboard!;
+    const noTable = demoChatReply('remove the table', rows, now, first).dashboard!;
+    expect(noTable.spec.widgets.map((w) => w.type)).toEqual(['kpi', 'trend', 'false_positive_rate']);
+    const withTrend = demoChatReply('add a weekly trend', rows, now, { ...first, spec: { ...first.spec, widgets: first.spec.widgets.filter((w) => w.type !== 'trend') } }).dashboard!;
+    expect(withTrend.spec.widgets.map((w) => w.type)).toContain('trend');
+  });
+  it('does not propose a dashboard for other questions', () => {
+    expect(demoChatReply('Which repositories carry the most open risk?', rows, now).dashboard).toBeUndefined();
+  });
+});
