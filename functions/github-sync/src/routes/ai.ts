@@ -13,6 +13,7 @@ function failureStatus(code: string | null): number {
   if (code === 'model_access_denied') return 424;
   if (code === 'throttled') return 429;
   if (code === 'no_data') return 400;
+  if (code === 'guardrail_intervened') return 422;
   return 502;
 }
 const unavailable = () => reply(503, { error: 'ai_unavailable' });
@@ -83,4 +84,9 @@ export async function aiScheduled(ctx: Ctx, deadline: number): Promise<Reply> {
   if (deadline - ctx.now() < DEADLINE_MARGIN_MS) return reply(200, { classify: classify.status, insights: 'skipped' });
   const insights = await runInsights(ctx, ctx.bedrock, { ...opts, filters: {} });
   return reply(200, { classify: classify.status, insights: insights.status });
+}
+/** GET /ai/guardrail (admin). Read-only: which guardrail the model calls go through. No secrets. */
+export function aiGuardrail(ctx: Ctx): Reply {
+  const g = ctx.guardrail;
+  return reply(200, { configured: Boolean(g), id: g?.id ?? null, version: g?.version ?? null, tier: 'CLASSIC' });
 }

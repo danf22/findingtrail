@@ -2,15 +2,18 @@ import {
   applyFilters,
   buildDevTracking,
   buildInsightsPrompt,
+  addPolicies,
   buildToolAggregates,
   effectiveMaxTokens,
+  emptyGuardrailStats,
+  hasGuardrailActivity,
   ERGO_INSIGHTS_MIN_TOKENS,
   parseInsightsOutput,
   type InsightsReport,
   type ThreadFilters,
 } from '@findingtrail/domain';
 import type { Ctx } from '../context';
-import { isAiError, type BedrockInvoker } from './bedrock';
+import { isAiError, isGuardrailBlocked, type BedrockInvoker } from './bedrock';
 import type { RunOptions } from './classify';
 import { loadConfig, loadRows } from './load';
 import { errorCodeOf, finishRun, startRun, type RunStatus } from './runs';
@@ -35,8 +38,10 @@ export async function runInsights(ctx: Ctx, bedrock: BedrockInvoker, opts: RunOp
   let inputTokens = 0;
   let outputTokens = 0;
   let latencyMs = 0;
+  const guardrail = emptyGuardrailStats();
+  const stats = () => (hasGuardrailActivity(guardrail) ? { guardrail } : null);
   const fail = async (errorCode: string): Promise<InsightsOutcome> => {
-    await finishRun(ctx, runId, run, { status: 'failed', inputTokens, outputTokens, latencyMs, errorCode });
+    await finishRun(ctx, runId, run, { status: 'failed', inputTokens, outputTokens, latencyMs, errorCode, stats: stats() });
     return { runId, status: 'failed', errorCode, report: null };
   };
   try {
@@ -49,22 +54,30 @@ export async function runInsights(ctx: Ctx, bedrock: BedrockInvoker, opts: RunOp
     const prompt = buildInsightsPrompt(scoped, aggregates, dev);
     const allowed = { tools: prompt.tools, logins: prompt.logins };
     const maxTokens = effectiveMaxTokens(config.modelId, config.maxTokens, ERGO_INSIGHTS_MIN_TOKENS);
-    for (const user of [prompt.user, prompt.user + REPAIR]) {
-      const system = user === prompt.user ? prompt.system : prompt.system + REPAIR;
+    for (const repair of [false, true]) {
+      const system = repair ? prompt.system + REPAIR : prompt.system;
       let res;
       try {
-        res = await bedrock.invokeModel({ modelId: config.modelId, system, user, maxTokens, reasoningEffort: 'low' });
+        res = await bedrock.invokeModel({ modelId: config.modelId, system, ...(repair ? { instructions: REPAIR.trim() } : {}), user: prompt.user, maxTokens, reasoningEffort: 'low' });
       } catch (e) {
+        if (isGuardrailBlocked(e)) {
+          // No repair call and the blocked text is never parsed.
+          if (e.direction === 'input') guardrail.blockedInput++;
+          else guardrail.blockedOutput++;
+          addPolicies(guardrail, e.policies);
+          return await fail(errorCodeOf(e));
+        }
         if (!isAiError(e)) throw e;
         return await fail(errorCodeOf(e));
       }
+      if (res.guardrail?.masked) guardrail.masked++;
       inputTokens += res.inputTokens;
       outputTokens += res.outputTokens;
       latencyMs += res.latencyMs;
       const parsed = res.stopReason === 'max_tokens' ? null : parseInsightsOutput(res.text, allowed);
       if (parsed) {
         const report: InsightsReport = { ...parsed, metrics: aggregates };
-        await finishRun(ctx, runId, run, { status: 'succeeded', inputTokens, outputTokens, latencyMs, report });
+        await finishRun(ctx, runId, run, { status: 'succeeded', inputTokens, outputTokens, latencyMs, report, stats: stats() });
         return { runId, status: 'succeeded', errorCode: null, report };
       }
     }

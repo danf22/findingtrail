@@ -1,14 +1,18 @@
 import { createHash } from 'node:crypto';
 import {
   buildClassifyPrompt,
+  addPolicies,
   devReplyText,
   effectiveMaxTokens,
+  emptyGuardrailStats,
+  hasGuardrailActivity,
   parseClassificationOutput,
+  type GuardrailStats,
   type ThreadRow,
 } from '@findingtrail/domain';
 import type { Ctx } from '../context';
 import { ok, upsertBatches } from '../sync/db';
-import { isAiError, type BedrockInvoker } from './bedrock';
+import { isAiError, isGuardrailBlocked, type BedrockInvoker } from './bedrock';
 import { loadConfig, loadRows } from './load';
 import { errorCodeOf, finishRun, startRun, type RunStatus } from './runs';
 export const CLASSIFY_BATCH = 15;
@@ -20,7 +24,7 @@ export interface ClassifyOutcome {
   runId: string;
   status: Exclude<RunStatus, 'running'>;
   errorCode: string | null;
-  stats: { classified: number; skipped: number; remaining: number };
+  stats: { classified: number; skipped: number; remaining: number; guardrail?: GuardrailStats };
 }
 export interface RunOptions {
   trigger: 'manual' | 'schedule';
@@ -39,7 +43,8 @@ export async function runClassify(ctx: Ctx, bedrock: BedrockInvoker, opts: RunOp
   let inputTokens = 0;
   let outputTokens = 0;
   let latencyMs = 0;
-  const stats = { classified: 0, skipped: 0, remaining: 0 };
+  const stats: ClassifyOutcome['stats'] = { classified: 0, skipped: 0, remaining: 0 };
+  const guardrail = emptyGuardrailStats();
   try {
     const { rows, stored } = await loadRows(ctx, config);
     const candidates: { row: ThreadRow; hash: string }[] = [];
@@ -69,10 +74,21 @@ export async function runClassify(ctx: Ctx, bedrock: BedrockInvoker, opts: RunOp
       try {
         res = await bedrock.invokeModel({ modelId: config.modelId, system: prompt.system, user: prompt.user, maxTokens, reasoningEffort: 'low' });
       } catch (e) {
+        if (isGuardrailBlocked(e)) {
+          // Not retried and nothing parsed: these threads are looked at again on the next run.
+          if (e.direction === 'input') guardrail.blockedInput++;
+          else guardrail.blockedOutput++;
+          addPolicies(guardrail, e.policies);
+          stats.skipped += prompt.ids.length;
+          done += prompt.ids.length;
+          errorCode ??= errorCodeOf(e);
+          continue;
+        }
         if (!isAiError(e)) throw e;
         errorCode = errorCodeOf(e);
         break;
       }
+      if (res.guardrail?.masked) guardrail.masked++;
       inputTokens += res.inputTokens;
       outputTokens += res.outputTokens;
       latencyMs += res.latencyMs;
@@ -95,6 +111,7 @@ export async function runClassify(ctx: Ctx, bedrock: BedrockInvoker, opts: RunOp
       stats.skipped += prompt.ids.length - upserts.length;
       done += prompt.ids.length;
     }
+    if (hasGuardrailActivity(guardrail)) stats.guardrail = guardrail;
     stats.remaining = candidates.length - stats.classified - stats.skipped;
     const status = errorCode && stats.classified === 0 ? 'failed' : stats.remaining > 0 || errorCode ? 'partial' : 'succeeded';
     await finishRun(ctx, runId, run, { status, inputTokens, outputTokens, latencyMs, errorCode, stats });

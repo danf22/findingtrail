@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { parseGuardrailStats } from '@findingtrail/domain';
 import type { Ctx } from '../context';
 import { ok } from '../sync/db';
 import { isAiError, type AiError } from './bedrock';
@@ -31,6 +32,8 @@ export function errorCodeOf(e: unknown): string {
       return 'throttled';
     case 'invalid_output':
       return 'invalid_model_output';
+    case 'guardrail_intervened':
+      return 'guardrail_intervened';
     default:
       return 'model_error';
   }
@@ -68,6 +71,7 @@ export async function finishRun(ctx: Ctx, id: string, run: RunStart, fin: RunFin
       })
       .eq('id', id),
   );
+  const guardrail = parseGuardrailStats(fin.stats?.guardrail);
   ctx.log({
     event: 'ai_run',
     kind: run.kind,
@@ -76,6 +80,8 @@ export async function finishRun(ctx: Ctx, id: string, run: RunStart, fin: RunFin
     inputTokens: fin.inputTokens ?? 0,
     outputTokens: fin.outputTokens ?? 0,
     ms: fin.latencyMs ?? 0,
+    // Counts only, never text.
+    ...(guardrail ? { guardrailBlockedInput: guardrail.blockedInput, guardrailBlockedOutput: guardrail.blockedOutput, guardrailMasked: guardrail.masked } : {}),
   });
 }
 export async function hasRecentRunning(ctx: Ctx, kind: RunKind): Promise<boolean> {

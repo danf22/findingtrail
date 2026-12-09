@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { awsError, aiSeed, COMMENT_TEXT, fakeModel, invokerFor, NOW, SECRET, type FakeModel } from '../testing/aiFixtures';
+import { GUARDRAIL_BLOCKED_INPUT_MESSAGE } from '@findingtrail/domain';
+import { awsError, aiSeed, COMMENT_TEXT, fakeModel, fakeResponses, intervened, invokerFor, NOW, SECRET, userText, type FakeModel } from '../testing/aiFixtures';
 import { createHandler, type Deps } from '../handler';
 import { fakeDb } from '../testing/fakeDb';
 import { keys } from '../testing/fakeGithub';
 const jwtFor = (sub: string) => `h.${Buffer.from(JSON.stringify({ sub })).toString('base64url')}.s`;
 const insightsJson = JSON.stringify({ summary: 'ok', tools: [], comparison: { ranking: [], notes: '' }, recommendations: ['r'], developers: [] });
-function setup(opts: { model?: FakeModel | null; seed?: ReturnType<typeof aiSeed>; whoami?: unknown } = {}) {
+function setup(opts: { guardrail?: { id: string; version: string } | null; model?: FakeModel | null; seed?: ReturnType<typeof aiSeed>; whoami?: unknown } = {}) {
   const backend = fakeDb(opts.seed ?? aiSeed());
   const user = fakeDb({}, { whoami: opts.whoami });
   const logs: Record<string, unknown>[] = [];
@@ -19,6 +20,7 @@ function setup(opts: { model?: FakeModel | null; seed?: ReturnType<typeof aiSeed
     }) as unknown as typeof fetch,
     appSlug: 'app',
     bedrock: model ? invokerFor(model) : undefined,
+    guardrail: opts.guardrail === undefined ? { id: 'gr-test', version: '1' } : opts.guardrail,
     now: () => NOW,
     log: (e) => logs.push(e),
   };
@@ -89,7 +91,7 @@ describe('AI routes', () => {
   it('classify: 200 with stats, partial included', async () => {
     const s = setup({
       model: fakeModel((r) => {
-        const data = JSON.parse(r.messages[0].content[0].text.split('\n')[1]) as { threads: { id: string }[] };
+        const data = JSON.parse(userText(r).split('\n')[1]) as { threads: { id: string }[] };
         return JSON.stringify({ classifications: data.threads.map((t) => ({ id: t.id, label: 'fixed', confidence: 1 })) });
       }),
     });
@@ -116,6 +118,46 @@ describe('AI routes', () => {
     });
   });
 });
+describe('guardrail', () => {
+  it('test: a blocked call answers 422 and stores the error code, with one send', async () => {
+    const s = setup({ model: fakeResponses(() => intervened(GUARDRAIL_BLOCKED_INPUT_MESSAGE)) });
+    const r = await call(s.handler, '/ai/test', jwtFor('u1'), {});
+    expect([r.statusCode, parse(r)]).toEqual([422, { error: 'guardrail_intervened' }]);
+    expect(s.model!.requests).toHaveLength(1);
+    expect(s.backend.rows('ai_runs')[0]).toMatchObject({ kind: 'test', status: 'failed', error_code: 'guardrail_intervened' });
+    expect(JSON.stringify(r)).not.toContain(GUARDRAIL_BLOCKED_INPUT_MESSAGE);
+  });
+  it('insights: a blocked call answers 422', async () => {
+    const s = setup({ model: fakeResponses(() => intervened(GUARDRAIL_BLOCKED_INPUT_MESSAGE)) });
+    const r = await call(s.handler, '/ai/insights', jwtFor('u1'), {});
+    expect([r.statusCode, parse(r)]).toEqual([422, { error: 'guardrail_intervened' }]);
+  });
+  it('every request of test, insights and classify carries the guardrail and guards the user text', async () => {
+    const s = setup();
+    for (const p of ['/ai/test', '/ai/insights', '/ai/classify']) await call(s.handler, p, jwtFor('u1'), {});
+    expect(s.model!.requests.length).toBeGreaterThanOrEqual(3);
+    for (const r of s.model!.requests) {
+      expect(r.guardrailConfig).toEqual({ guardrailIdentifier: 'gr-test', guardrailVersion: '1', trace: 'disabled' });
+      expect(r.messages[0].content.some((b) => 'guardContent' in b)).toBe(true);
+      expect(r.system.every((b) => 'text' in b)).toBe(true);
+    }
+  });
+  const get = (h: ReturnType<typeof setup>['handler'], token?: string, method = 'GET') =>
+    h({ requestContext: { http: { method, path: '/ai/guardrail' } }, headers: token ? { Authorization: `Bearer ${token}` } : {} });
+  it('GET /ai/guardrail: admin 200 with id, version and tier', async () => {
+    const r = await get(setup().handler, jwtFor('u1'));
+    expect([r.statusCode, parse(r)]).toEqual([200, { configured: true, id: 'gr-test', version: '1', tier: 'CLASSIC' }]);
+  });
+  it('GET /ai/guardrail: configured false when the environment has no guardrail', async () => {
+    const r = await get(setup({ guardrail: null }).handler, jwtFor('u1'));
+    expect([r.statusCode, parse(r)]).toEqual([200, { configured: false, id: null, version: null, tier: 'CLASSIC' }]);
+  });
+  it('GET /ai/guardrail: 401 without a token, 403 for a non-admin, 405 for POST', async () => {
+    expect((await get(setup().handler)).statusCode).toBe(401);
+    expect((await get(setup({ whoami: { is_admin: false } }).handler, jwtFor('u1'))).statusCode).toBe(403);
+    expect((await get(setup().handler, jwtFor('u1'), 'POST')).statusCode).toBe(405);
+  });
+});
 describe('scheduled events', () => {
   const insights = { source: 'aws.scheduler', task: 'insights' };
   const config = (on: boolean) => [{ id: 'singleton', ai_model_id: 'us.amazon.ergo-1.0', ai_schedule_enabled: on }];
@@ -130,7 +172,7 @@ describe('scheduled events', () => {
     const s = setup({
       seed: aiSeed({ app_config: config(true) }),
       model: fakeModel((r) => {
-        const user = r.messages[0].content[0].text;
+        const user = userText(r);
         if (!user.includes('"threads":[{"id"')) return insightsJson;
         const data = JSON.parse(user.split('\n')[1]) as { threads: { id: string }[] };
         return JSON.stringify({ classifications: data.threads.map((t) => ({ id: t.id, label: 'other', confidence: 1 })) });

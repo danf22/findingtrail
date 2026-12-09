@@ -1,12 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import { defaultBedrock, type BedrockInvoker } from './ai/bedrock';
+import { guardrailFromEnv, type GuardrailRef } from './ai/guardrail';
 import { bearerToken, tokenSubject } from './auth';
 import { createConfigLoader, ssmParamGetter, type AppSecrets } from './config';
 import { reply, type Ctx, type Reply } from './context';
 import { serviceDb, userDb, type Db } from './db';
 import { createAppJwt, createInstallationTokens } from './github/auth';
 import { createGithubClient } from './github/client';
-import { aiClassify, aiInsights, aiScheduled, aiTest } from './routes/ai';
+import { aiClassify, aiGuardrail, aiInsights, aiScheduled, aiTest } from './routes/ai';
 import { connectComplete, connectStart, connectStatus } from './routes/connect';
 import { addPublicRepo, listInstallationIds, removePublicRepo, reposSync, syncInstallationRepos } from './routes/repos';
 import { syncBackfill, syncReconcile } from './routes/sync';
@@ -37,6 +38,8 @@ export interface Deps {
   appSlug: string;
   /** Model access; optional so tests and deployments without Bedrock keep working. */
   bedrock?: BedrockInvoker;
+  /** Guardrail the model calls go through, for the admin status route. */
+  guardrail?: GuardrailRef | null;
   now(): number;
   log(entry: Record<string, unknown>): void;
 }
@@ -66,6 +69,7 @@ function buildCtx(deps: Deps, secrets: AppSecrets, service: Db): Ctx {
     installationClient: (id) => createGithubClient({ fetch: deps.fetch, now: deps.now, token: () => tokens.get(id) }),
     appSlug: deps.appSlug,
     bedrock: deps.bedrock,
+    guardrail: deps.guardrail,
     now: deps.now,
     log: deps.log,
   };
@@ -122,9 +126,9 @@ async function route(event: FunctionUrlEvent, deps: Deps, deadline: number): Pro
     return handleWebhook(buildCtx(deps, secrets, await deps.service()), headers['x-github-event'], headers['x-github-delivery'], raw);
   }
 
-  const known = ['/connect/start', '/connect/complete', '/connect/status', '/repos/sync', '/repos/public', '/repos/public/remove', '/sync/backfill', '/ai/test', '/ai/classify', '/ai/insights'];
+  const known = ['/connect/start', '/connect/complete', '/connect/status', '/repos/sync', '/repos/public', '/repos/public/remove', '/sync/backfill', '/ai/test', '/ai/classify', '/ai/insights', '/ai/guardrail'];
   if (!known.includes(path)) return reply(404, { error: 'not_found' });
-  const expected = path === '/connect/status' ? 'GET' : 'POST';
+  const expected = path === '/connect/status' || path === '/ai/guardrail' ? 'GET' : 'POST';
   if (method !== expected) return reply(405, { error: 'method_not_allowed' });
 
   const token = bearerToken(headers['authorization']);
@@ -141,6 +145,8 @@ async function route(event: FunctionUrlEvent, deps: Deps, deadline: number): Pro
       return connectStart(ctx, userId);
     case '/connect/status':
       return connectStatus(ctx);
+    case '/ai/guardrail':
+      return aiGuardrail(ctx);
     case '/repos/sync':
       return reposSync(ctx);
     case '/repos/public':
@@ -184,6 +190,7 @@ function defaultDeps(): Deps {
     fetch,
     appSlug: env.GITHUB_APP_SLUG ?? '',
     bedrock: defaultBedrock(),
+    guardrail: guardrailFromEnv(env),
     now: Date.now,
     log: (entry) => console.log(JSON.stringify(entry)),
   };

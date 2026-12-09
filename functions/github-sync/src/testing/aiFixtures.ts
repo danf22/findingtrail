@@ -79,13 +79,33 @@ export function fakeModel(reply: (request: ConverseRequest, n: number) => string
     },
   };
 }
+/** Like fakeModel, but `reply` returns the whole Converse response (for stop reasons other than end_turn). */
+export function fakeResponses(reply: (request: ConverseRequest, n: number) => ConverseResponse | string): FakeModel {
+  const requests: ConverseRequest[] = [];
+  return {
+    requests,
+    async send(request) {
+      requests.push(request);
+      const r = reply(request, requests.length);
+      return typeof r === 'string' ? { output: { message: { content: [{ text: r }] } }, stopReason: 'end_turn', usage: { inputTokens: 100, outputTokens: 20 }, metrics: { latencyMs: 50 } } : r;
+    },
+  };
+}
 export const awsError = (name: string) => Object.assign(new Error('upstream message that must never be kept'), { name });
-export const invokerFor = (m: FakeModel) => createBedrockInvoker({ send: m.send, sleep: async () => undefined, random: () => 0.5, now: () => NOW });
+export const TEST_GUARDRAIL = { id: 'gr-test', version: '1' };
+/** The untrusted text of a Converse request: the content of its guardContent block. */
+export function userText(request: ConverseRequest): string {
+  const block = request.messages[0].content.find((b): b is { guardContent: { text: { text: string } } } => 'guardContent' in b);
+  return block ? block.guardContent.text.text : '';
+}
+export const invokerFor = (m: FakeModel) => createBedrockInvoker({ guardrail: TEST_GUARDRAIL, send: m.send, sleep: async () => undefined, random: () => 0.5, now: () => NOW });
 /** Ids listed in the classify prompt's JSON. */
 export function promptIds(user: string): string[] {
   const data = JSON.parse(user.slice(user.indexOf('\n') + 1)) as { threads: { id: string }[] };
   return data.threads.map((t) => t.id);
 }
+/** A guardrail_intervened response carrying the given text. */
+export const intervened = (text: string): ConverseResponse => ({ output: { message: { content: [{ text }] } }, stopReason: 'guardrail_intervened', usage: { inputTokens: 5, outputTokens: 0 }, metrics: { latencyMs: 10 } });
 export function aiCtx(seed: Record<string, Rec[]>, model: FakeModel, opts: { now?: number } = {}) {
   const backend = fakeDb(seed);
   const logs: Rec[] = [];
