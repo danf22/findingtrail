@@ -21,6 +21,7 @@ const repo = (over: Partial<RepoSetting> = {}): RepoSetting => ({
   lastSyncAt: null,
   syncState: null,
   lastError: null,
+  cursor: null,
   ...over,
 });
 

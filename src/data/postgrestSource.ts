@@ -112,6 +112,7 @@ export function mapRepoSetting(r: Rec): RepoSetting {
     lastSyncAt: strOrNull(r.last_sync_at) ?? strOrNull(r.last_sync_ok_at),
     syncState: (strOrNull(r.sync_state) as RepoSetting['syncState']) ?? null,
     lastError: strOrNull(r.last_error),
+    cursor: strOrNull(r.cursor),
   };
 }
 const RUN_KINDS = ['insights', 'classify', 'test'] as const;
@@ -258,6 +259,7 @@ function createAdminApi(client: BackendClientLike, sync: SyncEndpoint): AdminApi
       return {
         tools: resolveTools(c.tools, strOrNull(c.bot_pattern), isParserRules(c.parser_rules) ? c.parser_rules : null),
         demoMode: c.demo_mode === true,
+        historyStart: strOrNull(c.history_start),
       };
     },
     setTools: (tools) => updateRow(client, 'app_config', { tools }, 'id', 'singleton'),

@@ -277,6 +277,7 @@ export function createDemoSource(options: DemoOptions = {}): DataSource {
     lastSyncAt: r.lastSyncOkAt,
     syncState: 'done',
     lastError: null,
+    cursor: null,
   }));
   const chat: DemoChatState = { limit: DEFAULT_CHAT_DAILY_LIMIT, used: 0 };
   return createDataSource({

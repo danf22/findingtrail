@@ -172,6 +172,10 @@ table.threads { width: 100%; border-collapse: collapse; }
 .mini-table th { text-align: left; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); padding: 0.3rem 0.4rem; border-bottom: 1px solid var(--border); }
 .mini-table td { padding: 0.4rem; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
 .mini-table tbody tr:last-child td { border-bottom: 0; }
+.sync-progress { display: flex; align-items: center; gap: 0.5rem; min-width: 8rem; }
+.sync-progress .bar { flex: 1; }
+.sync-progress .bar > span { transition: width 0.4s ease; }
+.sync-progress-value { font-variant-numeric: tabular-nums; font-weight: 700; min-width: 2.6rem; text-align: right; }
 .panel-note { margin: 0; color: var(--text-muted); }
 
 /* ---------- Export ---------- */

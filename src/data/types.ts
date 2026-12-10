@@ -37,6 +37,8 @@ export interface RepoSetting {
   lastSyncAt: string | null;
   syncState: RepoSyncState | null;
   lastError: string | null;
+  /** Backfill checkpoint: pull requests updated before this time are already synced. */
+  cursor: string | null;
 }
 export interface GithubInstallationInfo {
   installationId: number;
@@ -53,6 +55,8 @@ export interface GithubStatus {
 export interface AdminSettings {
   tools: ToolConfig[];
   demoMode: boolean;
+  /** Oldest pull request date the backfill reads; null means the full history. */
+  historyStart?: string | null;
 }
 export interface SyncRunInfo {
   id: string;

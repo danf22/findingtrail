@@ -285,11 +285,58 @@ function RepositoriesTable({
   );
 }
 
+/** Poll interval for the sync table while a backfill runs. */
+export const SYNC_POLL_MS = 10_000;
+
+/**
+ * Estimated backfill progress (0-100) of one repository, or null when it cannot be estimated.
+ * Pull requests are read oldest-update first, so the checkpoint date moves from the history start towards now.
+ */
+export function syncProgress(repo: RepoSetting, historyStart: string | null, now = Date.now()): number | null {
+  if (repo.syncState === 'done') return 100;
+  if (!repo.cursor) return repo.syncState === 'error' ? null : 0;
+  const start = historyStart ? Date.parse(historyStart) : NaN;
+  const at = Date.parse(repo.cursor);
+  if (!Number.isFinite(start) || !Number.isFinite(at) || now <= start) return null;
+  return Math.max(0, Math.min(99, Math.floor(((at - start) / (now - start)) * 100)));
+}
+
+function SyncProgress({ repo, historyStart }: { repo: RepoSetting; historyStart: string | null }) {
+  const pct = syncProgress(repo, historyStart);
+  if (pct === null) return <span className="panel-note">-</span>;
+  const title = repo.cursor && pct < 100 ? `Synced up to pull requests updated on ${formatDate(repo.cursor)}` : undefined;
+  return (
+    <span className="sync-progress" title={title}>
+      <span className="bar" role="progressbar" aria-label={`Backfill progress of ${repo.fullName}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
+        <span style={{ width: `${pct}%` }} />
+      </span>
+      <span className="sync-progress-value">{pct}%</span>
+    </span>
+  );
+}
+
 function SyncPanel({ api, repos, onChanged, version, readOnly }: { api: AdminApi; repos: RepoSetting[]; onChanged: () => void; version: number; readOnly: boolean }) {
-  const eligible = repos.filter((r) => r.source === 'github' && r.included && r.accessState === 'ok');
   const [busy, setBusy] = useState(false);
+  const [live, setLive] = useState<RepoSetting[] | null>(null);
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
   const runs = useAsync(() => api.listSyncRuns(), `runs:${version}`);
+  const settings = useAsync(() => api.getAdminSettings(), 'sync-settings');
+  const historyStart = settings.state.status === 'ready' ? settings.state.data.historyStart ?? null : null;
+  const eligible = (busy && live ? live : repos).filter((r) => r.source === 'github' && r.included && r.accessState === 'ok');
+  useEffect(() => {
+    if (!busy) {
+      setLive(null);
+      return;
+    }
+    let stopped = false;
+    const timer = window.setInterval(() => {
+      api.listRepoSettings().then((list) => { if (!stopped) setLive(list); }, () => {});
+    }, SYNC_POLL_MS);
+    return () => {
+      stopped = true;
+      window.clearInterval(timer);
+    };
+  }, [busy, api]);
   async function run() {
     setBusy(true);
     setNotice(null);
@@ -317,18 +364,22 @@ function SyncPanel({ api, repos, onChanged, version, readOnly }: { api: AdminApi
       {notice ? <p role={notice.ok ? 'status' : 'alert'} className={notice.ok ? 'status-ok' : 'status-error'}>{notice.text}</p> : null}
       {eligible.length === 0 ? <p className="panel-note">No GitHub repositories are included yet.</p> : (
         <table className="mini-table" aria-label="Sync state">
-          <thead><tr><th>Repository</th><th>State</th><th>Last error</th></tr></thead>
+          <thead><tr><th>Repository</th><th>State</th><th>Progress</th><th>Last error</th></tr></thead>
           <tbody>
             {eligible.map((r) => (
               <tr key={r.fullName}>
                 <td>{r.fullName}</td>
                 <td>{r.syncState ?? 'pending'}</td>
+                <td><SyncProgress repo={r} historyStart={historyStart} /></td>
                 <td>{r.lastError ?? '-'}</td>
               </tr>
             ))}
           </tbody>
         </table>
       )}
+      {eligible.length > 0 ? (
+        <p className="panel-note">Progress is estimated from the update date of the last synced pull request{busy ? ' and refreshes every 10 seconds while the backfill runs' : ''}.</p>
+      ) : null}
       {runs.state.status === 'ready' && runs.state.data.length > 0 ? (
         <p className="panel-note">Last run: {runs.state.data[0].type} on {runs.state.data[0].repo} at {formatDate(runs.state.data[0].startedAt)} ({runs.state.data[0].status ?? 'unknown'}).</p>
       ) : null}
