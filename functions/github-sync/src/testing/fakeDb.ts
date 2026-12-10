@@ -9,6 +9,7 @@ export function fakeDb(seed: Record<string, Rec[]> = {}, opts: { whoami?: unknow
   const tables: Record<string, Rec[]> = {};
   for (const [k, v] of Object.entries(seed)) tables[k] = v.map((r) => ({ ...r }));
   const writes: string[] = [];
+  const rpcCalls: { p_table: string; p_conflict: string; p_rows: string }[] = [];
   const rows = (t: string) => (tables[t] ??= []);
 
   const cmp = (a: unknown, b: unknown) => (a === b ? 0 : a == null ? -1 : b == null ? 1 : (a as string | number) < (b as string | number) ? -1 : 1);
@@ -82,7 +83,23 @@ export function fakeDb(seed: Record<string, Rec[]> = {}, opts: { whoami?: unknow
           }),
       };
     },
-    rpc: async (fn) => (fn === 'whoami' ? { data: opts.whoami ?? { is_admin: true }, error: null } : { data: null, error: { message: 'unknown' } }),
+    rpc: async (fn, args) => {
+      if (fn === 'whoami') return { data: opts.whoami ?? { is_admin: true }, error: null };
+      if (fn === 'service_upsert_b64') {
+        // Same merge semantics as upsert, after decoding the base64 JSON array like the SQL function does.
+        const a = args as { p_table: string; p_conflict: string; p_rows: string };
+        const input = JSON.parse(Buffer.from(a.p_rows, 'base64').toString('utf8')) as Rec[];
+        writes.push(`upsert:${a.p_table}`);
+        rpcCalls.push(a);
+        for (const r of input) {
+          const hit = rows(a.p_table).find((x) => same(x, r, a.p_conflict));
+          if (hit) Object.assign(hit, r);
+          else rows(a.p_table).push({ ...r });
+        }
+        return { data: input.length, error: null };
+      }
+      return { data: null, error: { message: 'unknown' } };
+    },
   };
-  return { db, tables, writes, rows };
+  return { db, tables, writes, rows, rpcCalls };
 }

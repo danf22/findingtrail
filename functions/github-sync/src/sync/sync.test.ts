@@ -360,3 +360,16 @@ describe('large and damaged repositories', () => {
     expect(s.db.rows('comments').map((c) => c.github_id).sort()).toEqual([101, 103, 104]);
   });
 });
+describe('firewall-safe writes', () => {
+  it('sends comments, threads and PRs base64-encoded so attack examples in findings are not in the request body', async () => {
+    const attack = 'XSS: <script>alert(1)</script> and traversal ../../etc/passwd via http://169.254.169.254/latest/meta-data';
+    const s = setup({ inline: () => jsonRes([inlineRoot(101, 7, attack, '2026-01-10T00:00:00Z')]), issue: () => jsonRes([]) });
+    await run(s);
+    expect(s.db.rows('comments').find((c) => c.github_id === 101)!.body).toBe(attack);
+    const tables = new Set(s.db.rpcCalls.map((c) => c.p_table));
+    expect([...tables].sort()).toEqual(['comments', 'pull_requests', 'threads']);
+    const wire = JSON.stringify(s.db.rpcCalls);
+    for (const needle of ['<script>', '../../', '169.254.169.254', 'http://']) expect(wire).not.toContain(needle);
+    expect(s.db.writes.filter((w) => w === 'upsert:comments').length).toBeGreaterThan(0);
+  });
+});

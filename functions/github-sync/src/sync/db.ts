@@ -9,20 +9,43 @@ export async function ok<T>(q: PromiseLike<{ data: T | null; error: unknown }>):
   if (r.error) throw new Error('db_error');
   return r.data;
 }
+/**
+ * Tables whose rows carry GitHub text (comment bodies, PR titles, file paths). The Amplify managed firewall blocks
+ * request bodies that look like XSS, path traversal or SSRF, which security findings quote all the time, so these
+ * rows travel base64-encoded to public.service_upsert_b64 (see migrations/20260112000000_service_upsert_b64.sql).
+ */
+export const ENCODED_TABLES = new Set(['comments', 'threads', 'pull_requests']);
+async function writeBatch(db: Db, table: string, batch: Rec[], onConflict: string): Promise<void> {
+  if (!ENCODED_TABLES.has(table)) {
+    await ok(db.from(table).upsert(batch, { onConflict }));
+    return;
+  }
+  // The function takes its column list from the first row, like a PostgREST upsert: send one call per key set so a
+  // row never gets NULL for a column it did not mean to set.
+  const groups = new Map<string, Rec[]>();
+  for (const row of batch) {
+    const key = Object.keys(row).sort().join(',');
+    groups.set(key, [...(groups.get(key) ?? []), row]);
+  }
+  for (const group of groups.values()) {
+    const p_rows = Buffer.from(JSON.stringify(group), 'utf8').toString('base64');
+    await ok(db.rpc('service_upsert_b64', { p_table: table, p_conflict: onConflict, p_rows }));
+  }
+}
 export async function upsertBatches(db: Db, table: string, rows: Rec[], onConflict: string): Promise<void> {
   let batch: Rec[] = [];
   let size = 0;
   for (const row of rows) {
     const n = JSON.stringify(row).length;
     if (batch.length > 0 && (batch.length >= BATCH || size + n > BATCH_CHARS)) {
-      await ok(db.from(table).upsert(batch, { onConflict }));
+      await writeBatch(db, table, batch, onConflict);
       batch = [];
       size = 0;
     }
     batch.push(row);
     size += n;
   }
-  if (batch.length > 0) await ok(db.from(table).upsert(batch, { onConflict }));
+  if (batch.length > 0) await writeBatch(db, table, batch, onConflict);
 }
 const PAGE = 1000;
 /** Reads every row of a table in blocks of 1000, ordered by the given columns so pages are stable. */
