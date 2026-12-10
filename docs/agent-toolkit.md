@@ -20,6 +20,8 @@ aws agent-toolkit add-skill --skill-name aws-amplify
 
 The skill covers AWS Amplify Gen 3 (`aws amplifygen3`) and Gen 2, with 98 reference files.
 
+![aws agent-toolkit list-installed-skills showing aws-amplify for Universal, Claude Code and Kiro](images/agent-toolkit-skills.png)
+
 ## Used
 
 The app was built in Kiro. The `aws-amplify` skill was activated in the Kiro session and its references drove these decisions:
@@ -29,6 +31,12 @@ The app was built in Kiro. The `aws-amplify` skill was activated in the Kiro ses
 - **Staying live during judging.** On the free plan the service pauses a backend that no branch has used for 7 days, and a paused backend serves no requests until `aws amplifygen3 backend resume` (`backend-environments.md`). The sync Lambda's scheduled reconcile runs every 6 hours and reads and writes the backend, which moves `Last used` (observed: a run at 21:00 set it to 21:05 with no user activity), so the backend does not reach 7 idle days.
 - **Data access.** Every table is created by a migration in `migrations/` with its grants, row-level security enabled and policies that use `(select auth.uid())`; applied migrations are never edited (`backend-auth-grants-rls.md`, `backend-migrations-create.md`).
 - **Keys.** Only the publishable key and backend URL are inlined into the browser build; everything that bypasses RLS stays server-side in the Lambda (`backend-sdk-client.md`).
+
+## Amplify plan
+
+The account runs on the free **Basic** plan (Amplify console, Amplify plan, "Current plan"):
+
+![Amplify console showing the Basic plan as the current plan for account 524419233997](images/amplify-plan-basic.png)
 
 ## Commands from the skill used in this project
 
