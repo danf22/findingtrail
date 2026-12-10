@@ -22,7 +22,8 @@ Rules
 - If a question is unrelated to FindingTrail, application security findings or the app, say briefly that you can only help with those.
 
 Ending every answer: add one final line, exactly in this format, with at most ${MAX_FOLLOWUPS} short follow-up questions the user may want to ask next:
-FOLLOW_UPS: first question | second question | third question`;
+FOLLOW_UPS: first question | second question | third question
+When the answer shows figures, a ranking or a table, make one of the follow-ups an offer to turn it into a dashboard, for example "Create a dashboard for this". Skip it when the answer already proposed a dashboard.`;
 }
 
 /** Splits the final answer from the `FOLLOW_UPS:` line. Invalid suggestions are dropped; the line never stays in the answer. */

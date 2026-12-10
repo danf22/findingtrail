@@ -6,6 +6,11 @@ import { AlertIcon, CheckIcon, ClipboardIcon, ClockIcon, CloseIcon, CopyIcon, Fo
 import { ChatMarkdown } from './ChatMarkdown';
 import { DashboardPreview } from './DashboardPreview';
 
+/** Sent by the "Create a dashboard from this" chip under a data answer. */
+export const DASHBOARD_FROM_ANSWER = 'Create a dashboard from your last answer, with widgets for the figures it showed.';
+/** An answer with numbers that did not already propose a dashboard is worth offering as one. */
+export const offersDashboard = (m: { role: string; content: string; dashboard?: unknown; blocked?: boolean; sample?: boolean }) =>
+  m.role === 'assistant' && !m.blocked && !m.dashboard && /\d/.test(m.content) && (/^\s*\|.*\|\s*$/m.test(m.content) || /\*\*[^*]*\d[^*]*\*\*/.test(m.content));
 interface UiMessage {
   id: string;
   role: 'user' | 'assistant';
@@ -404,8 +409,15 @@ export function ChatPanel({ api, open, onClose }: { api: ChatApi; open: boolean;
                         </button>
                       </div>
                     ) : null}
-                    {m.id === lastAssistantId && !busy && followUps.length > 0 ? (
+                    {m.id === lastAssistantId && !busy && (followUps.length > 0 || offersDashboard(m)) ? (
                       <ul className="chat-followups" aria-label="Suggested follow-up questions">
+                        {offersDashboard(m) && !followUps.some((q) => /dashboard/i.test(q)) ? (
+                          <li>
+                            <button type="button" className="chat-followup-dashboard" onClick={() => void send(DASHBOARD_FROM_ANSWER)} disabled={exhausted}>
+                              Create a dashboard from this
+                            </button>
+                          </li>
+                        ) : null}
                         {followUps.map((q) => (
                           <li key={q}>
                             <button type="button" onClick={() => void send(q)} disabled={exhausted}>{q}</button>

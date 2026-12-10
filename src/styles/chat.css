@@ -96,11 +96,14 @@
 .chat-markdown a::after { content: '\2192'; margin-left: 0.3rem; }
 .chat-markdown a[target='_blank']::after { content: '\2197'; }
 .chat-table-wrap { max-height: 18rem; overflow: auto; margin: 0 0 var(--space-2); border: 1px solid var(--border); border-radius: var(--radius); }
-.chat-table-wrap table { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
+/* max-content + min-width: a wide table scrolls sideways instead of squeezing columns to one letter. */
+.chat-table-wrap table { width: max-content; min-width: 100%; border-collapse: collapse; font-size: 0.8rem; }
 .chat-table-wrap th, .chat-table-wrap td { padding: 0.35rem 0.55rem; text-align: left; border-bottom: 1px solid var(--border); }
-.chat-table-wrap th { position: sticky; top: 0; background: var(--surface-2); font-weight: 700; }
+/* The message sets overflow-wrap: anywhere for long tokens; inside tables it would break headers letter by letter. */
+.chat-table-wrap th, .chat-table-wrap td { overflow-wrap: normal; word-break: normal; }
+.chat-table-wrap th { position: sticky; top: 0; background: var(--surface-2); font-weight: 700; white-space: nowrap; }
 .chat-table-wrap tbody tr:nth-child(even) td { background-color: color-mix(in srgb, var(--surface-2) 70%, transparent); }
-.chat-table-wrap td:first-child { overflow-wrap: anywhere; }
+.chat-table-wrap td:first-child { overflow-wrap: anywhere; min-width: 8rem; max-width: 18rem; }
 /* Numeric columns (marked by rehypeTableBars): right-aligned figures over a bar sized to the column maximum. */
 .chat-table-wrap td.num {
   text-align: right;
@@ -110,7 +113,7 @@
   background-repeat: no-repeat;
   background-size: 100% 70%;
   background-position: center;
-  min-width: 6.5rem;
+  min-width: 4.5rem;
 }
 
 /* Callouts */
@@ -167,3 +170,11 @@
 .chat-preview-body .widget-grid { grid-template-columns: 1fr; gap: var(--space-2); }
 .chat-preview-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-3); border-top: 1px solid var(--glass-border); }
 .chat-preview-error { margin: 0; padding: 0 var(--space-3) var(--space-2); color: var(--danger); }
+
+/* Dashboard offer under a data answer: stands out from the plain follow-up chips. */
+.chat-followups .chat-followup-dashboard {
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--accent);
+  font-weight: 600;
+}

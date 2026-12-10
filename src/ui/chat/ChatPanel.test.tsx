@@ -9,6 +9,7 @@ import { DataProvider } from '../../data/DataProvider';
 import type { ChatApi, ChatConversation, ChatMessage, DashboardsApi, DataSource } from '../../data/types';
 import { AppShell } from '../AppShell';
 import { demoRows, renderApp, sourceFromRows } from '../testUtils';
+import { DASHBOARD_FROM_ANSWER, offersDashboard } from './ChatPanel';
 
 afterEach(() => {
   cleanup();
@@ -465,5 +466,32 @@ describe('assistant dashboard preview', () => {
     const saved = await source.dashboards!.list();
     expect(saved).toHaveLength(1);
     expect(saved[0].title).toBe('Sample risk overview');
+  });
+});
+describe('assistant panel: dashboard offer', () => {
+  it('offers to create a dashboard under an answer with figures and sends the request', async () => {
+    const { api, sendMessage } = fakeChat(answer('There are **232 open findings**.\n\n| Repository | Open |\n|---|---:|\n| o/a | 102 |\n| o/b | 29 |'));
+    render(shell(api));
+    const dialog = await openPanel();
+    await userEvent.click(within(dialog).getAllByRole('button', { name: /\?$|\.$/ })[0]!);
+    const offer = await within(dialog).findByRole('button', { name: 'Create a dashboard from this' });
+    expect(within(dialog).getByRole('button', { name: 'Show the backlog' })).toBeInTheDocument();
+    await userEvent.click(offer);
+    await waitFor(() => expect(sendMessage).toHaveBeenCalledTimes(2));
+    expect(sendMessage.mock.calls[1]![0]).toMatchObject({ text: DASHBOARD_FROM_ANSWER });
+  });
+  it('does not offer it for an answer without figures', async () => {
+    const { api } = fakeChat(answer('Open Admin and press Connect GitHub.'));
+    render(shell(api));
+    const dialog = await openPanel();
+    await userEvent.click(within(dialog).getAllByRole('button', { name: /\?$|\.$/ })[0]!);
+    await within(dialog).findByRole('button', { name: 'Show the backlog' });
+    expect(within(dialog).queryByRole('button', { name: 'Create a dashboard from this' })).toBeNull();
+  });
+  it('detects data answers', () => {
+    expect(offersDashboard({ role: 'assistant', content: '**76 critical** findings' })).toBe(true);
+    expect(offersDashboard({ role: 'assistant', content: '**76 critical**', dashboard: {} })).toBe(false);
+    expect(offersDashboard({ role: 'assistant', content: 'See the Admin page.' })).toBe(false);
+    expect(offersDashboard({ role: 'user', content: '| a | 1 |' })).toBe(false);
   });
 });
