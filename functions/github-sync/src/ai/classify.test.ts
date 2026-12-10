@@ -117,20 +117,22 @@ describe('runClassify', () => {
       }
       return seed;
     };
-    it('skips a blocked batch without retry or parsing, and still runs the next batch', async () => {
-      const model = fakeResponses((r, n) => (n === 1 ? intervened(GUARDRAIL_BLOCKED_INPUT_MESSAGE) : answer(userText(r))));
+    it('splits a blocked batch until only the flagged thread is skipped, without parsing blocked text', async () => {
+      const flagged = (r: Parameters<typeof userText>[0]) => userText(r).includes('reply 13');
+      const model = fakeResponses((r) => (flagged(r) ? intervened(GUARDRAIL_BLOCKED_INPUT_MESSAGE) : answer(userText(r))));
       const { ctx, backend, logs } = aiCtx(many(), model);
       const out = await runClassify(ctx, ctx.bedrock!, opts);
-      expect(model.requests).toHaveLength(2);
+      expect(model.requests.length).toBeGreaterThan(2);
       expect(out.errorCode).toBe('guardrail_intervened');
       expect(out.status).toBe('partial');
       expect(out.stats).toEqual({
-        classified: 9,
-        skipped: 15,
+        classified: 23,
+        skipped: 1,
         remaining: 0,
         guardrail: { blockedInput: 1, blockedOutput: 0, masked: 0, toolResultsWithheld: 0, policies: { unknown: 1 } },
       });
-      expect(backend.rows('reply_classifications')).toHaveLength(9);
+      expect(backend.rows('reply_classifications')).toHaveLength(23);
+      expect(backend.rows('reply_classifications').map((r) => r.thread_id)).not.toContain('n13');
       const run = backend.rows('ai_runs')[0];
       expect(run).toMatchObject({ status: 'partial', error_code: 'guardrail_intervened' });
       const stored = JSON.stringify([run, logs]);
@@ -141,9 +143,12 @@ describe('runClassify', () => {
       const model = fakeResponses(() => intervened(GUARDRAIL_BLOCKED_OUTPUT_MESSAGE));
       const { ctx, backend } = aiCtx(aiSeed(), model);
       const out = await runClassify(ctx, ctx.bedrock!, opts);
-      expect(model.requests).toHaveLength(1);
       expect(out).toMatchObject({ status: 'failed', errorCode: 'guardrail_intervened' });
-      expect(out.stats.guardrail).toMatchObject({ blockedInput: 0, blockedOutput: 1 });
+      expect(out.stats.classified).toBe(0);
+      expect(out.stats.skipped).toBeGreaterThan(0);
+      // Every thread ends up alone in a refused request: one output block per thread.
+      expect(out.stats.guardrail).toMatchObject({ blockedInput: 0, blockedOutput: out.stats.skipped });
+      expect(model.requests).toHaveLength(2 * out.stats.skipped - 1);
       expect(backend.rows('reply_classifications')).toHaveLength(0);
       expect(backend.rows('ai_runs')[0]).toMatchObject({ status: 'failed', error_code: 'guardrail_intervened' });
     });

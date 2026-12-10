@@ -60,27 +60,45 @@ export async function runClassify(ctx: Ctx, bedrock: BedrockInvoker, opts: RunOp
     const maxTokens = effectiveMaxTokens(config.modelId, Math.min(config.maxTokens, CLASSIFY_MAX_TOKENS));
     let done = 0;
     let errorCode: string | null = null;
-    while (done < work.length) {
+    // Halves of a blocked batch, retried before new work so one flagged thread does not cost the whole batch.
+    const retry: ThreadRow[][] = [];
+    while (retry.length > 0 || done < work.length) {
       if (opts.deadline - ctx.now() < DEADLINE_MARGIN_MS) break;
-      const batch = work.slice(done, done + CLASSIFY_BATCH).map((c) => c.row);
+      const fromRetry = retry.length > 0;
+      const batch = fromRetry ? retry.pop()! : work.slice(done, done + CLASSIFY_BATCH).map((c) => c.row);
       const prompt = buildClassifyPrompt(batch);
       if (prompt.ids.length === 0) {
         // A single thread larger than the prompt cap: skip it so the run cannot stall.
         stats.skipped++;
-        done++;
+        if (!fromRetry) done++;
+        else if (batch.length > 1) retry.push(batch.slice(1));
         continue;
+      }
+      const sentIds = new Set(prompt.ids);
+      const sent = batch.filter((r) => sentIds.has(r.thread.id));
+      if (fromRetry) {
+        const rest = batch.filter((r) => !sentIds.has(r.thread.id));
+        if (rest.length > 0) retry.push(rest);
+      } else {
+        done += prompt.ids.length;
       }
       let res;
       try {
         res = await bedrock.invokeModel({ modelId: config.modelId, system: prompt.system, user: prompt.user, maxTokens, reasoningEffort: 'low' });
       } catch (e) {
         if (isGuardrailBlocked(e)) {
-          // Not retried and nothing parsed: these threads are looked at again on the next run.
+          if (sent.length > 1) {
+            // Split and retry: the clean half is classified, the flagged half is split again.
+            const mid = Math.ceil(sent.length / 2);
+            retry.push(sent.slice(mid), sent.slice(0, mid));
+            continue;
+          }
+          // One thread the guardrail refuses: skipped, not parsed, looked at again on the next run.
+          // The block counts are per refused thread, not per split request.
           if (e.direction === 'input') guardrail.blockedInput++;
           else guardrail.blockedOutput++;
           addPolicies(guardrail, e.policies);
-          stats.skipped += prompt.ids.length;
-          done += prompt.ids.length;
+          stats.skipped++;
           errorCode ??= errorCodeOf(e);
           continue;
         }
@@ -109,7 +127,6 @@ export async function runClassify(ctx: Ctx, bedrock: BedrockInvoker, opts: RunOp
       await upsertBatches(ctx.service, 'reply_classifications', upserts, 'thread_id');
       stats.classified += upserts.length;
       stats.skipped += prompt.ids.length - upserts.length;
-      done += prompt.ids.length;
     }
     if (hasGuardrailActivity(guardrail)) stats.guardrail = guardrail;
     stats.remaining = candidates.length - stats.classified - stats.skipped;
