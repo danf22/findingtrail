@@ -14,7 +14,12 @@ export async function ok<T>(q: PromiseLike<{ data: T | null; error: unknown }>):
  * request bodies that look like XSS, path traversal or SSRF, which security findings quote all the time, so these
  * rows travel base64-encoded to public.service_upsert_b64 (see migrations/20260112000000_service_upsert_b64.sql).
  */
-export const ENCODED_TABLES = new Set(['comments', 'threads', 'pull_requests']);
+export const ENCODED_TABLES = new Set(['comments', 'threads', 'pull_requests', 'chat_messages']);
+export const b64 = (value: unknown): string => Buffer.from(JSON.stringify(value), 'utf8').toString('base64');
+/** Updates one row by id with base64 JSON values (public.service_update_b64): for text that may quote attacks. */
+export async function updateEncoded(db: Db, table: 'chat_conversations' | 'ai_runs', id: string, values: Rec): Promise<void> {
+  await ok(db.rpc('service_update_b64', { p_table: table, p_id: id, p_values: b64(values) }));
+}
 async function writeBatch(db: Db, table: string, batch: Rec[], onConflict: string): Promise<void> {
   if (!ENCODED_TABLES.has(table)) {
     await ok(db.from(table).upsert(batch, { onConflict }));
@@ -28,7 +33,7 @@ async function writeBatch(db: Db, table: string, batch: Rec[], onConflict: strin
     groups.set(key, [...(groups.get(key) ?? []), row]);
   }
   for (const group of groups.values()) {
-    const p_rows = Buffer.from(JSON.stringify(group), 'utf8').toString('base64');
+    const p_rows = b64(group);
     await ok(db.rpc('service_upsert_b64', { p_table: table, p_conflict: onConflict, p_rows }));
   }
 }

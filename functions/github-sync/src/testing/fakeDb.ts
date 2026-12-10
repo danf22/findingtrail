@@ -98,6 +98,15 @@ export function fakeDb(seed: Record<string, Rec[]> = {}, opts: { whoami?: unknow
         }
         return { data: input.length, error: null };
       }
+      if (fn === 'service_update_b64') {
+        const a = args as { p_table: string; p_id: string; p_values: string };
+        const values = JSON.parse(Buffer.from(a.p_values, 'base64').toString('utf8')) as Rec;
+        writes.push(`update:${a.p_table}`);
+        rpcCalls.push({ p_table: a.p_table, p_conflict: 'id', p_rows: a.p_values });
+        let n = 0;
+        for (const r of rows(a.p_table)) if (r.id === a.p_id) (Object.assign(r, values), n++);
+        return { data: n, error: null };
+      }
       return { data: null, error: { message: 'unknown' } };
     },
   };

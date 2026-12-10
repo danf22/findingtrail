@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { parseGuardrailStats } from '@findingtrail/domain';
 import type { Ctx } from '../context';
-import { ok } from '../sync/db';
+import { ok, updateEncoded } from '../sync/db';
 import { isAiError, type AiError } from './bedrock';
 export type RunKind = 'insights' | 'classify' | 'test';
 export type RunStatus = 'running' | 'succeeded' | 'partial' | 'failed';
@@ -56,10 +56,8 @@ export async function startRun(ctx: Ctx, run: RunStart): Promise<string> {
 }
 /** Closes the run and writes the only log line of an AI run: ids, status and counts, never text. */
 export async function finishRun(ctx: Ctx, id: string, run: RunStart, fin: RunFinish): Promise<void> {
-  await ok(
-    ctx.service
-      .from('ai_runs')
-      .update({
+  // The report is model text that can quote attacks; it travels base64-encoded (see sync/db.ts).
+  await updateEncoded(ctx.service, 'ai_runs', id, {
         status: fin.status,
         finished_at: new Date(ctx.now()).toISOString(),
         input_tokens: fin.inputTokens ?? null,
@@ -68,9 +66,7 @@ export async function finishRun(ctx: Ctx, id: string, run: RunStart, fin: RunFin
         error_code: fin.errorCode ?? null,
         report: fin.report ?? null,
         stats: fin.stats ?? null,
-      })
-      .eq('id', id),
-  );
+      });
   const guardrail = parseGuardrailStats(fin.stats?.guardrail);
   ctx.log({
     event: 'ai_run',

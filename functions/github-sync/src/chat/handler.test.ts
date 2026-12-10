@@ -355,15 +355,32 @@ describe('createChatStore', () => {
     expect(JSON.stringify(h)).not.toContain('ATTACK');
   });
   it('maps the rpc results and throws a body-free error on failure', async () => {
+    const calls: { fn: string; args: Record<string, unknown> }[] = [];
     const db = {
-      rpc: async (fn: string) =>
-        fn === 'chat_reserve_message'
+      rpc: async (fn: string, args: Record<string, unknown>) => {
+        calls.push({ fn, args });
+        return fn === 'chat_reserve_message_b64'
           ? { data: { allowed: false, reason: 'quota_exceeded', used: 30, limit: 30 }, error: null }
-          : { data: null, error: { message: 'secret detail' } },
+          : { data: null, error: { message: 'secret detail' } };
+      },
     };
     const store = createChatStore(db as never);
-    expect(await store.reserve('u', null, 'q')).toEqual({ allowed: false, reason: 'quota_exceeded', used: 30, limit: 30 });
+    expect(await store.reserve('u', null, 'Explain <script>alert(1)</script>')).toEqual({ allowed: false, reason: 'quota_exceeded', used: 30, limit: 30 });
+    // The question travels base64-encoded so the managed firewall does not block it.
+    expect(JSON.stringify(calls[0])).not.toContain('<script>');
+    expect(Buffer.from(String(calls[0]!.args.p_content_b64), 'base64').toString('utf8')).toBe('Explain <script>alert(1)</script>');
     await expect(store.release('u', 'm')).rejects.toThrow('db_error');
+  });
+  it('saves the answer and the conversation title base64-encoded', async () => {
+    const f = fakeDb({ chat_conversations: [{ id: 'c1', user_id: 'u', title: null }] });
+    const store = createChatStore(f.db, () => NOW);
+    const answer = 'XSS looks like <script>alert(1)</script> and traversal like ../../etc/passwd';
+    await store.saveAssistant({ conversationId: 'c1', userId: 'u', content: answer, modelId: 'm', inputTokens: 1, outputTokens: 1, toolCalls: 0, title: 'What is <script>?' } as never);
+    expect(f.rows('chat_messages')[0]).toMatchObject({ role: 'assistant', content: answer });
+    expect(f.rows('chat_conversations')[0]).toMatchObject({ title: 'What is <script>?' });
+    const wire = JSON.stringify(f.rpcCalls);
+    for (const needle of ['<script>', '../../']) expect(wire).not.toContain(needle);
+    expect(f.writes).not.toContain('insert:chat_messages');
   });
   it('loads only the own, unexpired history, oldest first', async () => {
     const f = fakeDb({
