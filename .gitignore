@@ -11,3 +11,4 @@ amplify_outputs.json
 
 .secrets/
 dist-chat
+.kiro/
