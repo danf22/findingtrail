@@ -85,7 +85,7 @@ export const CHAT_TOOL_SPECS: readonly ChatToolSpec[] = [
   }),
   spec('get_latest_insights', 'The latest AI-written insights report (per-tool assessment), if an admin has generated one.', {}),
   spec('get_app_help', 'How the app works: pages, filters, connecting GitHub, export, theme, admin settings.', { topic: { type: 'string', enum: [...APP_HELP_TOPICS] } }, ['topic']),
-  spec('make_app_link', 'Builds a valid in-app link. Always use it instead of writing a link yourself. For page "thread" pass threadId.', {
+  spec('make_app_link', 'Builds a valid in-app link. Always use it instead of writing a link yourself. To show findings or threads, use page "list" (the thread explorer applies every filter). Page "metrics" only applies repo, from and to. For page "thread" pass threadId.', {
     page: { type: 'string', enum: [...LINK_PAGES] },
     filters: FILTERS_SCHEMA,
     threadId: { type: 'string' },

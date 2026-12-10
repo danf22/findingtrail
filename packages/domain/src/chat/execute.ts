@@ -36,8 +36,17 @@ const clip = (s: string, max: number) => (s.length > max ? `${s.slice(0, max)}â€
 const withSearch = (path: string, search: string) => `#${path}${search ? `?${search}` : ''}`;
 
 /** In-app link for a page and filters. Same shapes as `src/ui/router.ts`. */
+/** Filters the Metrics overview applies; any other filter only works in the thread explorer. */
+const METRICS_FILTER_KEYS = new Set(['repo', 'from', 'to']);
+/** True when the filters narrow threads in a way that only the explorer (page "list") shows. */
+export function hasListOnlyFilters(filters: ThreadFilters = {}): boolean {
+  return Object.entries(filters).some(([k, v]) => v !== undefined && k !== 'findingsOnly' && !METRICS_FILTER_KEYS.has(k));
+}
 export function appLink(page: string, filters: ThreadFilters = {}, threadId?: string): string {
   const s = filtersToSearch(filters);
+  // A Metrics link with thread filters (tool, severity, resolved, classification...) would open the unfiltered
+  // overview: send it to the explorer, where every filter applies.
+  if (page === 'metrics' && hasListOnlyFilters(filters)) page = 'list';
   switch (page) {
     case 'metrics':
       return withSearch('/metrics', s);

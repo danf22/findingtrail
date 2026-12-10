@@ -103,7 +103,7 @@ describe('assistant panel: conversation', () => {
     expect(sendMessage.mock.calls[0][0]).toEqual({ text: STARTER_QUESTIONS[0] });
     const list = await within(dialog).findByRole('list', { name: 'Conversation' });
     expect(await within(list).findByText('findings.', { exact: false })).toBeInTheDocument();
-    expect(within(list).getByRole('link', { name: 'metrics' })).toHaveAttribute('href', '#/metrics?severity=high');
+    expect(within(list).getByRole('link', { name: 'metrics' })).toHaveAttribute('href', '#/?severity=high');
     const live = within(dialog).getByRole('status');
     await waitFor(() => expect(live).toHaveTextContent('There are 7 findings. See metrics.'));
     expect(await within(dialog).findByRole('button', { name: 'Show the backlog' })).toBeInTheDocument();
@@ -319,7 +319,7 @@ describe('assistant markdown safety', () => {
     expect(gh).toHaveAttribute('rel', 'noopener noreferrer');
     expect(gh).toHaveAttribute('target', '_blank');
     await userEvent.click(within(list).getByRole('link', { name: 'app' }));
-    expect(window.location.hash).toBe('#/metrics?severity=critical');
+    expect(window.location.hash).toBe('#/?severity=critical');
     expect(screen.getByRole('dialog', { name: 'Assistant' })).toBeInTheDocument();
   });
 });

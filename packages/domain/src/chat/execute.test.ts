@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { row } from '../ai/testRows';
-import { capJson, runTool, type ToolContext } from './execute';
+import { appLink, capJson, hasListOnlyFilters, runTool, type ToolContext } from './execute';
 
 const SECRET = 'ghp_abcdefghijklmnopqrstuvwxyz0123456789';
 const rows = [
@@ -25,7 +25,8 @@ describe('runTool', () => {
     const m = data('get_metrics_summary', { filters: { severity: 'critical' } });
     expect(m.totalFindings).toBe(2);
     expect(m.withDevReply.count).toBe(1);
-    expect(m.link).toContain('#/metrics');
+    // Metrics ignores severity, so the link opens the explorer with the same filter.
+    expect(m.link).toBe('#/?severity=critical');
     expect(data('get_metrics_summary', {}).totalFindings).toBe(4);
   });
   it('searches with total, cap and links', () => {
@@ -99,5 +100,19 @@ describe('runTool propose_dashboard', () => {
   it('rejects an invalid proposal as invalid input with no dashboard', () => {
     const r = runTool('propose_dashboard', { title: 'A', widgets: [{ id: 'x', type: 'nope' }] }, { rows, insightsRun: null, now: new Date(0) });
     expect(r).toMatchObject({ ok: false, invalid: true });
+  });
+});
+describe('appLink', () => {
+  it('keeps Metrics links that only use repo and dates', () => {
+    expect(appLink('metrics', { repo: 'o/r', from: '2026-01-01' })).toBe('#/metrics?repo=o%2Fr&from=2026-01-01');
+  });
+  it('sends Metrics links with thread filters to the explorer, which applies them', () => {
+    expect(appLink('metrics', { tool: 'aikido', resolved: true, classification: 'fixed' })).toBe(
+      '#/?tool=aikido&resolved=1&classification=fixed',
+    );
+  });
+  it('detects list-only filters', () => {
+    expect(hasListOnlyFilters({ repo: 'o/r', findingsOnly: true })).toBe(false);
+    expect(hasListOnlyFilters({ severity: 'critical' })).toBe(true);
   });
 });

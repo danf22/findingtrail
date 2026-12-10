@@ -1,7 +1,13 @@
 import ReactMarkdown from 'react-markdown';
 import rehypeSanitize from 'rehype-sanitize';
-import { isSafeAppHref } from '@findingtrail/domain';
-import { navigate } from '../router';
+import { hasListOnlyFilters, isSafeAppHref } from '@findingtrail/domain';
+import { listHref, navigate, parseHash } from '../router';
+
+/** Older answers may link to Metrics with thread filters it ignores; open the explorer instead. */
+export function chatAppHref(href: string): string {
+  const route = parseHash(href);
+  return route.name === 'metrics' && route.board === 'overview' && hasListOnlyFilters(route.filters) ? listHref(route.filters) : href;
+}
 
 /**
  * Assistant answers as Markdown: no raw HTML, no images, and links only to app routes or github.com.
@@ -23,12 +29,13 @@ export function ChatMarkdown({ children, onNavigate }: { children: string; onNav
           a: ({ node: _node, href, children: label }) => {
             if (!href || !isSafeAppHref(href)) return <span>{label}</span>;
             if (href.startsWith('#/')) {
+              const target = chatAppHref(href);
               return (
                 <a
-                  href={href}
+                  href={target}
                   onClick={(e) => {
                     e.preventDefault();
-                    navigate(href);
+                    navigate(target);
                     onNavigate?.();
                   }}
                 >
