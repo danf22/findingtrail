@@ -4,9 +4,10 @@ import type { Role } from '../auth/authClient';
 import { useDataSource } from '../data/DataProvider';
 import type { AdminApi, InsightsScope } from '../data/types';
 import { formatDuration } from './Dashboard';
-import { formatDateTime, SEVERITIES, SEVERITY_LABEL, toolLabel } from './labels';
+import { formatDateTime, toolLabel } from './labels';
 import { insightsHref, listHref, navigate } from './router';
 import { EmptyState, ErrorState, Loading } from './states';
+import { SeverityBar } from './SeverityBar';
 import { ToolBadge } from './ToolBadge';
 import { useAsync } from './useAsync';
 import { guardrailSummary, runErrorLabel } from './guardrailLabels';
@@ -148,11 +149,7 @@ function ToolTable({ aggregates, range }: { aggregates: ToolAggregate[]; range: 
               <tr key={a.tool}>
                 <td data-label="Tool"><ToolBadge tool={a.tool} /></td>
                 <td data-label="Threads" className="num"><a href={link(a.tool)}>{a.threads}</a></td>
-                <td data-label="Severity mix">
-                  {SEVERITIES.filter((s) => a.bySeverity[s]).map((s) => (
-                    <span key={s} className={`sev sev-${s}`} title={SEVERITY_LABEL[s]}>{a.bySeverity[s]} {SEVERITY_LABEL[s]}</span>
-                  ))}
-                </td>
+                <td data-label="Severity mix"><SeverityBar counts={a.bySeverity} /></td>
                 <td data-label="With reply" className="num"><a href={link(a.tool, { hasDevReply: true })}>{a.withReplyPct}%</a></td>
                 <td data-label="Median first reply" className="num">{formatDuration(a.medianFirstReplyMs)}</td>
                 <td data-label="Median resolution" className="num">{formatDuration(a.medianResolutionMs)}</td>

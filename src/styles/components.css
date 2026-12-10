@@ -134,11 +134,27 @@ table.threads { width: 100%; border-collapse: collapse; }
 
 /* ---------- Dashboard ---------- */
 .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); gap: var(--space-3); margin: var(--space-4) 0; }
-.card { padding: 0; transition: border-color 0.15s, transform 0.15s; }
-.card:hover { border-color: var(--accent); transform: translateY(-1px); }
-.card a { display: grid; gap: 0.15rem; padding: var(--space-3) var(--space-4); color: var(--text); text-decoration: none; height: 100%; border-radius: var(--radius); }
-.card a > span:first-child { font-size: 0.8rem; font-weight: 600; color: var(--text-muted); }
-.card .value { font-size: 1.9rem; font-weight: 700; line-height: 1.1; }
+.card { position: relative; padding: 0; overflow: hidden; background: var(--glass); border-color: var(--glass-border); backdrop-filter: blur(10px); transition: border-color 0.18s, transform 0.18s, box-shadow 0.18s; }
+.card::after { content: ''; position: absolute; inset: 0 0 auto 0; height: 2px; background: linear-gradient(90deg, transparent, var(--accent), transparent); opacity: 0.7; }
+.card:hover, .card:focus-within { border-color: var(--accent); transform: translateY(-2px); box-shadow: var(--glow); }
+.card a { display: grid; align-content: start; gap: 0.15rem; padding: var(--space-3) var(--space-4); color: var(--text); text-decoration: none; height: 100%; border-radius: var(--radius); }
+.card a > span:first-child { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-muted); }
+.card .value { font-size: 1.9rem; font-weight: 800; line-height: 1.1; background: linear-gradient(135deg, var(--text), var(--accent)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.card-delta { width: fit-content; margin-top: 0.15rem; padding: 0.05rem 0.5rem; border-radius: 999px; font-size: 0.74rem; font-weight: 700; }
+.card-delta-up { background: var(--warn-soft); color: var(--warn); }
+.card-delta-down { background: var(--ok-soft); color: var(--ok); }
+.spark { width: 100%; height: 28px; margin-top: 0.35rem; }
+.spark-area { fill: var(--chart-area, var(--accent-soft)); }
+.spark-line { fill: none; stroke: var(--chart-line, var(--accent)); stroke-width: 1.8; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+/* Numbers that drill down: a light underline that becomes solid on hover, so dense tables do not look underlined everywhere. */
+.insights-table td a:not(.sev), .dev-table td a:not(.sev) { color: var(--accent); font-weight: 600; text-decoration: underline dotted; text-decoration-color: color-mix(in srgb, var(--accent) 45%, transparent); text-underline-offset: 3px; }
+.insights-table td a:not(.sev):hover, .dev-table td a:not(.sev):hover, .insights-table td a:not(.sev):focus-visible, .dev-table td a:not(.sev):focus-visible { text-decoration: underline solid; text-decoration-color: currentColor; }
+.sevbar { display: grid; gap: 0.3rem; min-width: 9rem; }
+.sevbar-track { display: flex; gap: 2px; height: 0.6rem; border-radius: 999px; overflow: hidden; background: var(--surface-2); }
+.sevbar-seg { flex-basis: 0; min-width: 4px; background: var(--c); }
+.sevbar-legend { display: flex; flex-wrap: wrap; gap: 0.1rem 0.55rem; font-size: 0.72rem; color: var(--text-muted); }
+.sevbar-key { display: inline-flex; align-items: center; gap: 0.25rem; white-space: nowrap; }
+.sevbar-key::before { content: ''; width: 0.45rem; height: 0.45rem; border-radius: 2px; background: var(--c); }
 .panels { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: var(--space-4); }
 .panel { padding: var(--space-4); min-width: 0; }
 .panel h3 { margin-bottom: var(--space-3); }
@@ -146,7 +162,14 @@ table.threads { width: 100%; border-collapse: collapse; }
 .bars { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.15rem; }
 .bars a { display: grid; grid-template-columns: minmax(80px, 34%) 1fr 4ch; gap: var(--space-2); align-items: center; color: var(--text); text-decoration: none; font-size: 0.85rem; padding: 0.25rem 0.35rem; border-radius: var(--radius-sm); }
 .bars a:hover { background: var(--surface-2); }
-.bars a > span:first-child { overflow-wrap: anywhere; }
+.bars a > span:first-child { overflow-wrap: break-word; min-width: 0; }
+/* Shared columns across rows: the label column fits the longest label (up to 55%), so repo names stay on one line. */
+@supports (grid-template-columns: subgrid) {
+  .bars { grid-template-columns: fit-content(55%) minmax(3rem, 1fr) auto; column-gap: var(--space-2); }
+  .bars li { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; }
+  .bars a { grid-column: 1 / -1; grid-template-columns: subgrid; gap: inherit; column-gap: var(--space-2); }
+  .bars a > span:last-child { min-width: 3ch; }
+}
 .bars a > span:last-child { text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; }
 .bar { height: 0.8rem; background: var(--surface-2); border-radius: 999px; overflow: hidden; }
 .bar > span { display: block; height: 100%; border-radius: 999px; background: var(--bar-color, var(--accent)); min-width: 2px; }

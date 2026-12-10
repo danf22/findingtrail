@@ -14,7 +14,7 @@ import {
 import { useDataSource } from '../data/DataProvider';
 import { BarList, TrendChart } from './charts';
 import { formatDuration } from './format';
-import { formatDate, SEVERITY_LABEL, toolLabel, typeLabel } from './labels';
+import { formatDate, SEVERITIES, SEVERITY_LABEL, toolLabel, typeLabel } from './labels';
 import type { Role } from '../auth/authClient';
 import { Boards } from './dashboards/Boards';
 import { boardHref, listHref, metricsHref, navigate, threadHref, type Board } from './router';
@@ -129,7 +129,7 @@ function Body({ data }: { data: DashboardData }) {
   return (
     <>
       <div className="cards">
-        <MetricCard label="Threads" value={String(agg.total.count)} href={listHref(agg.total.drillDown)} />
+        <MetricCard label="Threads" value={String(agg.total.count)} href={listHref(agg.total.drillDown)} spark={agg.trend.map((b) => b.count)} delta={recentChange(agg.trend)} />
         <MetricCard label="With dev reply" value={`${agg.withReply.pct}%`} detail={`${agg.withReply.count} threads`} href={listHref(agg.withReply.drillDown)} />
         <MetricCard label="Resolved" value={`${agg.resolved.pct}%`} detail={`${agg.resolved.count} threads`} href={listHref(agg.resolved.drillDown)} />
         <MetricCard label="Median time to first reply" value={formatDuration(agg.medianReply.medianMs)} detail={`${agg.medianReply.count} threads`} href={listHref(agg.medianReply.drillDown)} />
@@ -140,7 +140,7 @@ function Body({ data }: { data: DashboardData }) {
         <BarList title="By finding type" buckets={agg.byType} label={typeLabel} />
         <BarList
           title="By severity"
-          buckets={agg.bySeverity}
+          buckets={bySeverityRank(agg.bySeverity)}
           label={(k) => SEVERITY_LABEL[k as keyof typeof SEVERITY_LABEL] ?? k}
           color={(k) => `var(--sev-${k in SEVERITY_LABEL ? k : 'unknown'})`}
         />
@@ -205,13 +205,50 @@ function Body({ data }: { data: DashboardData }) {
     </>
   );
 }
-function MetricCard({ label, value, detail, href }: { label: string; value: string; detail?: string; href: string }) {
+/** Severity buckets in severity order (critical first), not by count. */
+export const bySeverityRank = (buckets: Bucket[]) =>
+  [...buckets].sort((a, b) => rank(a.key) - rank(b.key));
+const rank = (k: string) => {
+  const i = SEVERITIES.indexOf(k as (typeof SEVERITIES)[number]);
+  return i < 0 ? SEVERITIES.length : i;
+};
+/** Threads in the last 4 weeks against the 4 weeks before; null without enough history. */
+/** Threads in the 4 weeks up to the latest active week against the 4 weeks before (calendar weeks, gaps count as 0). */
+export function recentChange(trend: Bucket[]): { pct: number; weeks: number } | null {
+  const WEEK = 7 * 86_400_000;
+  const dated = trend.map((b) => ({ at: Date.parse(b.drillDown.from ?? ''), n: b.count })).filter((b) => Number.isFinite(b.at));
+  if (dated.length < 2) return null;
+  const latest = Math.max(...dated.map((b) => b.at));
+  const inRange = (lo: number, hi: number) => dated.filter((b) => b.at > latest - hi * WEEK && b.at <= latest - lo * WEEK).reduce((s, b) => s + b.n, 0);
+  const last = inRange(0, 4);
+  const prev = inRange(4, 8);
+  if (prev === 0) return null;
+  return { pct: Math.round(((last - prev) / prev) * 100), weeks: 4 };
+}
+function Sparkline({ values }: { values: number[] }) {
+  if (values.length < 2) return null;
+  const w = 120;
+  const h = 28;
+  const max = Math.max(1, ...values);
+  const pts = values.map((v, i) => `${((i / (values.length - 1)) * w).toFixed(1)},${(h - 2 - (v / max) * (h - 4)).toFixed(1)}`);
+  return (
+    <svg className="spark" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" aria-hidden="true" focusable="false">
+      <polygon className="spark-area" points={`0,${h} ${pts.join(' ')} ${w},${h}`} />
+      <polyline className="spark-line" points={pts.join(' ')} />
+    </svg>
+  );
+}
+function MetricCard({ label, value, detail, href, spark, delta }: { label: string; value: string; detail?: string; href: string; spark?: number[]; delta?: { pct: number; weeks: number } | null }) {
+  // More findings is not good news: an increase is shown in the warning color.
+  const deltaText = delta ? `${delta.pct > 0 ? '▲' : delta.pct < 0 ? '▼' : '■'} ${Math.abs(delta.pct)}% vs prior ${delta.weeks} weeks` : null;
   return (
     <div className="card">
-      <a href={href} aria-label={`${label}: ${value}${detail ? ` (${detail})` : ''}`}>
+      <a href={href} aria-label={`${label}: ${value}${detail ? ` (${detail})` : ''}${deltaText ? `, ${deltaText.slice(2)}` : ''}`}>
         <span>{label}</span>
         <span className="value">{value}</span>
         {detail ? <span className="muted">{detail}</span> : null}
+        {deltaText ? <span className={`card-delta ${delta!.pct > 0 ? 'card-delta-up' : 'card-delta-down'}`}>{deltaText}</span> : null}
+        {spark ? <Sparkline values={spark} /> : null}
       </a>
     </div>
   );

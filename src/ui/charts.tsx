@@ -1,5 +1,16 @@
 import type { Bucket } from '@findingtrail/domain';
+import { Fragment } from 'react';
 import { listHref } from './router';
+/** Lets "owner/repo" wrap after the slash instead of in the middle of a word. */
+function breakAtSlash(text: string) {
+  const parts = text.split('/');
+  return parts.map((p, i) => (
+    <Fragment key={i}>
+      {p}
+      {i < parts.length - 1 ? <>/<wbr /></> : null}
+    </Fragment>
+  ));
+}
 export function BarList({
   title,
   buckets,
@@ -23,7 +34,7 @@ export function BarList({
           {buckets.map((b) => (
             <li key={b.key}>
               <a href={listHref(b.drillDown)} aria-label={`${label(b.key)}: ${b.count}`}>
-                <span>{label(b.key)}</span>
+                <span>{breakAtSlash(label(b.key))}</span>
                 <span className="bar" aria-hidden="true">
                   <span style={{ width: `${(b.count / max) * 100}%`, ['--bar-color' as string]: color?.(b.key) }} />
                 </span>

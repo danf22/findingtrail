@@ -64,5 +64,7 @@ describe('Dashboard', () => {
     expect(formatDuration(null)).toBe('—');
     expect(formatDuration(3_600_000 * 5)).toBe('5 h');
     expect(formatDuration(3_600_000 * 72)).toBe('3 d');
+    expect(formatDuration(86_400_000 * 91)).toBe('3 mo');
+    expect(formatDuration(86_400_000 * 787.8)).toBe('2.2 y');
   });
 });
