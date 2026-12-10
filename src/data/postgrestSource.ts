@@ -149,6 +149,8 @@ const byCreated = (a: RowComment, b: RowComment) => a.createdAt.localeCompare(b.
 const prKey = (repo: string, n: number) => `${repo}#${n}`;
 const AI_MESSAGES: Record<number, string> = {
   409: 'An analysis is already running. Try again in a few minutes.',
+  422: 'The Bedrock guardrail blocked this request. Check the blocked count in the runs table.',
+  500: 'The AI run failed. Try again.',
   424: 'Model access is not enabled for this model. Enable it in the Amazon Bedrock console.',
   429: 'The model is busy. Try again shortly.',
   502: 'The model call failed. Try again.',
