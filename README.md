@@ -22,7 +22,7 @@ Only the comment formats observed in those repositories are parsed. Summary comm
 - **Admin**: Settings has a Scanner tools table to enable or disable each tool and edit its bot login pattern.
 - **Stored values**: the role value `aikido` and `resolved_by_kind = 'aikido'` are kept as the generic "scanner bot" value (no data migration). The UI shows the tool name.
 
-Live URL: https://findingtrail.amplify.app. Judges: see [Judge access](#judge-access).
+Live URL: https://findingtrail.amplify.app. Judges: see [Judge access](#judge-access). Built in Kiro with the AWS Agent Toolkit Amplify skill: see [docs/agent-toolkit.md](docs/agent-toolkit.md).
 
 ## Features
 - Multi-tool: Aikido, Wiz Code, Snyk, SonarQube Cloud and Dependabot (see [Supported tools](#supported-tools)).
