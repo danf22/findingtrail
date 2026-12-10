@@ -11,6 +11,35 @@ export const DASHBOARD_FROM_ANSWER = 'Create a dashboard from your last answer, 
 /** An answer with numbers that did not already propose a dashboard is worth offering as one. */
 export const offersDashboard = (m: { role: string; content: string; dashboard?: unknown; blocked?: boolean; sample?: boolean }) =>
   m.role === 'assistant' && !m.blocked && !m.dashboard && /\d/.test(m.content) && (/^\s*\|.*\|\s*$/m.test(m.content) || /\*\*[^*]*\d[^*]*\*\*/.test(m.content));
+/**
+ * Where the top bar ends on screen, so the panel opens below it instead of covering the navigation.
+ * The bar is sticky and can wrap or sit under the demo banner, so it is measured, not hard-coded.
+ */
+function useTopbarBottom(active: boolean): number {
+  const [bottom, setBottom] = useState(0);
+  useEffect(() => {
+    if (!active) return;
+    const bar = document.querySelector<HTMLElement>('.topbar');
+    if (!bar) return;
+    let frame = 0;
+    const measure = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => setBottom(Math.max(0, Math.round(bar.getBoundingClientRect().bottom))));
+    };
+    measure();
+    window.addEventListener('scroll', measure, { passive: true });
+    window.addEventListener('resize', measure);
+    const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
+    ro?.observe(bar);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener('scroll', measure);
+      window.removeEventListener('resize', measure);
+      ro?.disconnect();
+    };
+  }, [active]);
+  return bottom;
+}
 interface UiMessage {
   id: string;
   role: 'user' | 'assistant';
@@ -262,10 +291,12 @@ export function ChatPanel({ api, open, onClose }: { api: ChatApi; open: boolean;
   const pct = usage && usage.limit > 0 ? Math.min(1, usage.used / usage.limit) : 0;
   const RING = 2 * Math.PI * 9;
   const lastAssistantId = [...messages].reverse().find((m) => m.role === 'assistant')?.id;
+  const top = useTopbarBottom(open);
   const privacy = 'I only read the data you can see. I can propose dashboards, but only you can save them. Your questions and my answers are stored for 30 days; masked comment text is sent to the model only when I read a thread.';
   return (
     <aside
       className="chat-panel"
+      style={top > 0 ? { top } : undefined}
       role="dialog"
       aria-label="Assistant"
       aria-modal="false"
