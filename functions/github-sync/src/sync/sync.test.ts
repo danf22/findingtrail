@@ -5,6 +5,7 @@ import { createGithubClient } from '../github/client';
 import { fakeDb } from '../testing/fakeDb';
 import { fakeFetch, jsonRes } from '../testing/fakeGithub';
 import { BODY_SAST, BODY_SECRET, inlineReply, inlineRoot, issueComment, pull, reviewThread, BOT, DEV } from '../../tests/fixtures/github';
+import { MAX_BODY_CHARS, TRUNCATED_NOTE } from './map';
 import { runSync } from './repo';
 type Rec = Record<string, unknown>;
 const NOW = Date.parse('2026-02-01T00:00:00Z');
@@ -302,5 +303,60 @@ describe('time budget', () => {
     expect(r2).toMatchObject({ status: 'partial', remaining: ['acme/a'] });
     expect(s2.db.rows('repos')[0]).toMatchObject({ sync_state: 'pending' });
     expect(s2.db.rows('repos')[0]!.cursor).toBeUndefined();
+  });
+});
+describe('large and damaged repositories', () => {
+  it('skips a pull request GitHub no longer returns (404) and syncs the rest', async () => {
+    const s = setup({
+      issue: () => jsonRes([
+        issueComment(201, 7, 'pull', BOT, 'Summary of findings', '2026-01-10T00:00:00Z'),
+        issueComment(205, 12, 'pull', BOT, 'Summary on a deleted PR', '2026-01-10T00:00:00Z'),
+      ]),
+    });
+    const r = await run(s);
+    expect(r.repos[0]).toMatchObject({ status: 'ok' });
+    expect(s.db.rows('repos')[0]).toMatchObject({ sync_state: 'done', last_error: null });
+    expect(s.db.rows('threads').some((t) => t.pr_number === 12)).toBe(false);
+    expect(s.db.rows('threads').some((t) => t.pr_number === 7)).toBe(true);
+    expect(s.logs).toContainEqual(expect.objectContaining({ event: 'pull_request_gone', pr: 12 }));
+  });
+  it('stores at most MAX_BODY_CHARS of a huge comment, keeping its start', async () => {
+    const huge = 'High severity: hardcoded secret. ' + 'x'.repeat(MAX_BODY_CHARS * 2);
+    const s = setup({ inline: () => jsonRes([inlineRoot(101, 7, huge, '2026-01-10T00:00:00Z')]), issue: () => jsonRes([]) });
+    await run(s);
+    const body = String(s.db.rows('comments').find((c) => c.github_id === 101)!.body);
+    expect(body.length).toBe(MAX_BODY_CHARS + TRUNCATED_NOTE.length);
+    expect(body.startsWith('High severity: hardcoded secret.')).toBe(true);
+    expect(body.endsWith(TRUNCATED_NOTE)).toBe(true);
+  });
+  it('syncs in chunks and saves the cursor after each one, so a run that runs out of time resumes', async () => {
+    // Three pages of inline comments; one page per chunk. The second chunk runs out of time.
+    const pages = [
+      [inlineRoot(101, 7, BODY_SECRET, '2026-01-10T00:00:00Z')],
+      [inlineRoot(103, 8, BODY_SAST, '2026-01-12T00:00:00Z')],
+      [inlineRoot(104, 7, BODY_SAST, '2026-01-13T00:00:00Z')],
+    ];
+    let page = 0;
+    const s = setup({
+      inline: () => {
+        const i = page++;
+        if (i === 1) s.clock.now += 1_000_000; // the budget runs out while the second chunk is ingested
+        return jsonRes(pages[Math.min(i, 2)]!, i < 2 ? { headers: link('/repos/acme/a/pulls/comments?page=' + (i + 2)) } : {});
+      },
+      issue: () => jsonRes([]),
+    });
+    const first = await run(s, { chunkPages: 1, deadline: NOW + 300_000 });
+    expect(first.repos[0] ?? { status: 'partial' }).toMatchObject({ status: 'partial' });
+    const repo = s.db.rows('repos')[0]!;
+    expect(repo).toMatchObject({ sync_state: 'pending', cursor: '2026-01-10T00:00:00Z' });
+    expect(s.db.rows('comments').map((c) => c.github_id)).toContain(101);
+    // The next run starts from the saved cursor instead of the beginning of history.
+    s.gh.calls.length = 0;
+    s.clock.now = NOW;
+    page = 1;
+    const second = await run(s, { chunkPages: 1, deadline: NOW + 10_000_000 });
+    expect(second.repos[0]).toMatchObject({ status: 'ok' });
+    expect(s.gh.calls.find((c) => c.url.includes('/pulls/comments?'))!.url).toContain('since=2026-01-10T00%3A00%3A00Z');
+    expect(s.db.rows('comments').map((c) => c.github_id).sort()).toEqual([101, 103, 104]);
   });
 });

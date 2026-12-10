@@ -24,6 +24,8 @@ export interface GithubClient {
   request<T = unknown>(method: string, path: string, body?: unknown): Promise<T>;
   /** Follows `Link: rel="next"`; `itemsKey` names the array inside object responses (e.g. `repositories`). */
   paginate<T = unknown>(path: string, itemsKey?: string): Promise<T[]>;
+  /** Reads at most `maxPages` pages; `more` is true when GitHub has further pages. */
+  paginateChunk<T = unknown>(path: string, maxPages: number): Promise<{ items: T[]; more: boolean }>;
   graphql<T = unknown>(query: string, variables?: Record<string, unknown>): Promise<T>;
 }
 
@@ -96,6 +98,18 @@ export function createGithubClient(opts: GithubClientOptions): GithubClient {
         url = next(res.headers.get('link'));
       }
       return out;
+    },
+    async paginateChunk<T>(path: string, maxPages: number) {
+      const items: T[] = [];
+      let url: string | null = `${api}${path}`;
+      for (let page = 0; url && page < maxPages; page++) {
+        const res = await send('GET', url);
+        const json = (await res.json()) as unknown;
+        if (!Array.isArray(json)) throw new GithubError('github_unexpected_response', res.status);
+        items.push(...(json as T[]));
+        url = next(res.headers.get('link'));
+      }
+      return { items, more: url !== null };
     },
     async graphql<T>(query: string, variables?: Record<string, unknown>) {
       const res = await send('POST', `${api}/graphql`, { query, variables });

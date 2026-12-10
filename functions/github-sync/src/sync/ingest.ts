@@ -83,6 +83,15 @@ function threadRow(t: Thread, existing: Rec | undefined, env: SyncEnv, prTitle: 
  * Turns a delta of GitHub comments into thread, comment and PR rows (idempotent upserts).
  * A touched thread is rebuilt from its stored comments plus the delta, so partial deltas never shrink a thread.
  */
+/** The pull request, or null when GitHub answers 404 (the PR was deleted). */
+export async function getPull(env: SyncEnv, repo: string, pr: number): Promise<ApiPull | null> {
+  try {
+    return await env.gh.request<ApiPull>('GET', `/repos/${repo}/pulls/${pr}`);
+  } catch (e) {
+    if (e instanceof GithubError && e.status === 404) return null;
+    throw e;
+  }
+}
 export async function ingestComments(ctx: Ctx, repo: string, input: IngestInput, env: SyncEnv): Promise<IngestResult> {
   const delta = [
     ...input.inline.map((c) => mapInline(repo, c)),
@@ -136,7 +145,12 @@ export async function ingestComments(ctx: Ctx, repo: string, input: IngestInput,
       ...buildConversationThreads(all, env.tools).filter((t) => t.prNumber === pr),
     ].filter((t) => touched.has(t.id) || (t.kind === 'conversation' && hasConversation));
     if (!threads.length) continue;
-    const pull = input.pulls?.get(pr) ?? (await env.gh.request<ApiPull>('GET', `/repos/${repo}/pulls/${pr}`));
+    const pull = input.pulls?.get(pr) ?? (await getPull(env, repo, pr));
+    if (!pull) {
+      // GitHub can remove a pull request (spam, account deletion) while its issue and comments remain.
+      ctx.log({ event: 'pull_request_gone', repo, pr });
+      continue;
+    }
     await upsertBatches(ctx.service, 'threads', threads.map((t) => threadRow(t, threadById.get(t.id), env, pull.title ?? null, pull.body ?? null)), 'id');
     const commentRows = threads.flatMap((t) =>
       t.comments.map((c) => ({

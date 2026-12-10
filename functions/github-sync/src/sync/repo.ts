@@ -3,7 +3,7 @@ import type { Ctx } from '../context';
 import { GithubError } from '../github/client';
 import { loadSyncConfig, type SyncConfig, type SyncEnv } from './config';
 import { ok } from './db';
-import { ingestComments } from './ingest';
+import { getPull, ingestComments } from './ingest';
 import { prRow, type ApiInlineComment, type ApiIssueComment, type ApiPull } from './map';
 import { refreshResolution, savePullRequests } from './resolution';
 type Rec = Record<string, unknown>;
@@ -12,12 +12,19 @@ export const RESERVE_MS = 30_000;
 /** Abort inside a repo when less than this is left (checked between PRs). */
 const GUARD_MS = 10_000;
 const OVERLAP_MS = 60_000;
+/**
+ * Pages (of 100 comments) read per endpoint before the chunk is saved. A large repository is synced in chunks and
+ * the cursor is saved after each one, so a run that runs out of time resumes where it stopped instead of starting over.
+ */
+export const CHUNK_PAGES = 5;
 export interface RunOptions {
   type: 'backfill' | 'reconcile';
   repos?: string[];
   includeArchived?: boolean;
   /** Epoch ms at which the Lambda is killed. */
   deadline: number;
+  /** Pages per endpoint per chunk (tests use a small value). */
+  chunkPages?: number;
 }
 export interface RepoOutcome {
   repo: string;
@@ -53,34 +60,55 @@ async function syncRepo(ctx: Ctx, row: Rec, cfg: SyncConfig, opts: RunOptions, i
         if (ctx.now() > opts.deadline - GUARD_MS) throw new Error('time_budget');
       },
     };
-    const since = (row.cursor as string | null) || cfg.historyStart;
-    const q = `sort=updated&direction=asc&per_page=100${since ? `&since=${encodeURIComponent(since)}` : ''}`;
-    const inline = await env.gh.paginate<ApiInlineComment>(`/repos/${repo}/pulls/comments?${q}`);
-    const issue = await env.gh.paginate<ApiIssueComment>(`/repos/${repo}/issues/comments?${q}`);
-    const ing = await ingestComments(ctx, repo, { inline, issue }, env);
+    const chunkPages = opts.chunkPages ?? CHUNK_PAGES;
+    const prev = (row.cursor as string | null) ?? null;
+    let since = prev || cfg.historyStart;
+    let maxUpdated: string | null = null;
+    const done = new Set<number>();
+    const updatedOf = (c: { updated_at?: string; created_at: string }) => c.updated_at ?? c.created_at;
+    const resolve = async (prs: Map<number, Rec>) => {
+      try {
+        await refreshResolution(ctx, env, repo, prs.keys());
+      } catch (e) {
+        // Outside the installation, GraphQL may be refused: keep the threads with unknown resolution instead of failing the repo.
+        if (row.external !== true || !(e instanceof GithubError)) throw e;
+        ctx.log({ event: 'resolution_unavailable', repo, code: e.code });
+      }
+      await savePullRequests(ctx, repo, prs);
+    };
+    for (;;) {
+      env.guard();
+      const q = `sort=updated&direction=asc&per_page=100${since ? `&since=${encodeURIComponent(since)}` : ''}`;
+      const inline = await env.gh.paginateChunk<ApiInlineComment>(`/repos/${repo}/pulls/comments?${q}`, chunkPages);
+      const issue = await env.gh.paginateChunk<ApiIssueComment>(`/repos/${repo}/issues/comments?${q}`, chunkPages);
+      const ing = await ingestComments(ctx, repo, { inline: inline.items, issue: issue.items }, env);
+      await resolve(new Map(ing.prs));
+      for (const n of ing.prs.keys()) done.add(n);
+      outcome = { repo, status: 'ok', comments: outcome.comments + ing.comments, threads: outcome.threads + ing.threads };
+      if (ing.maxUpdated && (!maxUpdated || ing.maxUpdated > maxUpdated)) maxUpdated = ing.maxUpdated;
+      if (!inline.more && !issue.more) break;
+      // Both endpoints are read in updated order; everything up to the earlier of the two last timestamps is stored.
+      const ends = [inline, issue].filter((r) => r.more && r.items.length > 0).map((r) => updatedOf(r.items[r.items.length - 1]!));
+      const safe = ends.sort()[0];
+      if (!safe || (since && safe <= since)) break; // no progress possible (a whole chunk shares one timestamp)
+      since = safe;
+      await ok(ctx.service.from('repos').update({ cursor: since }).eq('full_name', repo));
+    }
     // Resolution can change without any new comment, so PRs with open inline threads are refreshed too.
     const stored = (await ok(ctx.service.from('threads').select('*').eq('repo', repo).eq('resolved', false))) ?? [];
-    const prs = new Map(ing.prs);
+    const open = new Map<number, Rec>();
     for (const t of stored) {
       const n = Number(t.pr_number);
-      if (t.kind !== 'inline' || prs.has(n)) continue;
+      if (t.kind !== 'inline' || done.has(n) || open.has(n)) continue;
       env.guard();
-      prs.set(n, prRow(repo, await env.gh.request<ApiPull>('GET', `/repos/${repo}/pulls/${n}`)));
+      const pull = await getPull(env, repo, n);
+      if (pull) open.set(n, prRow(repo, pull));
     }
-    try {
-      await refreshResolution(ctx, env, repo, prs.keys());
-    } catch (e) {
-      // Outside the installation, GraphQL may be refused: keep the threads with unknown resolution instead of failing the repo.
-      if (row.external !== true || !(e instanceof GithubError)) throw e;
-      ctx.log({ event: 'resolution_unavailable', repo, code: e.code });
-    }
-    await savePullRequests(ctx, repo, prs);
-    outcome = { repo, status: 'ok', comments: ing.comments, threads: ing.threads };
-    const prev = (row.cursor as string | null) ?? null;
-    cursor = prev;
-    if (ing.maxUpdated) {
-      const next = new Date(Date.parse(ing.maxUpdated) - OVERLAP_MS).toISOString();
-      if (!prev || next > prev) cursor = next;
+    if (open.size > 0) await resolve(open);
+    cursor = since && since !== cfg.historyStart ? since : prev;
+    if (maxUpdated) {
+      const next = new Date(Date.parse(maxUpdated) - OVERLAP_MS).toISOString();
+      if (!cursor || next > cursor) cursor = next;
     }
   } catch (e) {
     const info = errorInfo(e);

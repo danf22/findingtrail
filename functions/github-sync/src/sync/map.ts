@@ -39,6 +39,17 @@ export interface ApiPull {
   html_url?: string | null;
   base?: { ref?: string | null } | null;
 }
+/**
+ * Longest comment body stored. GitHub allows 65,536 characters per comment, but some PR comments (for example
+ * pasted logs) are larger; a few of those in one batch made the backend reject the write. The start of the
+ * comment, where scanners put the title and severity, is kept.
+ */
+export const MAX_BODY_CHARS = 20_000;
+export const TRUNCATED_NOTE = '\n\n[comment truncated by FindingTrail]';
+export function capBody(body: string | null | undefined): string {
+  const b = body ?? '';
+  return b.length > MAX_BODY_CHARS ? b.slice(0, MAX_BODY_CHARS) + TRUNCATED_NOTE : b;
+}
 const lastNumber = (url: string | undefined): number | null => {
   const n = Number(/\/(\d+)$/.exec(url ?? '')?.[1]);
   return Number.isSafeInteger(n) && n > 0 ? n : null;
@@ -53,7 +64,7 @@ export function mapInline(repo: string, c: ApiInlineComment): GithubComment | nu
     prNumber,
     author: c.user?.login ?? '',
     authorType: c.user?.type ?? 'User',
-    body: c.body ?? '',
+    body: capBody(c.body),
     createdAt: c.created_at,
     updatedAt: c.updated_at ?? c.created_at,
     inReplyToId: c.in_reply_to_id ?? null,
@@ -74,7 +85,7 @@ export function mapIssue(repo: string, c: ApiIssueComment): GithubComment | null
     prNumber,
     author: c.user?.login ?? '',
     authorType: c.user?.type ?? 'User',
-    body: c.body ?? '',
+    body: capBody(c.body),
     createdAt: c.created_at,
     updatedAt: c.updated_at ?? c.created_at,
     inReplyToId: null,
