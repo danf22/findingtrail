@@ -283,7 +283,8 @@ describe('eligibility', () => {
     const repos = [A, mk('acme/off', { included: false }), mk('acme/demo', { source: 'demo' }), mk('acme/gone', { access_state: 'no_access' }), mk('acme/old', { archived: true })];
     const s = setup({ repos, extra: { 'GET /repos/acme/old/': () => jsonRes([]) } });
     expect((await run(s)).repos.map((r) => r.repo)).toEqual(['acme/a']);
-    expect((await run(s, { includeArchived: true })).repos.map((r) => r.repo)).toEqual(['acme/a', 'acme/old']);
+    // acme/a is done after the first run, so the never-synced acme/old goes first.
+    expect((await run(s, { includeArchived: true })).repos.map((r) => r.repo).sort()).toEqual(['acme/a', 'acme/old']);
     expect((await run(s, { repos: ['acme/off'] })).repos).toEqual([]);
   });
 });
@@ -345,7 +346,7 @@ describe('large and damaged repositories', () => {
       },
       issue: () => jsonRes([]),
     });
-    const first = await run(s, { chunkPages: 1, deadline: NOW + 300_000 });
+    const first = await run(s, { chunkPages: 1, repoSliceMs: 300_000, deadline: NOW + 300_000 });
     expect(first.repos[0] ?? { status: 'partial' }).toMatchObject({ status: 'partial' });
     const repo = s.db.rows('repos')[0]!;
     expect(repo).toMatchObject({ sync_state: 'pending', cursor: '2026-01-10T00:00:00Z' });
@@ -354,7 +355,7 @@ describe('large and damaged repositories', () => {
     s.gh.calls.length = 0;
     s.clock.now = NOW;
     page = 1;
-    const second = await run(s, { chunkPages: 1, deadline: NOW + 10_000_000 });
+    const second = await run(s, { chunkPages: 1, repoSliceMs: 10_000_000, deadline: NOW + 10_000_000 });
     expect(second.repos[0]).toMatchObject({ status: 'ok' });
     expect(s.gh.calls.find((c) => c.url.includes('/pulls/comments?'))!.url).toContain('since=2026-01-10T00%3A00%3A00Z');
     expect(s.db.rows('comments').map((c) => c.github_id).sort()).toEqual([101, 103, 104]);
@@ -371,5 +372,28 @@ describe('firewall-safe writes', () => {
     const wire = JSON.stringify(s.db.rpcCalls);
     for (const needle of ['<script>', '../../', '169.254.169.254', 'http://']) expect(wire).not.toContain(needle);
     expect(s.db.writes.filter((w) => w === 'upsert:comments').length).toBeGreaterThan(0);
+  });
+});
+describe('fair scheduling', () => {
+  it('gives each repository a time slice so a large one does not starve the others', async () => {
+    const B: Rec = { ...A, full_name: 'acme/b' };
+    let s!: ReturnType<typeof setup>;
+    s = setup({
+      repos: [A, B],
+      // acme/a never finishes: every page takes 40 s of the clock and links to another page.
+      inline: (n) => { s.clock.now += 40_000; return jsonRes([inlineRoot(1000 + n, 7, BODY_SAST, `2026-01-${String(10 + (n % 15)).padStart(2, '0')}T00:00:00Z`)], { headers: link('/repos/acme/a/pulls/comments?page=' + (n + 1)) }); },
+      extra: { 'GET /repos/acme/b/pulls/comments?': () => jsonRes([]), 'GET /repos/acme/b/issues/comments?': () => jsonRes([]) },
+    });
+    const r = await run(s, { chunkPages: 1, repoSliceMs: 75_000, deadline: NOW + 290_000 });
+    expect(r.repos.find((x) => x.repo === 'acme/a')).toMatchObject({ status: 'partial' });
+    expect(r.repos.find((x) => x.repo === 'acme/b')).toMatchObject({ status: 'ok' });
+    expect(s.db.rows('repos').find((x) => x.full_name === 'acme/b')).toMatchObject({ sync_state: 'done' });
+  });
+  it('runs repositories with pending work before the ones already done', async () => {
+    const done: Rec = { ...A, full_name: 'acme/a', sync_state: 'done' };
+    const pending: Rec = { ...A, full_name: 'acme/z', sync_state: 'pending' };
+    const s = setup({ repos: [done, pending], extra: { 'GET /repos/acme/z/': () => jsonRes([]) } });
+    const r = await run(s);
+    expect(r.repos.map((x) => x.repo)).toEqual(['acme/z', 'acme/a']);
   });
 });

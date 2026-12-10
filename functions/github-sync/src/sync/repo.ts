@@ -16,7 +16,12 @@ const OVERLAP_MS = 60_000;
  * Pages (of 100 comments) read per endpoint before the chunk is saved. A large repository is synced in chunks and
  * the cursor is saved after each one, so a run that runs out of time resumes where it stopped instead of starting over.
  */
-export const CHUNK_PAGES = 5;
+export const CHUNK_PAGES = 2;
+/**
+ * Most time one repository may use in a run. Without it a large repository used the whole invocation and the
+ * repositories after it never ran. The repository resumes from its saved cursor in the next run.
+ */
+export const REPO_SLICE_MS = 75_000;
 export interface RunOptions {
   type: 'backfill' | 'reconcile';
   repos?: string[];
@@ -25,6 +30,8 @@ export interface RunOptions {
   deadline: number;
   /** Pages per endpoint per chunk (tests use a small value). */
   chunkPages?: number;
+  /** Time budget per repository (tests use a small value). */
+  repoSliceMs?: number;
 }
 export interface RepoOutcome {
   repo: string;
@@ -112,7 +119,8 @@ async function syncRepo(ctx: Ctx, row: Rec, cfg: SyncConfig, opts: RunOptions, i
     }
   } catch (e) {
     const info = errorInfo(e);
-    outcome = { repo, status: info.code === 'time_budget' ? 'partial' : 'error', comments: 0, threads: 0, error: info };
+    // Chunks already stored stay stored: keep their counts.
+    outcome = { repo, status: info.code === 'time_budget' ? 'partial' : 'error', comments: outcome.comments, threads: outcome.threads, error: info };
   }
   const finished = new Date(ctx.now()).toISOString();
   const progress = { comments: outcome.comments, threads: outcome.threads };
@@ -154,7 +162,8 @@ export async function runSync(ctx: Ctx, opts: RunOptions): Promise<RunResult> {
         (opts.includeArchived === true || r.archived !== true) &&
         (!wanted || wanted.has(String(r.full_name))),
     )
-    .sort((a, b) => String(a.full_name).localeCompare(String(b.full_name)));
+    // Repositories that still have work (never synced, pending, error) go first; then by name.
+    .sort((a, b) => Number(a.sync_state === 'done') - Number(b.sync_state === 'done') || String(a.full_name).localeCompare(String(b.full_name)));
   const result: RunResult = { status: 'ok', repos: [], remaining: [] };
   // Public repos outside the installation are read with a token of any connected installation.
   const installs = ((await ok(ctx.service.from('github_installations').select('installation_id'))) ?? []).map((r) => Number(r.installation_id));
@@ -171,7 +180,8 @@ export async function runSync(ctx: Ctx, opts: RunOptions): Promise<RunResult> {
       result.repos.push({ repo: String(row.full_name), status: 'error', comments: 0, threads: 0, error });
       continue;
     }
-    const out = await syncRepo(ctx, row, cfg, opts, installationId);
+    const slice = { ...opts, deadline: Math.min(opts.deadline, ctx.now() + (opts.repoSliceMs ?? REPO_SLICE_MS)) };
+    const out = await syncRepo(ctx, row, cfg, slice, installationId);
     if (out.status === 'partial') result.remaining.push(out.repo);
     result.repos.push(out);
   }
