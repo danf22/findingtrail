@@ -24,8 +24,16 @@ export interface ClassifyOutcome {
   runId: string;
   status: Exclude<RunStatus, 'running'>;
   errorCode: string | null;
-  stats: { classified: number; skipped: number; remaining: number; guardrail?: GuardrailStats };
+  stats: { classified: number; skipped: number; remaining: number; guardrail?: GuardrailStats; blocked?: BlockedThread[] };
 }
+/** A thread the guardrail refused on its own: ids and policy names only, never text. */
+export interface BlockedThread {
+  thread: string;
+  direction: 'input' | 'output';
+  policies: string[];
+}
+/** Cap on blocked threads kept per run, so the stats row stays small. */
+export const MAX_BLOCKED_KEPT = 50;
 export interface RunOptions {
   trigger: 'manual' | 'schedule';
   requestedBy: string | null;
@@ -45,6 +53,7 @@ export async function runClassify(ctx: Ctx, bedrock: BedrockInvoker, opts: RunOp
   let latencyMs = 0;
   const stats: ClassifyOutcome['stats'] = { classified: 0, skipped: 0, remaining: 0 };
   const guardrail = emptyGuardrailStats();
+  const blocked: BlockedThread[] = [];
   try {
     const { rows, stored } = await loadRows(ctx, config);
     const candidates: { row: ThreadRow; hash: string }[] = [];
@@ -98,6 +107,9 @@ export async function runClassify(ctx: Ctx, bedrock: BedrockInvoker, opts: RunOp
           if (e.direction === 'input') guardrail.blockedInput++;
           else guardrail.blockedOutput++;
           addPolicies(guardrail, e.policies);
+          if (blocked.length < MAX_BLOCKED_KEPT) {
+            blocked.push({ thread: sent[0].thread.id, direction: e.direction, policies: e.policies.length > 0 ? [...e.policies] : ['unknown'] });
+          }
           stats.skipped++;
           errorCode ??= errorCodeOf(e);
           continue;
@@ -129,6 +141,7 @@ export async function runClassify(ctx: Ctx, bedrock: BedrockInvoker, opts: RunOp
       stats.skipped += prompt.ids.length - upserts.length;
     }
     if (hasGuardrailActivity(guardrail)) stats.guardrail = guardrail;
+    if (blocked.length > 0) stats.blocked = blocked;
     stats.remaining = candidates.length - stats.classified - stats.skipped;
     // Threads the guardrail refuses on their own are an expected outcome, not unfinished work: when they are the
     // only problem and nothing is left, the run succeeded and the stats still carry the blocked counts.

@@ -16,7 +16,7 @@ import { hasInstallReturn } from './router';
 import { EmptyState, ErrorState, Loading } from './states';
 import { ToolBadge } from './ToolBadge';
 import { useAsync } from './useAsync';
-import { guardrailSummary, runErrorLabel } from './guardrailLabels';
+import { AiRunList } from './AiRunList';
 
 const message = (e: unknown) => (e instanceof Error ? e.message : 'Something went wrong. Try again.');
 const formatDate = (iso: string | null) => (iso ? new Date(iso).toLocaleString() : 'Never');
@@ -583,23 +583,7 @@ function AiSection({ api, readOnly }: { api: AdminApi; readOnly: boolean }) {
         </p>
       ) : null}
       {source.mode === 'demo' ? <p className="panel-note">Demo mode: results are sample data and no model is called.</p> : null}
-      {runs.state.status === 'ready' && runs.state.data.length > 0 ? (
-        <table className="mini-table" aria-label="Recent AI runs">
-          <thead><tr><th>Date</th><th>Kind</th><th>Model</th><th>Status</th><th>Tokens in</th><th>Tokens out</th></tr></thead>
-          <tbody>
-            {runs.state.data.slice(0, 10).map((r) => (
-              <tr key={r.id}>
-                <td>{formatDate(r.createdAt)}</td>
-                <td>{r.kind}</td>
-                <td>{r.modelId === DEMO_MODEL_ID ? 'Sample data (no model called)' : r.modelId}</td>
-                <td>{r.status}{r.errorCode ? ` (${runErrorLabel(r.errorCode)})` : ''}{guardrailSummary(r.stats) ? ` [${guardrailSummary(r.stats)}]` : ''}</td>
-                <td className="num">{r.inputTokens ?? '-'}</td>
-                <td className="num">{r.outputTokens ?? '-'}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      ) : null}
+      {runs.state.status === 'ready' && runs.state.data.length > 0 ? <AiRunList runs={runs.state.data} /> : null}
     </>
   );
 }

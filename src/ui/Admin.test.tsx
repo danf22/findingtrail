@@ -262,7 +262,14 @@ describe('Admin guardrail', () => {
     const blocked = {
       id: 'r1', kind: 'classify' as const, trigger: 'manual' as const, modelId: 'us.amazon.ergo-1.0', status: 'failed' as const,
       createdAt: '2026-02-01T10:00:00.000Z', finishedAt: null, inputTokens: null, outputTokens: null, latencyMs: null,
-      errorCode: 'guardrail_intervened', filters: {}, report: null, stats: { guardrail: { blockedInput: 2, masked: 1 } },
+      errorCode: 'guardrail_intervened', filters: {}, report: null,
+      stats: {
+        guardrail: { blockedInput: 2, masked: 1, policies: { prompt_attack: 1, denied_topic: 1 } },
+        blocked: [
+          { thread: 't-1', direction: 'input', policies: ['prompt_attack'] },
+          { thread: 't-2', direction: 'input', policies: ['denied_topic'] },
+        ],
+      },
     };
     const source: DataSource = sourceFromRows(demoRows, { admin: fakeAdmin([repo()]), listInsightsRuns: async () => [blocked] });
     render(
@@ -270,8 +277,15 @@ describe('Admin guardrail', () => {
         <Admin role="admin" />
       </DataProvider>,
     );
-    const table = await screen.findByRole('table', { name: 'Recent AI runs' });
-    expect(within(table).getByText('failed (Blocked by guardrail) [2 blocked, 1 masked]')).toBeInTheDocument();
+    const list = await screen.findByRole('region', { name: 'Recent AI runs' });
+    expect(within(list).getByText('Blocked by guardrail')).toBeInTheDocument();
+    expect(within(list).getByText('2 blocked')).toBeInTheDocument();
+    expect(within(list).getByText('Why were 2 threads blocked?')).toBeInTheDocument();
+    expect(within(list).getByText('Prompt attack.')).toBeInTheDocument();
+    expect(within(list).getByText('Denied topic.')).toBeInTheDocument();
+    expect(within(list).getByText('1 answer was masked.')).toBeInTheDocument();
+    expect(within(list).getByRole('link', { name: 't-1' })).toHaveAttribute('href', '#/thread/t-1');
+    expect(within(list).queryByText('guardrail_intervened')).toBeNull();
   });
 });
 describe('Admin AI analysis', () => {

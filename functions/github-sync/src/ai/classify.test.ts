@@ -131,6 +131,7 @@ describe('runClassify', () => {
         skipped: 1,
         remaining: 0,
         guardrail: { blockedInput: 1, blockedOutput: 0, masked: 0, toolResultsWithheld: 0, policies: { unknown: 1 } },
+        blocked: [{ thread: 'n13', direction: 'input', policies: ['unknown'] }],
       });
       expect(backend.rows('reply_classifications')).toHaveLength(23);
       expect(backend.rows('reply_classifications').map((r) => r.thread_id)).not.toContain('n13');
