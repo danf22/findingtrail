@@ -141,18 +141,18 @@ describe('runClassify', () => {
       for (const forbidden of [COMMENT_TEXT, SECRET, GUARDRAIL_BLOCKED_INPUT_MESSAGE]) expect(stored).not.toContain(forbidden);
       expect(logs.find((l) => l.event === 'ai_run')).toMatchObject({ guardrailBlockedInput: 1, guardrailBlockedOutput: 0, guardrailMasked: 0 });
     });
-    it('fails the run when every batch is blocked, counting an output block', async () => {
+    it('succeeds with every thread refused on its own, counting an output block per thread', async () => {
       const model = fakeResponses(() => intervened(GUARDRAIL_BLOCKED_OUTPUT_MESSAGE));
       const { ctx, backend } = aiCtx(aiSeed(), model);
       const out = await runClassify(ctx, ctx.bedrock!, opts);
-      expect(out).toMatchObject({ status: 'failed', errorCode: 'guardrail_intervened' });
+      expect(out).toMatchObject({ status: 'succeeded', errorCode: null });
       expect(out.stats.classified).toBe(0);
       expect(out.stats.skipped).toBeGreaterThan(0);
       // Every thread ends up alone in a refused request: one output block per thread.
       expect(out.stats.guardrail).toMatchObject({ blockedInput: 0, blockedOutput: out.stats.skipped });
       expect(model.requests).toHaveLength(2 * out.stats.skipped - 1);
       expect(backend.rows('reply_classifications')).toHaveLength(0);
-      expect(backend.rows('ai_runs')[0]).toMatchObject({ status: 'failed', error_code: 'guardrail_intervened' });
+      expect(backend.rows('ai_runs')[0]).toMatchObject({ status: 'succeeded', error_code: null });
     });
     it('uses a masked answer normally and counts it', async () => {
       const model = fakeResponses((r) => ({ ...intervened(answer(userText(r))) }));

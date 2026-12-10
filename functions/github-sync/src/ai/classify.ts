@@ -132,7 +132,8 @@ export async function runClassify(ctx: Ctx, bedrock: BedrockInvoker, opts: RunOp
     stats.remaining = candidates.length - stats.classified - stats.skipped;
     // Threads the guardrail refuses on their own are an expected outcome, not unfinished work: when they are the
     // only problem and nothing is left, the run succeeded and the stats still carry the blocked counts.
-    if (errorCode === 'guardrail_intervened' && stats.remaining === 0 && stats.classified > 0) errorCode = null;
+    // This also covers a run where only previously refused threads were left (nothing classified).
+    if (errorCode === 'guardrail_intervened' && stats.remaining === 0) errorCode = null;
     const status = errorCode && stats.classified === 0 ? 'failed' : stats.remaining > 0 || errorCode ? 'partial' : 'succeeded';
     await finishRun(ctx, runId, run, { status, inputTokens, outputTokens, latencyMs, errorCode, stats });
     return { runId, status, errorCode, stats };
