@@ -124,7 +124,7 @@ describe('AutoFix severity from the PR description', () => {
 });
 
 describe('Zen firewall update PRs', () => {
-  // Real text of the conversation comment on danf22/SanantonioAWS PRs #67-#70.
+  // Real text of a conversation comment from Aikido Zen update PRs in a private repository.
   const comment =
     "Aikido's automated cron job opened a newer AutoFix. It updates Aikido Zen to the latest release: [\\[Aikido\\] Update Zen firewall to 1.9.0](https://github.com/o/r/pull/70)";
   it('parses the comment as zen_update with informational severity, ahead of autofix', () => {

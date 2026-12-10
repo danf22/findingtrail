@@ -50,7 +50,7 @@ Live URL: https://findingtrail.amplify.app. Judges: see [Judge access](#judge-ac
 - Data access: `src/data` has a swappable `DataSource` (in-memory demo source or the PostgREST source). The app calls the backend with `@aws-amplifygen3/backend-client-js`; the URL and publishable key are inlined at build time from `AMPLIFY_BACKEND_URL` and `AMPLIFY_BACKEND_PUBLISHABLE_KEY`, which each deployment sets.
 - Pure domain logic: `packages/domain` (parser, threads, masking, filters, metrics, CSV) with no AWS dependencies and Vitest tests.
 - Authorization: signed-in users read all tables through RLS (`private.can_read()`); admins are the rows of `public.admins`; nothing is granted to `anon`. Sign-up is closed (`disableSignUp`), so an admin creates every user.
-- Spec: `.kiro/specs/aikido-pr-insights/` (requirements, design, tasks; written in Spanish).
+- Spec: `.kiro/specs/findingtrail/` (requirements, design, tasks; written in Spanish).
 
 ### Known limitation: MFA is enforced in the client
 
@@ -269,7 +269,7 @@ The free plan pauses an unused backend after 7 days; resume it with `aws amplify
 ## GitHub sync
 The admin connects the app to GitHub through a read-only GitHub App, then chooses in the **Admin** screen which repositories to track. Nothing is read from a repository until it is included. Demo data keeps working: the seeded repos are marked `source='demo'`, are shown by default, and are hidden with the **Show demo data** switch once real data exists.
 
-Architecture: the SPA calls the `github-sync` Lambda (`functions/github-sync`, deployed with SAM, Function URL) with the signed-in user's token. The Lambda checks `whoami().is_admin`, then talks to GitHub as the App and writes to the backend as `service_role`. GitHub webhooks hit the same URL at `/webhook` and are authenticated only by the `X-Hub-Signature-256` HMAC. A scheduled run (`rate(6 hours)`) reconciles included repos. Amplify has no documented way to give a backend secret to a SAM Lambda, so the three App secrets live in SSM Parameter Store as SecureString parameters (standard tier, no fixed monthly cost; do not use Secrets Manager). `aws amplifygen3 var set --secret` does not apply to them. See `.kiro/specs/aikido-pr-insights/design.md` section 13.
+Architecture: the SPA calls the `github-sync` Lambda (`functions/github-sync`, deployed with SAM, Function URL) with the signed-in user's token. The Lambda checks `whoami().is_admin`, then talks to GitHub as the App and writes to the backend as `service_role`. GitHub webhooks hit the same URL at `/webhook` and are authenticated only by the `X-Hub-Signature-256` HMAC. A scheduled run (`rate(6 hours)`) reconciles included repos. Amplify has no documented way to give a backend secret to a SAM Lambda, so the three App secrets live in SSM Parameter Store as SecureString parameters (standard tier, no fixed monthly cost; do not use Secrets Manager). `aws amplifygen3 var set --secret` does not apply to them. See `.kiro/specs/findingtrail/design.md` section 13.
 
 ### 1. Create the GitHub App
 In GitHub, go to Settings > Developer settings > GitHub Apps > New GitHub App (use the organization's settings if the repos belong to an organization):
