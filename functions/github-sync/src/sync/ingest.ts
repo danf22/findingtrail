@@ -27,6 +27,11 @@ export interface IngestInput {
   issue: ApiIssueComment[];
   /** PR payloads already in hand (webhooks); other PRs are fetched once. */
   pulls?: Map<number, ApiPull>;
+  /**
+   * Called after each pull request is stored, in processing order. `safeSince` is a timestamp such that every
+   * comment of the input updated before it is already stored, so it can be saved as the resume cursor.
+   */
+  onPullRequestDone?: (pr: number, row: Rec | null, safeSince: string | null) => Promise<void>;
 }
 export interface IngestResult {
   comments: number;
@@ -104,8 +109,15 @@ export async function ingestComments(ctx: Ctx, repo: string, input: IngestInput,
   }
   const byPr = new Map<number, GithubComment[]>();
   for (const c of delta) byPr.set(c.prNumber, [...(byPr.get(c.prNumber) ?? []), c]);
+  // Pull requests in order of their earliest updated comment: after PR k is stored, every comment updated before
+  // the earliest comment of PR k+1 belongs to PRs 1..k, so that timestamp is a safe resume point.
+  const firstUpdated = (list: GithubComment[]) => list.reduce((m, c) => { const u = c.updatedAt ?? c.createdAt; return u < m ? u : m; }, '9999');
+  const order = [...byPr.entries()].map(([pr, list]) => ({ pr, list, first: firstUpdated(list) })).sort((a, b) => (a.first < b.first ? -1 : a.first > b.first ? 1 : a.pr - b.pr));
   const result: IngestResult = { comments: 0, threads: 0, prs: new Map(), maxUpdated };
-  for (const [pr, list] of byPr) {
+  for (let i = 0; i < order.length; i++) {
+    const { pr, list } = order[i]!;
+    const safeSince = order[i + 1]?.first ?? null;
+    const done = async (row: Rec | null) => input.onPullRequestDone?.(pr, row, safeSince);
     env.guard();
     const storedThreads = (await ok(ctx.service.from('threads').select('*').eq('repo', repo).eq('pr_number', pr))) ?? [];
     const threadById = new Map(storedThreads.map((t) => [String(t.id), t]));
@@ -144,11 +156,15 @@ export async function ingestComments(ctx: Ctx, repo: string, input: IngestInput,
       ...buildInlineThreads(all, env.tools).filter((t) => t.prNumber === pr),
       ...buildConversationThreads(all, env.tools).filter((t) => t.prNumber === pr),
     ].filter((t) => touched.has(t.id) || (t.kind === 'conversation' && hasConversation));
-    if (!threads.length) continue;
+    if (!threads.length) {
+      await done(null);
+      continue;
+    }
     const pull = input.pulls?.get(pr) ?? (await getPull(env, repo, pr));
     if (!pull) {
       // GitHub can remove a pull request (spam, account deletion) while its issue and comments remain.
       ctx.log({ event: 'pull_request_gone', repo, pr });
+      await done(null);
       continue;
     }
     await upsertBatches(ctx.service, 'threads', threads.map((t) => threadRow(t, threadById.get(t.id), env, pull.title ?? null, pull.body ?? null)), 'id');
@@ -168,7 +184,9 @@ export async function ingestComments(ctx: Ctx, repo: string, input: IngestInput,
     await upsertBatches(ctx.service, 'comments', commentRows, 'github_id');
     result.threads += threads.length;
     result.comments += commentRows.length;
-    result.prs.set(pr, prRow(repo, pull));
+    const row = prRow(repo, pull);
+    result.prs.set(pr, row);
+    await done(row);
   }
   return result;
 }

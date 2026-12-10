@@ -397,3 +397,30 @@ describe('fair scheduling', () => {
     expect(r.repos.map((x) => x.repo)).toEqual(['acme/z', 'acme/a']);
   });
 });
+describe('checkpoints inside a chunk', () => {
+  it('saves the cursor every few pull requests, so a chunk cut by the time budget keeps its progress', async () => {
+    // 25 conversation comments on 25 PRs, one minute apart; the budget runs out while PR 21 is being stored.
+    const comments = Array.from({ length: 25 }, (_, i) =>
+      issueComment(3000 + i, 100 + i, 'pull', BOT, 'Quality Gate failed', `2026-01-10T00:${String(i).padStart(2, '0')}:00Z`),
+    );
+    let s!: ReturnType<typeof setup>;
+    let pulls = 0;
+    s = setup({
+      inline: () => jsonRes([]),
+      issue: () => jsonRes(comments),
+      extra: {
+        'GET /repos/acme/a/pulls/1': () => {
+          if (++pulls === 21) s.clock.now += 1_000_000;
+          return jsonRes(pull(100 + pulls - 1, 'merged'));
+        },
+      },
+    });
+    const r = await run(s, { repoSliceMs: 300_000 });
+    expect(r.repos[0]).toMatchObject({ status: 'partial' });
+    // Two checkpoints (after PRs 10 and 20): the cursor is the first comment time of PR 21.
+    expect(s.db.rows('repos')[0]!.cursor).toBe('2026-01-10T00:20:00Z');
+    expect(s.db.rows('pull_requests').length).toBe(20);
+    // Conversation-only PRs never query review threads.
+    expect(s.gh.calls.filter((c) => c.url.endsWith('/graphql'))).toHaveLength(0);
+  });
+});

@@ -67,8 +67,10 @@ export async function applyResolution(
 export async function refreshResolution(ctx: Ctx, env: SyncEnv, repo: string, prs: Iterable<number>): Promise<void> {
   for (const pr of prs) {
     env.guard();
-    const states = await fetchReviewThreads(env, repo, pr);
     const rows = (await ok(ctx.service.from('threads').select('*').eq('repo', repo).eq('pr_number', pr))) ?? [];
+    // Resolution exists only for inline review threads: skip the GraphQL call for conversation-only PRs.
+    if (!rows.some((r) => r.kind === 'inline')) continue;
+    const states = await fetchReviewThreads(env, repo, pr);
     for (const row of rows) {
       if (row.kind !== 'inline') continue;
       const rootId = Number(/:inline:(\d+)$/.exec(String(row.id))?.[1]);

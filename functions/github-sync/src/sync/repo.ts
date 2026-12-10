@@ -22,6 +22,8 @@ export const CHUNK_PAGES = 2;
  * repositories after it never ran. The repository resumes from its saved cursor in the next run.
  */
 export const REPO_SLICE_MS = 75_000;
+/** Pull requests stored between two saved cursors inside a chunk. */
+export const CHECKPOINT_PRS = 10;
 export interface RunOptions {
   type: 'backfill' | 'reconcile';
   repos?: string[];
@@ -88,9 +90,32 @@ async function syncRepo(ctx: Ctx, row: Rec, cfg: SyncConfig, opts: RunOptions, i
       const q = `sort=updated&direction=asc&per_page=100${since ? `&since=${encodeURIComponent(since)}` : ''}`;
       const inline = await env.gh.paginateChunk<ApiInlineComment>(`/repos/${repo}/pulls/comments?${q}`, chunkPages);
       const issue = await env.gh.paginateChunk<ApiIssueComment>(`/repos/${repo}/issues/comments?${q}`, chunkPages);
-      const ing = await ingestComments(ctx, repo, { inline: inline.items, issue: issue.items }, env);
-      await resolve(new Map(ing.prs));
-      for (const n of ing.prs.keys()) done.add(n);
+      // Checkpoint every CHECKPOINT_PRS pull requests: resolve and save them, then save the resume cursor, so a
+      // chunk interrupted by the time budget keeps its progress. The cursor never passes the end of an endpoint
+      // that has more pages: comments after that end are not read yet.
+      const pendingEnds = [inline, issue].filter((r) => r.more && r.items.length > 0).map((r) => updatedOf(r.items[r.items.length - 1]!));
+      const cap = pendingEnds.sort()[0] ?? null;
+      let batch = new Map<number, Rec>();
+      let stored = 0;
+      const checkpoint = async (safeSince: string | null) => {
+        if (batch.size > 0) await resolve(batch);
+        for (const n of batch.keys()) done.add(n);
+        batch = new Map();
+        const point = safeSince && cap && cap < safeSince ? cap : safeSince;
+        if (point && (!since || point > since)) {
+          since = point;
+          await ok(ctx.service.from('repos').update({ cursor: since }).eq('full_name', repo));
+        }
+      };
+      const ing = await ingestComments(ctx, repo, {
+        inline: inline.items,
+        issue: issue.items,
+        onPullRequestDone: async (pr, row, safeSince) => {
+          if (row) batch.set(pr, row);
+          if (++stored % CHECKPOINT_PRS === 0) await checkpoint(safeSince);
+        },
+      }, env);
+      await checkpoint(null);
       outcome = { repo, status: 'ok', comments: outcome.comments + ing.comments, threads: outcome.threads + ing.threads };
       if (ing.maxUpdated && (!maxUpdated || ing.maxUpdated > maxUpdated)) maxUpdated = ing.maxUpdated;
       if (!inline.more && !issue.more) break;
