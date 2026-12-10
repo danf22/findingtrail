@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Role } from '../auth/authClient';
 import { useDataSource } from '../data/DataProvider';
 import { BrandMark } from './BrandMark';
@@ -9,16 +9,25 @@ export function AppShell({
   active,
   signOut,
   role,
+  openAssistant = false,
   children,
 }: {
   active: 'list' | 'metrics' | 'insights' | 'developers' | 'admin';
   signOut?: () => void;
   role?: Role;
+  /** Opens the assistant once when the shell appears, so users see it right after they sign in. */
+  openAssistant?: boolean;
   children: ReactNode;
 }) {
   const { mode, chat } = useDataSource();
   const [chatOpen, setChatOpen] = useState(false);
   const launcher = useRef<HTMLButtonElement>(null);
+  const autoOpened = useRef(false);
+  useEffect(() => {
+    if (!openAssistant || !chat || autoOpened.current) return;
+    autoOpened.current = true;
+    setChatOpen(true);
+  }, [openAssistant, chat]);
   const closeChat = () => {
     setChatOpen(false);
     launcher.current?.focus();

@@ -23,9 +23,10 @@ function renderGate(client: AuthClientLike) {
   return render(
     <DataProvider source={source}>
       <AuthGate client={client}>
-        {(signOut, role) => (
+        {(signOut, role, freshSignIn) => (
           <div>
             <p>APP OPEN ({role})</p>
+            <p>{freshSignIn ? 'FRESH SIGN-IN' : 'RESTORED SESSION'}</p>
             <button onClick={signOut}>Sign out</button>
           </div>
         )}
@@ -60,6 +61,12 @@ describe('AuthGate', () => {
     expect(screen.queryByText(/APP OPEN/)).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Verify' }));
     expect(await screen.findByText('APP OPEN (admin)')).toBeInTheDocument();
+    expect(screen.getByText('FRESH SIGN-IN')).toBeInTheDocument();
+  });
+  it('does not flag a session restored on page load as a fresh sign-in', async () => {
+    renderGate(createFakeAuthClient(users(), { restoredSession: { twoFactorEnabled: true } }).client);
+    expect(await screen.findByText(/APP OPEN/)).toBeInTheDocument();
+    expect(screen.getByText('RESTORED SESSION')).toBeInTheDocument();
   });
 
   it('shows an error for a wrong password and a wrong code, and stays closed', async () => {

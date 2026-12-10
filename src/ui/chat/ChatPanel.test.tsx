@@ -80,6 +80,25 @@ describe('assistant panel: access and focus', () => {
     expect(launcher()).toHaveFocus();
     expect(launcher()).toHaveAttribute('aria-expanded', 'false');
   });
+  it('opens by itself right after sign-in, only once', async () => {
+    const source: DataSource = sourceFromRows(demoRows, { chat: fakeChat().api });
+    const { rerender } = render(
+      <DataProvider source={source}>
+        <AppShell active="list" role="viewer" openAssistant><p>page</p></AppShell>
+      </DataProvider>,
+    );
+    const dialog = await screen.findByRole('dialog', { name: 'Assistant' });
+    expect(launcher()).toHaveAttribute('aria-expanded', 'true');
+    expect(within(dialog).getByLabelText('Ask the assistant')).toHaveFocus();
+    await userEvent.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    rerender(
+      <DataProvider source={source}>
+        <AppShell active="metrics" role="viewer" openAssistant><p>page</p></AppShell>
+      </DataProvider>,
+    );
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
   it('has no launcher when chat is unavailable', () => {
     render(shell(undefined));
     expect(screen.queryByRole('button', { name: 'Assistant' })).toBeNull();

@@ -25,8 +25,8 @@ export default function App() {
   return (
     <ThemeProvider>
       <AuthGate>
-        {(signOut, role) => (
-          <AppShell active={route.name === 'thread' ? 'list' : route.name} signOut={signOut} role={role}>
+        {(signOut, role, freshSignIn) => (
+          <AppShell active={route.name === 'thread' ? 'list' : route.name} signOut={signOut} role={role} openAssistant={freshSignIn}>
             {route.name === 'admin' ? (
               <Admin role={role} />
             ) : route.name === 'thread' ? (

@@ -7,6 +7,8 @@ export type AuthStatus = 'loading' | 'signed-out' | 'mfa-challenge' | 'mfa-enrol
 interface AuthContextValue {
   status: AuthStatus;
   role: Role;
+  /** True right after an interactive sign-in (password, TOTP or enrollment), false for a restored session. */
+  freshSignIn: boolean;
   /** Message to show on the sign-in screen (for example after the session expired). */
   notice: string | null;
   api: AuthApi;
@@ -27,6 +29,7 @@ export function AuthProvider({ api, children }: { api: AuthApi; children: ReactN
   const [status, setStatus] = useState<AuthStatus>('loading');
   const [role, setRole] = useState<Role>('viewer');
   const [notice, setNotice] = useState<string | null>(null);
+  const [freshSignIn, setFreshSignIn] = useState(false);
 
   useEffect(() => {
     let alive = true;
@@ -47,6 +50,7 @@ export function AuthProvider({ api, children }: { api: AuthApi; children: ReactN
       onSessionExpired(() => {
         void api.signOut();
         setNotice(SESSION_EXPIRED_MESSAGE);
+        setFreshSignIn(false);
         setStatus('signed-out');
       }),
     [api],
@@ -57,6 +61,7 @@ export function AuthProvider({ api, children }: { api: AuthApi; children: ReactN
     setNotice(null);
     if (result.kind === 'signed-in') {
       setRole(result.role);
+      setFreshSignIn(true);
       setStatus('signed-in');
     } else setStatus(result.kind === 'needs-totp' ? 'mfa-challenge' : 'mfa-enrollment');
     return true;
@@ -65,9 +70,13 @@ export function AuthProvider({ api, children }: { api: AuthApi; children: ReactN
   const signOut = useCallback(() => {
     void api.signOut();
     setNotice(null);
+    setFreshSignIn(false);
     setStatus('signed-out');
   }, [api]);
 
-  const value = useMemo(() => ({ status, role, notice, api, apply, signOut }), [status, role, notice, api, apply, signOut]);
+  const value = useMemo(
+    () => ({ status, role, freshSignIn, notice, api, apply, signOut }),
+    [status, role, freshSignIn, notice, api, apply, signOut],
+  );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
