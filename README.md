@@ -1,6 +1,6 @@
 # FindingTrail
 
-FindingTrail tracks every security finding that scanners post on pull requests and what developers answered. Web app for the AWS "Amplify Your Ideas" hackathon (category `#workplace-efficiency`). It collects the comments that security scanner bots leave on GitHub pull requests, groups them into threads with the developers' replies, classifies them by tool, finding type and severity, and shows resolution and response metrics. The UI is in English.
+FindingTrail tracks every security finding that scanners post on pull requests and what developers answered. Web app for the AWS "Amplify Your Ideas" hackathon (category `#commercial-potential`). It collects the comments that security scanner bots leave on GitHub pull requests, groups them into threads with the developers' replies, classifies them by tool, finding type and severity, and shows resolution and response metrics. The UI is in English.
 
 
 ## Supported tools
