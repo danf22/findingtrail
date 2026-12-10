@@ -123,8 +123,9 @@ describe('runClassify', () => {
       const { ctx, backend, logs } = aiCtx(many(), model);
       const out = await runClassify(ctx, ctx.bedrock!, opts);
       expect(model.requests.length).toBeGreaterThan(2);
-      expect(out.errorCode).toBe('guardrail_intervened');
-      expect(out.status).toBe('partial');
+      // Only a refused thread is left out and nothing remains: the run succeeded, the block is still counted.
+      expect(out.errorCode).toBeNull();
+      expect(out.status).toBe('succeeded');
       expect(out.stats).toEqual({
         classified: 23,
         skipped: 1,
@@ -134,7 +135,8 @@ describe('runClassify', () => {
       expect(backend.rows('reply_classifications')).toHaveLength(23);
       expect(backend.rows('reply_classifications').map((r) => r.thread_id)).not.toContain('n13');
       const run = backend.rows('ai_runs')[0];
-      expect(run).toMatchObject({ status: 'partial', error_code: 'guardrail_intervened' });
+      expect(run).toMatchObject({ status: 'succeeded', error_code: null });
+      expect(run.stats).toMatchObject({ guardrail: { blockedInput: 1 } });
       const stored = JSON.stringify([run, logs]);
       for (const forbidden of [COMMENT_TEXT, SECRET, GUARDRAIL_BLOCKED_INPUT_MESSAGE]) expect(stored).not.toContain(forbidden);
       expect(logs.find((l) => l.event === 'ai_run')).toMatchObject({ guardrailBlockedInput: 1, guardrailBlockedOutput: 0, guardrailMasked: 0 });
