@@ -1,5 +1,7 @@
 import ReactMarkdown from 'react-markdown';
 import rehypeSanitize from 'rehype-sanitize';
+import remarkGfm from 'remark-gfm';
+import rehypeTableBars from './rehypeTableBars';
 import { hasListOnlyFilters, isSafeAppHref } from '@findingtrail/domain';
 import { listHref, navigate, parseHash } from '../router';
 
@@ -18,7 +20,9 @@ export function ChatMarkdown({ children, onNavigate }: { children: string; onNav
     <div className="markdown chat-markdown">
       <ReactMarkdown
         skipHtml
-        rehypePlugins={[rehypeSanitize]}
+        // GFM adds tables (and strikethrough and task lists); without it a Markdown table renders as plain text.
+        remarkPlugins={[remarkGfm]}
+        rehypePlugins={[rehypeSanitize, rehypeTableBars]}
         components={{
           img: () => null,
           table: ({ node: _t, ...props }) => (
