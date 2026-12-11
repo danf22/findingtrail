@@ -19,6 +19,8 @@ import { ToolBadge } from './ToolBadge';
 import { useAsync } from './useAsync';
 import { AiRunList } from './AiRunList';
 import { REPOS_SECTION_ID, SetupGuide } from './SetupGuide';
+import { AddReposWizard } from './AddReposWizard';
+const WIZARD_ID = 'admin-add-repos';
 
 const message = (e: unknown) => (e instanceof Error ? e.message : 'Something went wrong. Try again.');
 const formatDate = (iso: string | null) => (iso ? new Date(iso).toLocaleString() : 'Never');
@@ -63,6 +65,12 @@ function AdminPanel({ api, readOnly, listRuns }: { api: AdminApi; readOnly: bool
   const [version, setVersion] = useState(0);
   const reload = () => setVersion((v) => v + 1);
   const repos = useAsync(() => api.listRepoSettings(), `repos:${version}`);
+  const [adding, setAdding] = useState(false);
+  const openWizard = () => {
+    setAdding(true);
+    window.setTimeout(() => document.getElementById(WIZARD_ID)?.scrollIntoView?.({ behavior: 'smooth', block: 'start' }), 0);
+  };
+  const repoList = repos.state.status === 'ready' ? repos.state.data : null;
   return (
     <div className="admin">
       <h2>Admin</h2>
@@ -78,9 +86,20 @@ function AdminPanel({ api, readOnly, listRuns }: { api: AdminApi; readOnly: bool
         version={version}
         onChanged={reload}
         readOnly={readOnly}
+        onAddRepos={openWizard}
       />
+      {adding && !readOnly && repoList ? (
+        <div id={WIZARD_ID}>
+          <AddReposWizard api={api} repos={repoList} onChanged={reload} onClose={() => setAdding(false)} />
+        </div>
+      ) : null}
       <ConnectionCard api={api} onChanged={reload} readOnly={readOnly} />
       <Section title="Repositories" id={REPOS_SECTION_ID}>
+        {readOnly || adding ? null : (
+          <p>
+            <button type="button" className="btn-primary" onClick={openWizard}>Add repositories</button>
+          </p>
+        )}
         <RepositoriesTable api={api} state={repos.state} retry={repos.retry} onChanged={reload} readOnly={readOnly} />
       </Section>
       <Section title="Sync">

@@ -87,6 +87,7 @@ export function SetupGuide({
   version,
   onChanged,
   readOnly,
+  onAddRepos,
 }: {
   api: AdminApi;
   repos: RepoSetting[] | null;
@@ -94,6 +95,8 @@ export function SetupGuide({
   version: number;
   onChanged: () => void;
   readOnly: boolean;
+  /** Opens the guided "Add repositories" flow. */
+  onAddRepos?: () => void;
 }) {
   const loaded = useAsync(() => Promise.all([api.getGithubStatus(), listRuns()]), `setup:${version}`);
   // Keep the last answer while a reload runs, so the card does not flash after every action.
@@ -168,7 +171,7 @@ export function SetupGuide({
       <>
         <div className="setup-actions">
           <button type="button" onClick={() => void syncList()} disabled={busy}>Load my repositories</button>
-          <button type="button" className="btn-link" onClick={() => document.getElementById(REPOS_SECTION_ID)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>
+          <button type="button" className="btn-link" onClick={() => document.getElementById(REPOS_SECTION_ID)?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })}>
             Go to the repository table
           </button>
         </div>
@@ -225,6 +228,11 @@ export function SetupGuide({
           <summary><strong>Setup complete</strong> <span className="muted">· {doneCount} of {steps.length} steps</span></summary>
           {list}
         </details>
+        {!readOnly && onAddRepos ? (
+          <p className="setup-more">
+            <button type="button" className="btn-primary" onClick={onAddRepos}>Add more repositories</button>
+          </p>
+        ) : null}
         {feedback}
       </section>
     );

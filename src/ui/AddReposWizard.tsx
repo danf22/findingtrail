@@ -1,0 +1,233 @@
+import { useState, type FormEvent } from 'react';
+import type { AdminApi, RepoSetting } from '../data/types';
+import { insightsHref } from './router';
+
+type Source = 'installation' | 'public';
+type Step = 'source' | 'pick' | 'import' | 'done';
+interface LineResult {
+  input: string;
+  ok: boolean;
+  text: string;
+}
+const message = (e: unknown) => (e instanceof Error ? e.message : 'Something went wrong. Try again.');
+const repoCount = (n: number) => `${n} ${n === 1 ? 'repository' : 'repositories'}`;
+/** Repositories of the installation the admin can still add: accessible and not tracked yet. */
+export const addableRepos = (repos: RepoSetting[]) =>
+  repos.filter((r) => r.source === 'github' && !r.external && !r.included && r.accessState === 'ok').sort((a, b) => a.fullName.localeCompare(b.fullName));
+/** One entry per non-empty line or comma-separated item, duplicates removed. */
+export const parseRepoList = (text: string) => [...new Set(text.split(/[\n,]+/).map((s) => s.trim()).filter(Boolean))];
+
+/**
+ * Guided flow to track more repositories: choose where they come from, pick them, then import their history.
+ * Only the repositories added in this flow are imported, so tracked ones are not read again.
+ */
+export function AddReposWizard({ api, repos, onChanged, onClose }: { api: AdminApi; repos: RepoSetting[]; onChanged: () => void; onClose: () => void }) {
+  const [step, setStep] = useState<Step>('source');
+  const [source, setSource] = useState<Source>('installation');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+  const [filter, setFilter] = useState('');
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [publicText, setPublicText] = useState('');
+  const [lines, setLines] = useState<LineResult[]>([]);
+  const [added, setAdded] = useState<string[]>([]);
+  const [remaining, setRemaining] = useState<string[]>([]);
+
+  const candidates = addableRepos(repos).filter((r) => r.fullName.toLowerCase().includes(filter.trim().toLowerCase()));
+  const stepNo = { source: 1, pick: 2, import: 3, done: 3 }[step];
+
+  async function run(fn: () => Promise<void>) {
+    setBusy(true);
+    setError(null);
+    try {
+      await fn();
+    } catch (e) {
+      setError(message(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+  const refresh = () =>
+    run(async () => {
+      const r = await api.syncRepos();
+      setNote(`Repository list updated: ${r.accessible} accessible, ${r.added} new.`);
+      onChanged();
+    });
+  const includePicked = () =>
+    run(async () => {
+      const names = [...picked];
+      for (const n of names) await api.setRepoIncluded(n, true);
+      setAdded(names);
+      setStep('import');
+      onChanged();
+    });
+  const addPublic = (e: FormEvent) => {
+    e.preventDefault();
+    void run(async () => {
+      const results: LineResult[] = [];
+      const names: string[] = [];
+      for (const input of parseRepoList(publicText)) {
+        try {
+          const name = await api.addPublicRepo(input);
+          names.push(name);
+          results.push({ input, ok: true, text: `Added ${name}` });
+        } catch (err) {
+          results.push({ input, ok: false, text: message(err) });
+        }
+      }
+      setLines(results);
+      if (names.length) {
+        setAdded(names);
+        setPublicText(results.filter((r) => !r.ok).map((r) => r.input).join('\n'));
+        onChanged();
+      }
+    });
+  };
+  const importHistory = () =>
+    run(async () => {
+      const r = await api.startBackfill(remaining.length ? remaining : added);
+      onChanged();
+      if (r.status === 'partial') setRemaining(r.remaining.filter((n) => added.includes(n)));
+      else {
+        setRemaining([]);
+        setStep('done');
+      }
+    });
+  const restart = () => {
+    setStep('source');
+    setPicked(new Set());
+    setLines([]);
+    setAdded([]);
+    setRemaining([]);
+    setNote(null);
+    setError(null);
+  };
+
+  return (
+    <section className="panel admin-section wizard" aria-label="Add repositories">
+      <div className="wizard-head">
+        <h3>Add repositories</h3>
+        <button type="button" className="btn-link" onClick={onClose}>Close</button>
+      </div>
+      <p className="panel-note">Step {stepNo} of 3</p>
+
+      {step === 'source' ? (
+        <fieldset className="wizard-choices">
+          <legend>Where is the repository?</legend>
+          <label className={`wizard-choice${source === 'installation' ? ' is-selected' : ''}`}>
+            <input type="radio" name="repo-source" checked={source === 'installation'} onChange={() => setSource('installation')} />
+            <span>
+              <strong>In my GitHub installation</strong>
+              <span className="panel-note">Repositories you or your organization gave the FindingTrail App access to. Updates arrive live through webhooks.</span>
+            </span>
+          </label>
+          <label className={`wizard-choice${source === 'public' ? ' is-selected' : ''}`}>
+            <input type="radio" name="repo-source" checked={source === 'public'} onChange={() => setSource('public')} />
+            <span>
+              <strong>Any public repository</strong>
+              <span className="panel-note">Any public repository on GitHub, even from other owners. Read-only, refreshed every 6 hours.</span>
+            </span>
+          </label>
+          <div className="setup-actions">
+            <button type="button" className="btn-primary" onClick={() => setStep('pick')}>Next</button>
+          </div>
+        </fieldset>
+      ) : null}
+
+      {step === 'pick' && source === 'installation' ? (
+        <div className="wizard-body">
+          <p>Pick the repositories to track. Missing one? Give the App access to it on GitHub, then refresh the list.</p>
+          <div className="setup-actions">
+            <input type="search" aria-label="Filter repositories" placeholder="Filter by name" value={filter} onChange={(e) => setFilter(e.target.value)} />
+            <button type="button" onClick={() => void refresh()} disabled={busy}>Refresh list</button>
+          </div>
+          {candidates.length === 0 ? (
+            <p className="panel-note">{filter ? 'No repository matches the filter.' : 'Every repository of the installation is already tracked.'}</p>
+          ) : (
+            <ul className="wizard-list" aria-label="Repositories to add">
+              {candidates.map((r) => (
+                <li key={r.fullName}>
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={picked.has(r.fullName)}
+                      onChange={(e) =>
+                        setPicked((p) => {
+                          const next = new Set(p);
+                          if (e.target.checked) next.add(r.fullName);
+                          else next.delete(r.fullName);
+                          return next;
+                        })
+                      }
+                    />
+                    {r.fullName}
+                    {r.archived ? <span className="pill pill-muted">Archived</span> : null}
+                  </label>
+                </li>
+              ))}
+            </ul>
+          )}
+          <div className="setup-actions">
+            <button type="button" onClick={() => setStep('source')}>Back</button>
+            <button type="button" className="btn-primary" onClick={() => void includePicked()} disabled={busy || picked.size === 0}>
+              {busy ? 'Adding…' : picked.size ? `Add ${repoCount(picked.size)}` : 'Add'}
+            </button>
+          </div>
+        </div>
+      ) : null}
+
+      {step === 'pick' && source === 'public' ? (
+        <form className="wizard-body" onSubmit={addPublic}>
+          <label htmlFor="wizard-public">Public repositories, one per line</label>
+          <textarea
+            id="wizard-public"
+            rows={4}
+            placeholder={'owner/repo\nhttps://github.com/owner/repo'}
+            value={publicText}
+            onChange={(e) => setPublicText(e.target.value)}
+          />
+          <p className="panel-note">Use the name shown on GitHub (owner/repo) or paste the repository URL.</p>
+          {lines.length ? (
+            <ul className="wizard-results" aria-label="Results">
+              {lines.map((l) => (
+                <li key={l.input} className={l.ok ? 'status-ok' : 'status-error'}>{l.ok ? '✓' : '✗'} {l.input}: {l.text}</li>
+              ))}
+            </ul>
+          ) : null}
+          <div className="setup-actions">
+            <button type="button" onClick={() => setStep('source')}>Back</button>
+            <button type="submit" className="btn-primary" disabled={busy || parseRepoList(publicText).length === 0}>{busy ? 'Adding…' : 'Add'}</button>
+            {added.length ? <button type="button" onClick={() => setStep('import')}>Next: import {repoCount(added.length)}</button> : null}
+          </div>
+        </form>
+      ) : null}
+
+      {step === 'import' ? (
+        <div className="wizard-body">
+          <p>Import the past pull request comments of {added.join(', ')}.</p>
+          {remaining.length ? <p className="panel-note">Paused with {repoCount(remaining.length)} left. Large repositories take several runs; press Import again to continue.</p> : null}
+          <div className="setup-actions">
+            <button type="button" className="btn-primary" onClick={() => void importHistory()} disabled={busy}>{busy ? 'Importing…' : remaining.length ? 'Continue import' : 'Import history'}</button>
+            <button type="button" className="btn-link" onClick={onClose}>Later</button>
+          </div>
+        </div>
+      ) : null}
+
+      {step === 'done' ? (
+        <div className="wizard-body">
+          <p role="status" className="status-ok">Imported {repoCount(added.length)}: {added.join(', ')}.</p>
+          <p className="panel-note">To include them in the AI report, classify replies and generate a new analysis in the AI analysis section or in Insights.</p>
+          <div className="setup-actions">
+            <button type="button" onClick={restart}>Add more</button>
+            <a href={insightsHref()} className="btn-link">Open Insights</a>
+            <button type="button" className="btn-link" onClick={onClose}>Close</button>
+          </div>
+        </div>
+      ) : null}
+
+      {note && step === 'pick' ? <p role="status" className="status-ok">{note}</p> : null}
+      {error ? <p role="alert" className="status-error">{error}</p> : null}
+    </section>
+  );
+}

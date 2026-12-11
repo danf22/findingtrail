@@ -95,6 +95,12 @@ describe('SetupGuide', () => {
     expect(within(guide).getByText('Setup complete')).toBeInTheDocument();
     expect(guide.querySelector('details')).not.toHaveAttribute('open');
   });
+  it('offers "Add more repositories" once setup is complete', async () => {
+    const onAddRepos = vi.fn();
+    render(<SetupGuide api={fakeApi(connected)} repos={[repo({ syncState: 'done' })]} listRuns={async () => [aiRun('classify'), aiRun('insights')]} version={0} onChanged={vi.fn()} readOnly={false} onAddRepos={onAddRepos} />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Add more repositories' }));
+    expect(onAddRepos).toHaveBeenCalled();
+  });
   it('shows progress without actions to read-only admins', async () => {
     renderGuide(fakeApi(notConnected), [], [], true);
     const guide = await screen.findByRole('region', { name: 'Setup guide' });

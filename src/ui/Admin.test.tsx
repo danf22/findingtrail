@@ -115,6 +115,17 @@ describe('Admin repositories', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Could not save the change.');
     expect(screen.getByRole('checkbox', { name: 'Include acme/api' })).not.toBeChecked();
   });
+  it('opens the guided Add repositories flow from the Repositories panel, not for auditors', async () => {
+    renderAdmin(fakeAdmin([repo()]));
+    await userEvent.click(await screen.findByRole('button', { name: 'Add repositories' }));
+    expect(await screen.findByRole('region', { name: 'Add repositories' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('region', { name: 'Add repositories' })).not.toBeInTheDocument();
+    cleanup();
+    renderAdmin(fakeAdmin([repo()]), 'auditor');
+    await screen.findByRole('region', { name: 'Repositories' });
+    expect(screen.queryByRole('button', { name: 'Add repositories' })).not.toBeInTheDocument();
+  });
   it('disables the checkbox of a repo without access', async () => {
     renderAdmin(fakeAdmin([repo({ accessState: 'no_access' })]));
     expect(await screen.findByRole('checkbox', { name: 'Include acme/api' })).toBeDisabled();
