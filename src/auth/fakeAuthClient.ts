@@ -121,7 +121,8 @@ export function createFakeAuthClient(
           is_auditor: (u?.auditor === true || amazonVerified) && u?.admin !== true,
           can_read: restored || (!!u && (member || amazonVerified)),
           amazon_email: amazon,
-          mfa_exempt: (u?.mfaExempt === true || amazon) && u?.admin !== true,
+          // Like the database since every account must use MFA: only an admin-listed row exempts, never for admins.
+          mfa_exempt: u?.mfaExempt === true && u?.admin !== true,
         },
         error: null,
       };

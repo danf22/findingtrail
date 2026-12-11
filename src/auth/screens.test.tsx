@@ -112,10 +112,10 @@ describe('AuthGate', () => {
       expect(fake.calls).toContain('signUp');
       expect(fake.calls).toContain('resend:judge@amazon.com');
       expect(screen.queryByText(/APP OPEN/)).not.toBeInTheDocument();
-      // No TOTP enrollment for @amazon.com accounts.
-      expect(screen.queryByLabelText('Authentication code')).not.toBeInTheDocument();
+      // The email comes first: no authenticator setup for an address that is not confirmed yet.
+      expect(screen.queryByLabelText('Current password')).not.toBeInTheDocument();
     });
-    it('opens the app as a read-only admin once the address is verified', async () => {
+    it('after verification requires the authenticator setup, then opens the app as a read-only admin', async () => {
       const list = users();
       const fake = createFakeAuthClient(list);
       renderGate(fake.client, '#/signup');
@@ -123,6 +123,12 @@ describe('AuthGate', () => {
       await screen.findByRole('heading', { name: 'Check your inbox' });
       list.find((u) => u.email === 'judge@amazon.com')!.verified = true;
       await userEvent.click(screen.getByRole('button', { name: 'I confirmed my email' }));
+      await userEvent.type(await screen.findByLabelText('Current password'), 'long-enough-password-1');
+      await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
+      expect(screen.queryByText(/APP OPEN/)).not.toBeInTheDocument();
+      await userEvent.type(await screen.findByLabelText('Authentication code'), '123456');
+      await userEvent.click(screen.getByRole('button', { name: 'Verify and enable' }));
+      await userEvent.click(await screen.findByRole('button', { name: 'I saved them' }));
       expect(await screen.findByText('APP OPEN (auditor)')).toBeInTheDocument();
     });
     it('refuses other domains, look-alike domains, short and mismatched passwords before calling the backend', async () => {

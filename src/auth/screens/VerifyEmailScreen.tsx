@@ -36,6 +36,8 @@ export function VerifyEmailScreen() {
     const s = await api.session();
     setBusy(false);
     if (s.kind === 'signed-in') apply({ kind: 'signed-in', role: s.role });
+    // Verified: next comes the required authenticator setup.
+    else if (s.kind === 'needs-enrollment') apply({ kind: 'needs-enrollment' });
     else setNotice({ ok: false, text: 'Your email is not confirmed yet. Open the link in the email, or sign in again after opening it.' });
   }
 
@@ -50,8 +52,8 @@ export function VerifyEmailScreen() {
           <>
             <h1 id="verify-title">Check your inbox</h1>
             <p className="auth-hint">
-              We sent a confirmation link to <strong>{email}</strong>. Open it to finish creating your account: it signs you in and
-              opens FindingTrail. The link may take a minute to arrive; check the spam folder too.
+              We sent a confirmation link to <strong>{email}</strong>. Open it to confirm your address: it signs you in, and then you
+              set up an authenticator app, which every account needs. The link may take a minute to arrive; check the spam folder too.
             </p>
             {notice ? <p role={notice.ok ? 'status' : 'alert'} className={notice.ok ? 'auth-notice' : 'auth-error'}>{notice.text}</p> : null}
             <button type="button" className="btn-primary" onClick={() => void recheck()} disabled={busy}>I confirmed my email</button>

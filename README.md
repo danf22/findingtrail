@@ -32,7 +32,7 @@ Live URL: https://findingtrail.amplify.app. Judges: create an account with your 
 - Metrics dashboard: findings by type, severity and repo, weekly trend, reply and resolution rates, median time to first reply and to resolution, open backlog, merged PRs with open findings. Every metric drills down into the explorer.
 - CSV export of the active filters (UTF-8 with BOM, formula neutralization, credential masking). The audit row is written before the file is produced.
 - Sign-in with email and password plus mandatory TOTP (authenticator app) and backup codes; roles `admin`, `auditor` (read-only admin) and `viewer`.
-- Self sign-up for the hackathon judges: anyone can create an account, but only a verified @amazon.com address reads data, as a read-only admin without MFA (see [Judge access](#judge-access)).
+- Self sign-up for the hackathon judges: anyone can create an account, but only a verified @amazon.com address reads data, as a read-only admin, with the same mandatory TOTP as every account (see [Judge access](#judge-access)).
 - Public product page at the site root, with sign-in, sign-up and a live demo that runs in the browser on synthetic data. In the public demo the assistant is shown behind a trial offer and never calls a model.
 - Light and dark themes with a persisted toggle.
 - AI analysis with Amazon Bedrock (see [Bedrock AI analysis](#bedrock-ai-analysis)):
@@ -55,7 +55,7 @@ Live URL: https://findingtrail.amplify.app. Judges: create an account with your 
 
 ### Known limitation: MFA is enforced in the client
 
-Better Auth's two-factor is opt-in per user, and this environment found no setting that requires it. The backend also does not expose the two-factor flag to SQL (`permission denied for column twoFactorEnabled` on `auth."user"`) and the session JWT has no MFA claim. So MFA is enforced by the app: after sign-in the user must pass a TOTP or backup-code challenge, and a user without two-factor is blocked on an enrollment screen. The Data API alone does not stop a signed-in user whose two-factor is disabled; this was confirmed locally. Mitigations: admin-created accounts must enroll TOTP, and self sign-up reads data only after the @amazon.com address is verified. The setting lives in `src/config/auth.ts` (`MFA_POLICY`). Exempt from MFA: an account listed in `public.mfa_exempt_users`, and @amazon.com addresses (see [Judge access](#judge-access)); `whoami` never reports an admin as exempt.
+Better Auth's two-factor is opt-in per user, and this environment found no setting that requires it. The backend also does not expose the two-factor flag to SQL (`permission denied for column twoFactorEnabled` on `auth."user"`) and the session JWT has no MFA claim. So MFA is enforced by the app: after sign-in the user must pass a TOTP or backup-code challenge, and a user without two-factor is blocked on an enrollment screen. The Data API alone does not stop a signed-in user whose two-factor is disabled; this was confirmed locally. Mitigations: admin-created accounts must enroll TOTP, and self sign-up reads data only after the @amazon.com address is verified. The setting lives in `src/config/auth.ts` (`MFA_POLICY`). The only exemption is an account an admin lists in `public.mfa_exempt_users`; `whoami` never reports an admin as exempt, and self sign-ups are not exempt (migration `20260116000000_mfa_for_signups.sql`).
 
 ## Scripts
 
@@ -338,7 +338,7 @@ aws amplifygen3 db query "insert into public.admins (user_id) values ('$id')" --
 
 Every user must enroll an authenticator app (TOTP) on first sign-in and save the 10 backup codes shown once.
 
-Let a viewer skip MFA (it is ignored for admins; @amazon.com addresses are exempt without a row):
+Let a viewer skip MFA (it is ignored for admins):
 ```bash
 id=$(aws amplifygen3 backend user get --app findingtrail --env production --email <email> --query Id --output text)
 aws amplifygen3 db query "insert into public.mfa_exempt_users (user_id, note) values ('$id', 'demo account')" --app findingtrail --env production
@@ -387,10 +387,11 @@ Not verified: the weekly scheduled analysis (off by default), `verifyBackupCode`
 Judges create their own account with an @amazon.com email:
 1. Open https://findingtrail.amplify.app and choose **Create an account with your @amazon.com email** (or **Sign in**, then the same link).
 2. Enter a name, your @amazon.com address and a password of at least 12 characters.
-3. Open the confirmation link that arrives by email (check the spam folder). It signs you in and opens the app. No authenticator app is needed.
+3. Open the confirmation link that arrives by email (check the spam folder). It signs you in.
+4. Set up an authenticator app (TOTP) and save the backup codes: two-step verification is required for every account.
 
 Until the address is confirmed, the account sees a "Check your inbox" screen and no data. The backend sends at most 100 auth emails per day from a shared no-reply address; **Send the link again** is enabled after 60 seconds.
 
-A verified @amazon.com account is a read-only admin (`auditor`). It can browse threads, metrics, Insights and Developers, export CSV, and open the Admin screen to see the GitHub connection and installations, repositories (access, last sync, included state), sync state, scanner tools and patterns, the demo data setting, AI model, max tokens, schedule and run history, the guardrail id and version, and the assistant quota and usage. The Admin screen shows a "Read-only access" banner and has no action buttons: no include toggles, Remove, add public repository, Connect GitHub, sync, backfill, saves, Test model, Classify replies or Generate analysis, and no label corrections or quota changes. The database and the Lambda enforce it too: `is_admin()` is unchanged, so every write policy and admin RPC still refuses the account, and the Lambda answers 403 to every POST route for it. All other accounts, including admins, must use TOTP. An MFA-exempt account may be an auditor but never an admin. The rules are in `private.can_read()`, `private.is_auditor()` and `public.whoami()` (migration `20260114000000_amazon_signup.sql`); the client gate is in `src/auth/authClient.ts` and the policy note in `src/config/auth.ts`.
+A verified @amazon.com account is a read-only admin (`auditor`). It can browse threads, metrics, Insights and Developers, export CSV, and open the Admin screen to see the GitHub connection and installations, repositories (access, last sync, included state), sync state, scanner tools and patterns, the demo data setting, AI model, max tokens, schedule and run history, the guardrail id and version, and the assistant quota and usage. The Admin screen shows a "Read-only access" banner and has no action buttons: no include toggles, Remove, add public repository, Connect GitHub, sync, backfill, saves, Test model, Classify replies or Generate analysis, and no label corrections or quota changes. The database and the Lambda enforce it too: `is_admin()` is unchanged, so every write policy and admin RPC still refuses the account, and the Lambda answers 403 to every POST route for it. Every account, judges and admins included, must use TOTP. The rules are in `private.can_read()`, `private.is_auditor()` and `public.whoami()` (migration `20260114000000_amazon_signup.sql`); the client gate is in `src/auth/authClient.ts` and the policy note in `src/config/auth.ts`.
 
 Without an @amazon.com address, the **Live demo** button on the product page opens the whole app on synthetic data in the browser, with no account.

@@ -177,13 +177,16 @@ export function createAuthApi(client: AuthClientLike) {
   }
 
   /**
-   * A session exists; decide whether the user may pass. Two-factor must be enabled, except for the read-only
-   * demo account that an admin listed in public.mfa_exempt_users (the database never exempts an admin).
+   * After the password, for a user without two-factor: an account the read gate refuses (unverified sign-up)
+   * confirms its email first, then enrolls TOTP. Order matters: enrollment before verification would let an
+   * unconfirmed address set up MFA for an account that may never get access.
    */
-  async function gate(user: SdkUser | null | undefined): Promise<'ok' | 'enroll'> {
-    if (MFA_POLICY !== 'required') return 'ok';
-    if (user?.twoFactorEnabled === true) return 'ok';
-    return (await whoami())?.mfa_exempt === true ? 'ok' : 'enroll';
+  async function afterPassword(user: SdkUser | null | undefined): Promise<StepResult> {
+    const who = await whoami();
+    if (who?.can_read === false) return { kind: 'needs-verification', email: user?.email ?? (await sessionEmail(lastEmail)), amazon: who.amazon_email === true };
+    // Two-factor must be enabled, except for an account an admin listed in public.mfa_exempt_users (never an admin).
+    if (MFA_POLICY === 'required' && user?.twoFactorEnabled !== true && who?.mfa_exempt !== true) return { kind: 'needs-enrollment' };
+    return { kind: 'signed-in', role: roleOf(who) };
   }
 
   return {
@@ -193,7 +196,7 @@ export function createAuthApi(client: AuthClientLike) {
       if (error || !data) return fail(error);
       if (data.twoFactorRedirect) return { kind: 'needs-totp' };
       if (!data.session) return fail(null);
-      return (await gate(data.user ?? data.session.user)) === 'ok' ? complete() : { kind: 'needs-enrollment' };
+      return afterPassword(data.user ?? data.session.user);
     },
 
     async verifyTotp(code: string): Promise<StepResult> {
@@ -233,7 +236,7 @@ export function createAuthApi(client: AuthClientLike) {
       // With verification not required globally, sign-up does not email a link: ask for one.
       await auth.resendVerificationEmail({ email: address, callbackURL }).catch(() => undefined);
       if (!data?.session) return { kind: 'needs-verification', email: address, amazon: true };
-      return complete();
+      return afterPassword(data.user ?? data.session.user);
     },
 
     /** Emails the verification link again. The backend skips a repeat within 60 seconds but still answers ok. */
@@ -248,9 +251,9 @@ export function createAuthApi(client: AuthClientLike) {
         const { data } = await auth.getSession();
         const session = data?.session;
         if (!session) return { kind: 'signed-out' };
-        if ((await gate(session.user)) !== 'ok') return { kind: 'needs-enrollment' };
-        const r = await complete();
-        return r.kind === 'needs-verification' ? r : { kind: 'signed-in', role: r.kind === 'signed-in' ? r.role : 'viewer' };
+        const r = await afterPassword(session.user);
+        if (r.kind === 'needs-verification' || r.kind === 'needs-enrollment') return r;
+        return { kind: 'signed-in', role: r.kind === 'signed-in' ? r.role : 'viewer' };
       } catch {
         return { kind: 'signed-out' };
       }

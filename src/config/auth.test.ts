@@ -4,6 +4,6 @@ import { JUDGE_ACCESS, MFA_POLICY } from './auth';
 describe('auth policy', () => {
   it('keeps MFA mandatory and the judge access decision open', () => {
     expect(MFA_POLICY).toBe('required');
-    expect(JUDGE_ACCESS).toBe('amazon-self-sign-up-without-mfa');
+    expect(JUDGE_ACCESS).toBe('amazon-self-sign-up-with-mfa');
   });
 });
