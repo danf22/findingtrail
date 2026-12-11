@@ -229,6 +229,110 @@ const SECURITY: { title: string; text: string }[] = [
   { title: 'Least-privilege GitHub access', text: 'Nothing is read from a repository until an admin includes it. App credentials live in AWS SSM, not in code.' },
 ];
 
+/** Moments of the assistant recording (seconds into the 2x web cut) that each step points at. */
+const ASSISTANT_STEPS: { at: number; title: string; text: string }[] = [
+  { at: 0, title: 'Ask in plain English', text: 'Pick a starter question or type your own: “How often do developers accept AutoFix suggestions?”' },
+  { at: 3, title: 'It reads your data with tools', text: 'Thread search, metrics and app help run over the rows you are allowed to see. You watch each step.' },
+  { at: 14, title: 'Answers with numbers and links', text: 'Every figure comes from a tool result, with caveats when the sample is small and a link to the threads behind it.' },
+  { at: 22, title: 'Drafts a dashboard', text: 'Ask for a view and it designs the widgets: KPIs, a weekly trend, breakdowns by severity and repository.' },
+  { at: 29, title: 'You decide what to save', text: 'Nothing is stored until you click Save to Metrics. Refine it in the same conversation.' },
+  { at: 35, title: 'Keep the conversation going', text: 'Follow-up questions explain each widget and suggest the next one to ask.' },
+];
+
+/** The assistant recording with steps that follow the video and seek it when clicked. */
+function AssistantShowcase() {
+  const ref = useRef<HTMLVideoElement>(null);
+  const [step, setStep] = useState(0);
+  const [progress, setProgress] = useState(0);
+  const [playing, setPlaying] = useState(false);
+  const play = () => {
+    const v = ref.current;
+    if (!v || typeof v.play !== 'function') return;
+    v.play().then(() => setPlaying(true), () => setPlaying(false));
+  };
+  const pause = () => {
+    ref.current?.pause?.();
+    setPlaying(false);
+  };
+  // Load and play only while the frame is on screen; never on its own when the visitor asked for reduced motion.
+  useEffect(() => {
+    const v = ref.current;
+    if (!v || reduceMotion() || typeof IntersectionObserver === 'undefined') return;
+    const io = new IntersectionObserver(([e]) => (e.isIntersecting ? play() : pause()), { threshold: 0.35 });
+    io.observe(v);
+    return () => io.disconnect();
+  }, []);
+  const onTime = () => {
+    const v = ref.current;
+    if (!v || !v.duration) return;
+    setProgress(v.currentTime / v.duration);
+    let i = 0;
+    ASSISTANT_STEPS.forEach((s, n) => {
+      if (v.currentTime >= s.at) i = n;
+    });
+    setStep(i);
+  };
+  const seek = (i: number) => {
+    const v = ref.current;
+    setStep(i);
+    if (!v) return;
+    try {
+      v.currentTime = ASSISTANT_STEPS[i].at;
+    } catch {
+      /* not loaded yet: the step still shows */
+    }
+    play();
+  };
+  return (
+    <div className="assistant-show">
+      <ol className="assistant-steps reveal">
+        {ASSISTANT_STEPS.map((s, i) => (
+          <li key={s.title} className={i === step ? 'is-active' : undefined}>
+            <button type="button" onClick={() => seek(i)} aria-current={i === step ? 'step' : undefined}>
+              <span className="assistant-step-n" aria-hidden="true">{i + 1}</span>
+              <span>
+                <strong>{s.title}</strong>
+                <span className="assistant-step-text">{s.text}</span>
+              </span>
+            </button>
+          </li>
+        ))}
+      </ol>
+      <div className="assistant-frame-wrap reveal">
+        <div className="assistant-frame">
+          <video
+            ref={ref}
+            muted
+            loop
+            playsInline
+            preload="none"
+            poster="/landing/assistant-demo-poster.webp"
+            width={600}
+            height={1186}
+            aria-label="Recording of the FindingTrail assistant answering a question about AutoFix and building a dashboard"
+            onTimeUpdate={onTime}
+            onPlay={() => setPlaying(true)}
+            onPause={() => setPlaying(false)}
+          >
+            <source src="/landing/assistant-demo.webm" type="video/webm" />
+            <source src="/landing/assistant-demo.mp4" type="video/mp4" />
+          </video>
+          <span className="assistant-progress" aria-hidden="true"><span style={{ transform: `scaleX(${progress})` }} /></span>
+        </div>
+        <button type="button" className="assistant-toggle" onClick={() => (playing ? pause() : play())} aria-label={playing ? 'Pause the assistant recording' : 'Play the assistant recording'}>
+          {playing ? (
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1" /><rect x="14" y="5" width="4" height="14" rx="1" /></svg>
+          ) : (
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5Z" /></svg>
+          )}
+          {playing ? 'Pause' : 'Play'}
+        </button>
+        <p className="assistant-caption">Real recording, sped up 2×. Amazon Bedrock with a guardrail on every call.</p>
+      </div>
+    </div>
+  );
+}
+
 const STACK = ['AWS Amplify Gen 3', 'Amazon Bedrock', 'Bedrock Guardrails', 'AWS Lambda', 'PostgreSQL + RLS', 'GitHub App'];
 
 function scrollTo(e: MouseEvent, id: string) {
@@ -254,6 +358,7 @@ export function Landing({ onSignIn, onDemo, onSignUp }: { onSignIn: () => void; 
   };
   const nav = [
     { id: 'tour', label: 'Product' },
+    { id: 'assistant', label: 'Assistant' },
     { id: 'features', label: 'Features' },
     { id: 'how', label: 'How it works' },
     { id: 'security', label: 'Security' },
@@ -338,6 +443,14 @@ export function Landing({ onSignIn, onDemo, onSignUp }: { onSignIn: () => void; 
             <h2 id="tour-title">From a bot comment to a decision you can prove</h2>
           </div>
           <Showcase />
+        </section>
+
+        <section className="section" id="assistant" aria-labelledby="assistant-title">
+          <div className="section-head reveal">
+            <p className="eyebrow"><SparkIcon size={14} /> AI assistant</p>
+            <h2 id="assistant-title">Ask a question, get an answer and a dashboard</h2>
+          </div>
+          <AssistantShowcase />
         </section>
 
         <section className="section" id="features" aria-labelledby="features-title">

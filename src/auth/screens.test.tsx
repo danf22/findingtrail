@@ -72,6 +72,17 @@ describe('AuthGate', () => {
       await userEvent.click(screen.getByRole('link', { name: /Back to the product page/ }));
       expect(await screen.findByRole('heading', { level: 1, name: /Know what your team did/ })).toBeInTheDocument();
     });
+    it('shows the assistant recording with steps that jump to their moment', async () => {
+      renderGate(createFakeAuthClient(users()).client, '');
+      const video = (await screen.findByLabelText(/Recording of the FindingTrail assistant/)) as HTMLVideoElement;
+      expect(video.getAttribute('poster')).toBe('/landing/assistant-demo-poster.webp');
+      expect(video.muted).toBe(true);
+      expect(screen.getByRole('button', { name: /Play the assistant recording/ })).toBeInTheDocument();
+      const step = screen.getByRole('button', { name: /Drafts a dashboard/ });
+      await userEvent.click(step);
+      expect(step).toHaveAttribute('aria-current', 'step');
+      expect(video.currentTime).toBe(22);
+    });
     it('opens the in-browser demo without an account and leaves it again', async () => {
       renderGate(createFakeAuthClient(users()).client, '');
       await userEvent.click((await screen.findAllByRole('button', { name: 'Explore the live demo' }))[0]);
