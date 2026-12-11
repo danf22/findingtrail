@@ -5,7 +5,7 @@ import { BrandMark } from '../../ui/BrandMark';
 
 export const SIGN_UP_HASH = '#/signup';
 
-/** Self sign-up for AWS employees. The database only lets verified @amazon.com addresses read. */
+/** Self sign-up for the hackathon judges. The database only lets verified @amazon.com addresses read. */
 export function SignUpScreen({ onSignIn, onBack }: { onSignIn: () => void; onBack?: () => void }) {
   const { api, apply } = useAuth();
   const [name, setName] = useState('');
@@ -40,7 +40,7 @@ export function SignUpScreen({ onSignIn, onBack }: { onSignIn: () => void; onBac
         <div className="brand"><BrandMark /><span>FindingTrail</span></div>
         <h1 id="signup-title">Create your account</h1>
         <p className="auth-hint">
-          Open to AWS employees. Use your <strong>{SIGN_UP_DOMAIN}</strong> email: we send a link to confirm it before you can see any data.
+          For the hackathon judges. Use your <strong>{SIGN_UP_DOMAIN}</strong> email: we send a link to confirm it before you can see any data.
         </p>
         <label htmlFor="signup-name">Name</label>
         <input id="signup-name" ref={nameRef} autoComplete="name" maxLength={80} value={name} onChange={(e) => setName(e.target.value)} />
