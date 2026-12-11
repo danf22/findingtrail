@@ -106,7 +106,9 @@ export function buildInsightsPrompt(
   const logins = devTracking.map((d) => d.login);
   const system = `You analyse how well security scanners (and their AI features) perform on a team's pull requests, and how engineers handle the findings.
 ${UNTRUSTED}
-Use only the numbers in the data; do not invent numbers. Tools you may mention: ${JSON.stringify(tools)}. Engineers you may mention: ${JSON.stringify(logins)}.
+Use only the numbers in the data; do not invent numbers.
+How to rate effectiveness per tool: with at least 5 classified replies, weigh the falsePositiveRate and the classification mix. Developers often do not reply to dependency-update tools and act on the pull request instead, so also use prOutcomes: merged means the fix was accepted; closedSuperseded means a newer PR replaced it (neutral, not a rejection); closedUnmerged means it was closed without merging; open is still pending. Use "insufficient_data" only when there are fewer than 5 classified replies and fewer than 5 pull requests in prOutcomes. Say in "noise" which evidence you used.
+Tools you may mention: ${JSON.stringify(tools)}. Engineers you may mention: ${JSON.stringify(logins)}.
 Respond with a single JSON object, no prose and no code fences, matching exactly this schema:
 ${INSIGHTS_SCHEMA}`;
 

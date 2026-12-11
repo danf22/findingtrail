@@ -2,7 +2,27 @@ import { applyFilters } from '../query/filters';
 import type { ThreadFilters, ThreadRow } from '../query/types';
 import { isResolvable } from '../query/types';
 import { median } from '../metrics/aggregate';
-import type { ToolAggregate } from './types';
+import type { PrOutcomes, ToolAggregate } from './types';
+/** Bot notices that a newer PR replaced this one or that it is no longer needed (Dependabot, Aikido AutoFix). */
+const SUPERSEDED = /\bsuperseded by #\d+|\bis up-to-date now\b|\bno longer updatable\b|\bno longer needed\b|\bopened a newer autofix\b|\ba new autofix has been created\b/i;
+function prOutcomes(list: ThreadRow[]): PrOutcomes {
+  const byPr = new Map<string, { state: string; superseded: boolean }>();
+  for (const r of list) {
+    if (!r.pr) continue;
+    const key = `${r.pr.repo}#${r.pr.number}`;
+    const prev = byPr.get(key) ?? { state: r.pr.state, superseded: false };
+    prev.superseded ||= r.comments.some((c) => c.role !== 'dev' && !c.deleted && SUPERSEDED.test(c.body));
+    byPr.set(key, prev);
+  }
+  const out: PrOutcomes = { prs: byPr.size, merged: 0, closedSuperseded: 0, closedUnmerged: 0, open: 0 };
+  for (const p of byPr.values()) {
+    if (p.state === 'merged') out.merged++;
+    else if (p.state === 'open') out.open++;
+    else if (p.superseded) out.closedSuperseded++;
+    else out.closedUnmerged++;
+  }
+  return out;
+}
 
 const ms = (from: string, to: string | null): number | null => {
   if (!to) return null;
@@ -63,6 +83,7 @@ export function buildToolAggregates(rows: ThreadRow[], filters: ThreadFilters = 
         classificationMix: mix,
         classified,
         falsePositiveRate: classified === 0 ? null : (mix.false_positive ?? 0) / classified,
+        prOutcomes: prOutcomes(list),
       };
     })
     .sort((a, b) => b.threads - a.threads || a.tool.localeCompare(b.tool));

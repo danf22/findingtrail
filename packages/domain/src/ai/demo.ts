@@ -1,6 +1,6 @@
 import type { ThreadRow } from '../query/types';
 import { buildDevTracking, buildToolAggregates, type DevTrackingRow } from './aggregates';
-import { REPLY_LABELS, type InsightsReport, type InsightsRun, type ReplyClassification, type ReplyLabel, type ToolAggregate } from './types';
+import { REPLY_LABELS, type Effectiveness, type InsightsReport, type InsightsRun, type ReplyClassification, type ReplyLabel, type ToolAggregate } from './types';
 
 export const DEMO_MODEL_ID = 'demo-sample';
 
@@ -60,6 +60,18 @@ export const withClassifications = (rows: ThreadRow[], map: Map<string, ReplyCla
   rows.map((r) => (map.has(r.thread.id) ? { ...r, classification: map.get(r.thread.id)! } : r));
 
 const hours = (ms: number | null) => (ms === null ? 'n/a' : `${Math.round(ms / 360_000) / 10} h`);
+/** Same evidence order the insights prompt asks the model for: classified replies, then pull request outcomes. */
+function demoEffectiveness(a: ToolAggregate): Effectiveness {
+  const fp = a.falsePositiveRate;
+  if (a.classified >= 5 && fp !== null) return fp < 0.2 ? 'high' : fp < 0.35 ? 'medium' : 'low';
+  const o = a.prOutcomes;
+  const decided = o.merged + o.closedUnmerged;
+  if (o.prs < 5 || decided === 0) return 'insufficient_data';
+  const accepted = o.merged / decided;
+  return accepted >= 0.6 ? 'high' : accepted >= 0.3 ? 'medium' : 'low';
+}
+const outcomeText = (a: ToolAggregate) =>
+  `PRs: ${a.prOutcomes.merged} merged, ${a.prOutcomes.closedSuperseded} superseded, ${a.prOutcomes.closedUnmerged} closed unmerged, ${a.prOutcomes.open} open.`;
 
 /** Valid report built from real numbers with templated text. No model is called. */
 export function buildDemoReport(aggregates: ToolAggregate[], devTracking: DevTrackingRow[]): InsightsReport {
@@ -73,8 +85,8 @@ export function buildDemoReport(aggregates: ToolAggregate[], devTracking: DevTra
       const fp = a.falsePositiveRate;
       return {
         tool: a.tool,
-        effectiveness: a.classified < 5 ? 'insufficient_data' : fp! < 0.2 ? 'high' : fp! < 0.35 ? 'medium' : 'low',
-        noise: `${a.threads} threads, ${a.withReplyPct}% got a developer reply.`,
+        effectiveness: demoEffectiveness(a),
+        noise: `${a.threads} threads, ${a.withReplyPct}% got a developer reply. ${outcomeText(a)}`,
         falsePositiveSignals: fp === null ? [] : [`${Math.round(fp * 100)}% of classified replies say false positive.`],
         autofixAcceptance: null,
         strengths: [`Median first reply ${hours(a.medianFirstReplyMs)}.`],

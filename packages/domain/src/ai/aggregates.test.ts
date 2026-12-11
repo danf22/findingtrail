@@ -33,6 +33,19 @@ describe('buildToolAggregates', () => {
     expect(s.resolvedByPerson).toBe(1);
     expect(s.falsePositiveRate).toBeNull();
   });
+  it('counts pull request outcomes once per PR and tells superseded PRs apart', () => {
+    const pr = (r: ReturnType<typeof row>, state: 'open' | 'merged' | 'closed', number?: number) => ({ ...r, pr: { ...r.pr!, state, number: number ?? r.pr!.number } });
+    const dep = (state: 'open' | 'merged' | 'closed', scanner = 'Bumps x', number?: number) => pr(row({ tool: 'dependabot', scanner }), state, number);
+    const [d] = buildToolAggregates([
+      dep('merged', 'Bumps x', 900),
+      dep('merged', 'Bumps x', 900),
+      dep('closed', 'Superseded by #12.'),
+      dep('closed', 'Looks like nanoid is up-to-date now, so this is no longer needed.'),
+      dep('closed'),
+      dep('open'),
+    ]);
+    expect(d.prOutcomes).toEqual({ prs: 5, merged: 1, closedSuperseded: 2, closedUnmerged: 1, open: 1 });
+  });
   it('applies filters', () => {
     expect(buildToolAggregates(rows, { tool: 'snyk' })).toHaveLength(1);
   });

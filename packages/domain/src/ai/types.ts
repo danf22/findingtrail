@@ -31,6 +31,17 @@ export interface ToolAggregate {
   classified: number;
   /** false_positive / classified, 0..1; null when nothing is classified. */
   falsePositiveRate: number | null;
+  /** What happened to the pull requests with this tool's findings, counted once per PR. */
+  prOutcomes: PrOutcomes;
+}
+export interface PrOutcomes {
+  prs: number;
+  merged: number;
+  /** Closed without merge after the bot said a newer PR replaced it or it was no longer needed ("Superseded by #12"). */
+  closedSuperseded: number;
+  /** Closed without merge for any other reason. */
+  closedUnmerged: number;
+  open: number;
 }
 
 export interface ToolInsight {

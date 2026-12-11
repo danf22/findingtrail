@@ -35,6 +35,18 @@ describe('demo AI', () => {
     expect(parsed).not.toBeNull();
     expect(parsed!.tools).toHaveLength(aggs.length);
   });
+  it('rates a tool with few replies from its pull request outcomes', () => {
+    const agg = (classified: number, fp: number | null, o: { prs: number; merged: number; closedSuperseded: number; closedUnmerged: number; open: number }) => ({
+      tool: 't', threads: 10, bySeverity: {}, withReplyPct: 0, medianFirstReplyMs: null, medianResolutionMs: null, resolvedByBot: 0, resolvedByPerson: 0,
+      mergedWithOpenFinding: 0, classificationMix: {}, classified, falsePositiveRate: fp, prOutcomes: o,
+    });
+    const eff = (a: ReturnType<typeof agg>) => buildDemoReport([a], []).tools[0]!.effectiveness;
+    expect(eff(agg(10, 0.1, { prs: 0, merged: 0, closedSuperseded: 0, closedUnmerged: 0, open: 0 }))).toBe('high');
+    expect(eff(agg(2, 0, { prs: 20, merged: 15, closedSuperseded: 3, closedUnmerged: 2, open: 0 }))).toBe('high');
+    expect(eff(agg(2, 0, { prs: 20, merged: 1, closedSuperseded: 10, closedUnmerged: 9, open: 0 }))).toBe('low');
+    expect(eff(agg(2, 0, { prs: 4, merged: 4, closedSuperseded: 0, closedUnmerged: 0, open: 0 }))).toBe('insufficient_data');
+    expect(eff(agg(0, null, { prs: 8, merged: 0, closedSuperseded: 8, closedUnmerged: 0, open: 0 }))).toBe('insufficient_data');
+  });
   it('returns two sample runs', () => {
     const runs = demoRuns(rows);
     expect(runs).toHaveLength(2);
