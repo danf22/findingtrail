@@ -10,6 +10,7 @@ import {
   MIN_CHAT_DAILY_LIMIT,
   MAX_AI_MAX_TOKENS,
   MIN_AI_MAX_TOKENS,
+  type InsightsRun,
   type ToolConfig,
 } from '@findingtrail/domain';
 import { hasInstallReturn } from './router';
@@ -17,6 +18,7 @@ import { EmptyState, ErrorState, Loading } from './states';
 import { ToolBadge } from './ToolBadge';
 import { useAsync } from './useAsync';
 import { AiRunList } from './AiRunList';
+import { REPOS_SECTION_ID, SetupGuide } from './SetupGuide';
 
 const message = (e: unknown) => (e instanceof Error ? e.message : 'Something went wrong. Try again.');
 const formatDate = (iso: string | null) => (iso ? new Date(iso).toLocaleString() : 'Never');
@@ -45,19 +47,19 @@ export function Admin({ role }: { role?: Role }) {
   const source = useDataSource();
   if (role !== 'admin' && role !== 'auditor') return <p role="alert">Admins only.</p>;
   if (!source.admin) return <p role="status">Admin tools are not available for this data source.</p>;
-  return <AdminPanel api={source.admin} readOnly={role === 'auditor'} />;
+  return <AdminPanel api={source.admin} readOnly={role === 'auditor'} listRuns={() => source.listInsightsRuns()} />;
 }
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+function Section({ title, children, id }: { title: string; children: ReactNode; id?: string }) {
   return (
-    <section className="panel admin-section" aria-label={title}>
+    <section className="panel admin-section" aria-label={title} id={id}>
       <h3>{title}</h3>
       {children}
     </section>
   );
 }
 
-function AdminPanel({ api, readOnly }: { api: AdminApi; readOnly: boolean }) {
+function AdminPanel({ api, readOnly, listRuns }: { api: AdminApi; readOnly: boolean; listRuns: () => Promise<InsightsRun[]> }) {
   const [version, setVersion] = useState(0);
   const reload = () => setVersion((v) => v + 1);
   const repos = useAsync(() => api.listRepoSettings(), `repos:${version}`);
@@ -69,8 +71,16 @@ function AdminPanel({ api, readOnly }: { api: AdminApi; readOnly: boolean }) {
           <strong>Read-only access.</strong> You can see every admin setting and result, but you cannot change settings or start actions.
         </p>
       ) : null}
+      <SetupGuide
+        api={api}
+        repos={repos.state.status === 'ready' ? repos.state.data : null}
+        listRuns={listRuns}
+        version={version}
+        onChanged={reload}
+        readOnly={readOnly}
+      />
       <ConnectionCard api={api} onChanged={reload} readOnly={readOnly} />
-      <Section title="Repositories">
+      <Section title="Repositories" id={REPOS_SECTION_ID}>
         <RepositoriesTable api={api} state={repos.state} retry={repos.retry} onChanged={reload} readOnly={readOnly} />
       </Section>
       <Section title="Sync">

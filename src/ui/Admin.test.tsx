@@ -164,14 +164,16 @@ describe('Admin connection', () => {
     vi.spyOn(window, 'location', 'get').mockReturnValue({ ...window.location, assign } as unknown as Location);
     const api = fakeAdmin([]);
     renderAdmin(api);
-    await userEvent.click(await screen.findByRole('button', { name: 'Connect GitHub' }));
+    const card = await screen.findByRole('region', { name: 'GitHub connection' });
+    await userEvent.click(await within(card).findByRole('button', { name: 'Connect GitHub' }));
     await waitFor(() => expect(assign).toHaveBeenCalledWith('https://github.com/apps/x/installations/new?state=s'));
     vi.restoreAllMocks();
   });
   it('is disabled with an explanation when sync is not configured', async () => {
     renderAdmin(fakeAdmin([], { getGithubStatus: vi.fn(async () => ({ configured: false, connected: false, installations: [] })) }));
-    expect(await screen.findByRole('button', { name: 'Connect GitHub' })).toBeDisabled();
-    expect(screen.getByText(/not set up for this deployment/)).toBeInTheDocument();
+    const card = await screen.findByRole('region', { name: 'GitHub connection' });
+    expect(await within(card).findByRole('button', { name: 'Connect GitHub' })).toBeDisabled();
+    expect(within(card).getByText(/not set up for this deployment/)).toBeInTheDocument();
   });
   it('completes the install return once, strips the query and shows the count', async () => {
     window.history.replaceState(null, '', '/?installation_id=42&state=abc#/admin');

@@ -1,0 +1,245 @@
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import type { InsightsRun } from '@findingtrail/domain';
+import type { AdminApi, GithubStatus, RepoSetting } from '../data/types';
+import { insightsHref } from './router';
+import { useAsync } from './useAsync';
+
+/** Id of the Repositories panel in Admin, the target of "Go to the repository table". */
+export const REPOS_SECTION_ID = 'admin-repositories';
+export type SetupStepId = 'connect' | 'repos' | 'backfill' | 'classify' | 'insights';
+export interface SetupStep {
+  id: SetupStepId;
+  title: string;
+  done: boolean;
+  /** One line under the title: what the step does, or what was achieved. */
+  detail: string;
+}
+interface SetupInput {
+  status: GithubStatus;
+  repos: RepoSetting[];
+  runs: InsightsRun[];
+}
+/** Repositories the backfill reads: GitHub repos that are included and still accessible. */
+export const syncableRepos = (repos: RepoSetting[]) => repos.filter((r) => r.source === 'github' && r.included && r.accessState === 'ok');
+const ran = (runs: InsightsRun[], kind: InsightsRun['kind']) => runs.some((r) => r.kind === kind && (r.status === 'succeeded' || r.status === 'partial'));
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+const repoCount = (n: number) => plural(n, 'repository', 'repositories');
+
+/** The setup steps in order, with their state derived from what is already stored. */
+export function setupSteps({ status, repos, runs }: SetupInput): SetupStep[] {
+  const included = syncableRepos(repos);
+  const synced = included.filter((r) => r.syncState === 'done').length;
+  const failed = included.filter((r) => r.syncState === 'error').length;
+  const accounts = status.installations.map((i) => i.account).filter(Boolean);
+  return [
+    {
+      id: 'connect',
+      title: 'Connect GitHub',
+      done: status.connected,
+      detail: status.connected
+        ? `Connected to ${accounts.length ? accounts.join(', ') : 'GitHub'}.`
+        : 'Install the read-only FindingTrail GitHub App on your account or organization. It reads pull request comments only.',
+    },
+    {
+      id: 'repos',
+      title: 'Choose repositories',
+      done: included.length > 0,
+      detail: included.length
+        ? `${repoCount(included.length)} included.`
+        : 'Tick the repositories of your installation in the table below, or add any public GitHub repository by name or URL.',
+    },
+    {
+      id: 'backfill',
+      title: 'Import history',
+      done: included.length > 0 && synced === included.length,
+      detail:
+        included.length === 0
+          ? 'Reads the past pull request comments of the included repositories.'
+          : `${synced} of ${repoCount(included.length)} imported${failed ? `, ${failed} with errors (see Sync below)` : ''}. Large repositories pause; run it again to continue.`,
+    },
+    {
+      id: 'classify',
+      title: 'Classify replies',
+      done: ran(runs, 'classify'),
+      detail: 'The AI labels each developer reply: fixed, false positive, risk accepted, question or other.',
+    },
+    {
+      id: 'insights',
+      title: 'Generate analysis',
+      done: ran(runs, 'insights'),
+      detail: 'The AI rates each scanner and suggests what to tune. The report appears in Insights.',
+    },
+  ];
+}
+
+const message = (e: unknown) => (e instanceof Error ? e.message : 'Something went wrong. Try again.');
+type Notice = { ok: boolean; text: string } | null;
+
+/**
+ * Step-by-step card at the top of Admin for first-time setup: connect GitHub, choose repositories, import history,
+ * classify replies, generate the analysis. Each step's state comes from stored data, so it survives reloads. The
+ * full panels below stay available; the guide collapses to one line once every step is done.
+ */
+export function SetupGuide({
+  api,
+  repos,
+  listRuns,
+  version,
+  onChanged,
+  readOnly,
+}: {
+  api: AdminApi;
+  repos: RepoSetting[] | null;
+  listRuns: () => Promise<InsightsRun[]>;
+  version: number;
+  onChanged: () => void;
+  readOnly: boolean;
+}) {
+  const loaded = useAsync(() => Promise.all([api.getGithubStatus(), listRuns()]), `setup:${version}`);
+  // Keep the last answer while a reload runs, so the card does not flash after every action.
+  const [data, setData] = useState<[GithubStatus, InsightsRun[]] | null>(null);
+  useEffect(() => {
+    if (loaded.state.status === 'ready') setData(loaded.state.data);
+  }, [loaded.state]);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState<Notice>(null);
+  const [publicInput, setPublicInput] = useState('');
+  if (!data || !repos) return null;
+  const [status, runs] = data;
+  const steps = setupSteps({ status, repos, runs });
+  const doneCount = steps.filter((s) => s.done).length;
+  const current = steps.find((s) => !s.done) ?? null;
+
+  async function act(fn: () => Promise<string | void>) {
+    setBusy(true);
+    setNotice(null);
+    try {
+      const text = await fn();
+      if (text) setNotice({ ok: true, text });
+    } catch (e) {
+      setNotice({ ok: false, text: message(e) });
+    } finally {
+      setBusy(false);
+      onChanged();
+    }
+  }
+  const connect = () =>
+    act(async () => {
+      window.location.assign(await api.startGithubConnect());
+    });
+  const syncList = () =>
+    act(async () => {
+      const r = await api.syncRepos();
+      return `Repository list updated: ${r.accessible} accessible, ${r.added} new. Tick the ones to track in the table below.`;
+    });
+  const addPublic = (e: FormEvent) => {
+    e.preventDefault();
+    void act(async () => {
+      const name = await api.addPublicRepo(publicInput.trim());
+      setPublicInput('');
+      return `Added ${name}.`;
+    });
+  };
+  const backfill = () =>
+    act(async () => {
+      const r = await api.startBackfill(syncableRepos(repos).map((x) => x.fullName));
+      return r.status === 'partial'
+        ? `Paused with ${repoCount(r.remaining.length)} left. Press Import history again to continue.`
+        : 'History imported.';
+    });
+  const classify = () =>
+    act(async () => {
+      const r = await api.classifyReplies();
+      return r.status === 'partial' ? `Classified ${r.classified} replies; ${r.remaining} left. Press Classify replies again.` : `Classified ${r.classified} replies.`;
+    });
+  const insights = () =>
+    act(async () => {
+      await api.generateInsights({});
+      return 'Analysis ready. Open Insights to read it.';
+    });
+
+  const actions: Record<SetupStepId, ReactNode> = {
+    connect: status.configured ? (
+      <button type="button" className="btn-primary" onClick={() => void connect()} disabled={busy}>{busy ? 'Opening GitHub…' : 'Connect GitHub'}</button>
+    ) : (
+      <p className="panel-note">GitHub sync is not set up for this deployment.</p>
+    ),
+    repos: (
+      <>
+        <div className="setup-actions">
+          <button type="button" onClick={() => void syncList()} disabled={busy}>Load my repositories</button>
+          <button type="button" className="btn-link" onClick={() => document.getElementById(REPOS_SECTION_ID)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>
+            Go to the repository table
+          </button>
+        </div>
+        <form className="setup-public" onSubmit={addPublic}>
+          <label htmlFor="setup-public-repo">Or add a public repository</label>
+          <div className="setup-actions">
+            <input
+              id="setup-public-repo"
+              type="text"
+              placeholder="owner/repo or https://github.com/owner/repo"
+              value={publicInput}
+              onChange={(e) => setPublicInput(e.target.value)}
+            />
+            <button type="submit" disabled={busy || publicInput.trim() === ''}>Add</button>
+          </div>
+          <p className="panel-note">Public repositories outside your installation are refreshed every 6 hours and get no live updates.</p>
+        </form>
+      </>
+    ),
+    backfill: <button type="button" className="btn-primary" onClick={() => void backfill()} disabled={busy}>{busy ? 'Importing…' : 'Import history'}</button>,
+    classify: <button type="button" className="btn-primary" onClick={() => void classify()} disabled={busy}>{busy ? 'Classifying…' : 'Classify replies'}</button>,
+    insights: (
+      <div className="setup-actions">
+        <button type="button" className="btn-primary" onClick={() => void insights()} disabled={busy}>{busy ? 'Generating…' : 'Generate analysis'}</button>
+        <a href={insightsHref()} className="btn-link">Open Insights</a>
+      </div>
+    ),
+  };
+
+  const list = (
+    <ol className="setup-steps">
+      {steps.map((s, i) => {
+        const active = current?.id === s.id;
+        return (
+          <li key={s.id} className={`setup-step${s.done ? ' is-done' : ''}${active ? ' is-active' : ''}`} aria-current={active ? 'step' : undefined}>
+            <span className="setup-mark" aria-hidden="true">{s.done ? '✓' : i + 1}</span>
+            <div>
+              <strong>{s.title}</strong>
+              <span className="sr-only">{s.done ? ' (done)' : active ? ' (next)' : ''}</span>
+              <p className="panel-note">{s.detail}</p>
+              {active && !readOnly ? <div className="setup-body">{actions[s.id]}</div> : null}
+            </div>
+          </li>
+        );
+      })}
+    </ol>
+  );
+  const feedback = notice ? <p role={notice.ok ? 'status' : 'alert'} className={notice.ok ? 'status-ok' : 'status-error'}>{notice.text}</p> : null;
+
+  if (!current) {
+    return (
+      <section className="panel admin-section setup-guide" aria-label="Setup guide">
+        <details>
+          <summary><strong>Setup complete</strong> <span className="muted">· {doneCount} of {steps.length} steps</span></summary>
+          {list}
+        </details>
+        {feedback}
+      </section>
+    );
+  }
+  return (
+    <section className="panel admin-section setup-guide" aria-label="Setup guide">
+      <h3>Set up your repositories</h3>
+      <p className="panel-note">
+        Step {steps.indexOf(current) + 1} of {steps.length}. {readOnly ? 'An admin completes these steps.' : 'Follow the steps in order; the panels below hold the same actions with more options.'}
+      </p>
+      <div className="setup-meter" role="progressbar" aria-label="Setup progress" aria-valuemin={0} aria-valuemax={steps.length} aria-valuenow={doneCount}>
+        <span style={{ width: `${(doneCount / steps.length) * 100}%` }} />
+      </div>
+      {list}
+      {feedback}
+    </section>
+  );
+}

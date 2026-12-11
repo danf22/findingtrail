@@ -329,3 +329,23 @@ table.threads { width: 100%; border-collapse: collapse; }
   .run-item, .run-notes-body, .run-item-running::before, .run-pill-running .run-pill-dot { animation: none; }
   .run-stat, .run-item, .run-token-bar > span { transition: none; }
 }
+/* Setup guide at the top of Admin */
+.setup-guide h3 { margin-bottom: var(--space-1); }
+.setup-guide details > summary { cursor: pointer; list-style: none; }
+.setup-guide details > summary::-webkit-details-marker { display: none; }
+.setup-guide details > summary::before { content: '✓'; display: inline-grid; place-items: center; width: 1.4rem; height: 1.4rem; margin-right: var(--space-2); border-radius: 999px; background: var(--ok-soft); color: var(--ok); font-weight: 700; }
+.setup-meter { height: 6px; margin: var(--space-3) 0; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
+.setup-meter span { display: block; height: 100%; background: var(--accent); border-radius: inherit; transition: width 0.3s ease; }
+.setup-steps { list-style: none; margin: var(--space-3) 0 0; padding: 0; display: grid; gap: var(--space-3); }
+.setup-step { display: grid; grid-template-columns: 1.9rem 1fr; gap: var(--space-3); align-items: start; padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius); }
+.setup-step p { margin: var(--space-1) 0 0; }
+.setup-step.is-active { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 15%, transparent); }
+.setup-step.is-done { opacity: 0.85; }
+.setup-mark { display: grid; place-items: center; width: 1.9rem; height: 1.9rem; border-radius: 999px; background: var(--surface-2); color: var(--text-muted); font-weight: 700; }
+.setup-step.is-active .setup-mark { background: var(--accent); color: var(--accent-contrast); }
+.setup-step.is-done .setup-mark { background: var(--ok-soft); color: var(--ok); }
+.setup-body { margin-top: var(--space-3); display: grid; gap: var(--space-3); }
+.setup-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
+.setup-public { display: grid; gap: var(--space-2); }
+.setup-public label { font-weight: 600; font-size: 0.9rem; }
+.setup-public input { flex: 1 1 18rem; min-width: 0; }
