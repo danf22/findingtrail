@@ -21,6 +21,14 @@ import { AiRunList } from './AiRunList';
 import { REPOS_SECTION_ID, SetupGuide } from './SetupGuide';
 import { AddReposWizard } from './AddReposWizard';
 const WIZARD_ID = 'admin-add-repos';
+const ADVANCED_KEY = 'findingtrail-admin-advanced';
+const readAdvanced = () => {
+  try {
+    return window.localStorage.getItem(ADVANCED_KEY) === '1';
+  } catch {
+    return false;
+  }
+};
 
 const message = (e: unknown) => (e instanceof Error ? e.message : 'Something went wrong. Try again.');
 const formatDate = (iso: string | null) => (iso ? new Date(iso).toLocaleString() : 'Never');
@@ -88,6 +96,17 @@ function AdminPanel({
     window.setTimeout(() => document.getElementById(WIZARD_ID)?.scrollIntoView?.({ behavior: 'smooth', block: 'start' }), 0);
   };
   const repoList = repos.state.status === 'ready' ? repos.state.data : null;
+  // Advanced options start closed; the choice is remembered. A return from the GitHub App install opens them so
+  // the connection result is visible.
+  const [advanced, setAdvanced] = useState(() => readAdvanced() || hasInstallReturn(window.location.search));
+  const toggleAdvanced = (open: boolean) => {
+    setAdvanced(open);
+    try {
+      window.localStorage.setItem(ADVANCED_KEY, open ? '1' : '0');
+    } catch {
+      // storage unavailable: the choice lasts for this page only
+    }
+  };
   return (
     <div className="admin">
       <h2>Admin</h2>
@@ -111,27 +130,35 @@ function AdminPanel({
           <AddReposWizard api={api} repos={repoList} onChanged={reload} onClose={() => setAdding(false)} />
         </div>
       ) : null}
-      <ConnectionCard api={api} onChanged={reload} readOnly={readOnly} />
-      <Section title="Repositories" id={REPOS_SECTION_ID}>
-        {readOnly || adding ? null : (
-          <p>
-            <button type="button" className="btn-primary" onClick={openWizard}>Add repositories</button>
-          </p>
-        )}
-        <RepositoriesTable api={api} state={repos.state} retry={repos.retry} onChanged={reload} readOnly={readOnly} />
-      </Section>
-      <Section title="Sync">
-        <SyncPanel api={api} repos={repos.state.status === 'ready' ? repos.state.data : []} onChanged={reload} version={version} readOnly={readOnly} />
-      </Section>
-      <Section title="Settings">
-        <SettingsPanel api={api} onChanged={reload} readOnly={readOnly} />
-      </Section>
-      <Section title="AI analysis">
-        <AiSection api={api} readOnly={readOnly} />
-      </Section>
-      <Section title="Assistant">
-        <AssistantSection api={api} readOnly={readOnly} />
-      </Section>
+      <details className="admin-advanced" open={advanced} onToggle={(e) => toggleAdvanced(e.currentTarget.open)}>
+        <summary>
+          <strong>Advanced options</strong>
+          <span className="panel-note">GitHub connection, repository table, sync state, scanner tools, AI and assistant settings</span>
+        </summary>
+        <div className="admin">
+          <ConnectionCard api={api} onChanged={reload} readOnly={readOnly} />
+          <Section title="Repositories" id={REPOS_SECTION_ID}>
+            {readOnly || adding ? null : (
+              <p>
+                <button type="button" className="btn-primary" onClick={openWizard}>Add repositories</button>
+              </p>
+            )}
+            <RepositoriesTable api={api} state={repos.state} retry={repos.retry} onChanged={reload} readOnly={readOnly} />
+          </Section>
+          <Section title="Sync">
+            <SyncPanel api={api} repos={repos.state.status === 'ready' ? repos.state.data : []} onChanged={reload} version={version} readOnly={readOnly} />
+          </Section>
+          <Section title="Settings">
+            <SettingsPanel api={api} onChanged={reload} readOnly={readOnly} />
+          </Section>
+          <Section title="AI analysis">
+            <AiSection api={api} readOnly={readOnly} />
+          </Section>
+          <Section title="Assistant">
+            <AssistantSection api={api} readOnly={readOnly} />
+          </Section>
+        </div>
+      </details>
     </div>
   );
 }

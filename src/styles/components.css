@@ -365,3 +365,11 @@ table.threads { width: 100%; border-collapse: collapse; }
 .wizard-list li:last-child { border-bottom: 0; }
 .wizard-list label { display: flex; gap: var(--space-2); align-items: center; cursor: pointer; }
 .wizard-results { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-1); font-size: 0.9rem; }
+/* Advanced options: every detailed Admin panel, collapsed by default */
+.admin-advanced { border-top: 1px solid var(--border); padding-top: var(--space-3); }
+.admin-advanced > summary { cursor: pointer; list-style: none; display: grid; gap: var(--space-1); padding: var(--space-2) 0; width: fit-content; }
+.admin-advanced > summary::-webkit-details-marker { display: none; }
+.admin-advanced > summary strong::before { content: '›'; display: inline-block; margin-right: var(--space-2); transition: transform 0.15s ease; }
+.admin-advanced[open] > summary strong::before { transform: rotate(90deg); }
+.admin-advanced > summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 4px; }
+.admin-advanced > .admin { margin-top: var(--space-3); }

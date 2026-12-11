@@ -199,7 +199,13 @@ export function SetupGuide({
       <>
         <div className="setup-actions">
           <button type="button" onClick={() => void syncList()} disabled={busy}>Load my repositories</button>
-          <button type="button" className="btn-link" onClick={() => document.getElementById(REPOS_SECTION_ID)?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })}>
+          <button type="button" className="btn-link" onClick={() => {
+              const el = document.getElementById(REPOS_SECTION_ID);
+              // The table lives in Advanced options: open them first.
+              const box = el?.closest('details');
+              if (box && !box.open) box.open = true;
+              window.setTimeout(() => el?.scrollIntoView?.({ behavior: 'smooth', block: 'start' }), 0);
+            }}>
             Go to the repository table
           </button>
         </div>

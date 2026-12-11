@@ -169,6 +169,25 @@ describe('Admin repositories', () => {
   });
 });
 
+describe('Admin layout', () => {
+  beforeEach(() => window.localStorage.removeItem('findingtrail-admin-advanced'));
+  it('shows the setup guide first and keeps the detailed panels under a closed Advanced options', async () => {
+    const { container } = renderAdmin(fakeAdmin([]));
+    expect(await screen.findByRole('region', { name: 'Setup guide' })).toBeInTheDocument();
+    const advanced = container.querySelector('details.admin-advanced') as HTMLDetailsElement;
+    expect(advanced.open).toBe(false);
+    expect(within(advanced).getByRole('region', { name: 'Repositories' })).toBeInTheDocument();
+    await userEvent.click(within(advanced).getByText('Advanced options'));
+    expect(advanced.open).toBe(true);
+    expect(window.localStorage.getItem('findingtrail-admin-advanced')).toBe('1');
+  });
+  it('opens Advanced options when returning from the GitHub App install', async () => {
+    window.history.replaceState(null, '', '/?installation_id=42&state=abc#/admin');
+    const { container } = renderAdmin(fakeAdmin([]));
+    await screen.findByRole('region', { name: 'GitHub connection' });
+    expect((container.querySelector('details.admin-advanced') as HTMLDetailsElement).open).toBe(true);
+  });
+});
 describe('Admin connection', () => {
   it('Connect GitHub redirects to the install URL', async () => {
     const assign = vi.fn();
