@@ -32,7 +32,7 @@ Live URL: https://findingtrail.amplify.app. Judges: create an account with your 
 - Metrics dashboard: findings by type, severity and repo, weekly trend, reply and resolution rates, median time to first reply and to resolution, open backlog, merged PRs with open findings. Every metric drills down into the explorer.
 - CSV export of the active filters (UTF-8 with BOM, formula neutralization, credential masking). The audit row is written before the file is produced.
 - Sign-in with email and password plus mandatory TOTP (authenticator app) and backup codes; roles `admin`, `auditor` (read-only admin) and `viewer`.
-- Self sign-up for the hackathon judges: anyone can create an account, but only a verified @amazon.com address reads data, as a read-only admin, with the same mandatory TOTP as every account (see [Judge access](#judge-access)).
+- Self sign-up for the Amplify Your Ideas judges: anyone can create an account, but only a verified @amazon.com address reads data, as a read-only admin, with the same mandatory TOTP as every account (see [Judge access](#judge-access)).
 - Public product page at the site root, with sign-in, sign-up and a live demo that runs in the browser on synthetic data. In the public demo the assistant is shown behind a trial offer and never calls a model.
 - Light and dark themes with a persisted toggle.
 - AI analysis with Amazon Bedrock (see [Bedrock AI analysis](#bedrock-ai-analysis)):

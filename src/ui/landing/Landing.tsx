@@ -410,7 +410,7 @@ export function Landing({ onSignIn, onDemo, onSignUp }: { onSignIn: () => void; 
               The demo runs in your browser with synthetic data. No account needed.
               {onSignUp ? (
                 <>
-                  {' '}Hackathon judges can{' '}
+                  {' '}Amplify Your Ideas judges can{' '}
                   <a href="#/signup" onClick={(e) => { e.preventDefault(); onSignUp(); }}>create an account</a> with an @amazon.com email.
                 </>
               ) : null}
@@ -523,7 +523,7 @@ export function Landing({ onSignIn, onDemo, onSignUp }: { onSignIn: () => void; 
           </div>
           {onSignUp ? (
             <p className="hero-note">
-              Hackathon judge?{' '}
+              Amplify Your Ideas judge?{' '}
               <a className="cta-link" href="#/signup" onClick={(e) => { e.preventDefault(); onSignUp(); }}>
                 Create an account with your @amazon.com email
               </a>{' '}

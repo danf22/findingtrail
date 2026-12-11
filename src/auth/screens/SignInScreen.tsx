@@ -39,7 +39,7 @@ export function SignInScreen({ onBack, onSignUp }: { onBack?: () => void; onSign
         <button type="submit" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
         {onSignUp ? (
           <p className="auth-switch">
-            Hackathon judge?{' '}
+            Amplify Your Ideas judge?{' '}
             <a href="#/signup" onClick={(e) => { e.preventDefault(); onSignUp(); }}>Create an account with your @amazon.com email</a>
           </p>
         ) : null}
