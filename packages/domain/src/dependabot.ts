@@ -20,7 +20,8 @@ export interface Vulnerability {
 /** Most packages read from one PR; grouped updates can list dozens. */
 export const MAX_BUMPS = 30;
 const VERSION = String.raw`v?(\d[\w.+-]*)`;
-const NAME = String.raw`(@?[\w][\w.\-/@]*)`;
+/** npm scopes (`@babel/core`), PyPI dots and Maven `group:artifact` (`io.sentry:sentry`). */
+const NAME = String.raw`(@?[\w][\w.\-/@:]*)`;
 /** `Bumps [django](https://...) from 5.1.8 to 5.1.9.` or `Bumps django from 5.1.8 to 5.1.9`. */
 const BUMPS_LINE = new RegExp(String.raw`\bBumps \[?${NAME}\]?(?:\([^)]*\))? from ${VERSION} to ${VERSION}`, 'gi');
 /** Grouped bodies: `Updates \`axios\` from 1.6.0 to 1.7.4`. */

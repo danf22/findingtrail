@@ -28,6 +28,12 @@ describe('dependabotBumps', () => {
     ]);
   });
 
+  it('reads Maven group:artifact names', () => {
+    expect(dependabotBumps('build: bump io.sentry:sentry from 8.19.1 to 8.25.0', 'Bumps [io.sentry:sentry](https://github.com/getsentry/sentry-java) from 8.19.1 to 8.25.0.')).toEqual([
+      { name: 'io.sentry:sentry', from: '8.19.1', to: '8.25.0' },
+    ]);
+    expect(dependabotBumps('Bump org.mockito:mockito-core from 5.12.0 to 5.14.1', '')).toEqual([{ name: 'org.mockito:mockito-core', from: '5.12.0', to: '5.14.1' }]);
+  });
   it('falls back to the title when the body has nothing', () => {
     expect(dependabotBumps('chore(deps): bump nanoid from 3.3.11 to 3.3.20 in /src', '')).toEqual([{ name: 'nanoid', from: '3.3.11', to: '3.3.20' }]);
     expect(dependabotBumps('Bump requests from v2.31.0 to v2.32.0', null)).toEqual([{ name: 'requests', from: '2.31.0', to: '2.32.0' }]);
