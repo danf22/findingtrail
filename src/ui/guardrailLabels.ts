@@ -1,8 +1,13 @@
 import { parseGuardrailStats } from '@findingtrail/domain';
 
 /** Label for the error code of an AI run; unknown codes are shown as they are. */
+const ERROR_LABEL: Record<string, string> = {
+  guardrail_intervened: 'Blocked by guardrail',
+  invalid_model_output: 'Model answer was not a valid report',
+  time_budget: 'Ran out of time',
+};
 export function runErrorLabel(code: string | null): string {
-  return code === 'guardrail_intervened' ? 'Blocked by guardrail' : (code ?? '');
+  return code ? (ERROR_LABEL[code] ?? code) : '';
 }
 
 /** Short counts from `stats.guardrail`, such as "2 blocked, 1 masked"; null when nothing happened. */

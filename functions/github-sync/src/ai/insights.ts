@@ -32,6 +32,10 @@ export interface InsightsOutcome {
 }
 /** Upper bound on ApplyGuardrail checks spent isolating refused samples in one run. */
 export const MAX_SAMPLE_CHECKS = 40;
+/** Samples per ApplyGuardrail check when the search starts. */
+const SCREEN_GROUP = 8;
+/** No further model call starts with less than this left before the Lambda deadline (a 32K-token report takes ~80 s). */
+export const INSIGHTS_CALL_MARGIN_MS = 100_000;
 interface BlockedSample {
   thread: string;
   direction: 'input';
@@ -43,7 +47,9 @@ interface BlockedSample {
  */
 async function findRefused(check: (text: string) => Promise<GuardrailPolicy[] | null>, samples: InsightsSample[]): Promise<BlockedSample[] | null> {
   const refused: BlockedSample[] = [];
-  const stack: InsightsSample[][] = samples.length > 0 ? [samples] : [];
+  // Start from small groups: one call with every sample may exceed what ApplyGuardrail accepts.
+  const stack: InsightsSample[][] = [];
+  for (let i = 0; i < samples.length; i += SCREEN_GROUP) stack.unshift(samples.slice(i, i + SCREEN_GROUP));
   let checks = 0;
   try {
     while (stack.length > 0) {
@@ -97,6 +103,7 @@ export async function runInsights(ctx: Ctx, bedrock: BedrockInvoker, opts: RunOp
     let stage: 'full' | 'refused' | 'aggregates' = 'full';
     let repair = false;
     for (let attempt = 0; attempt < 4; attempt++) {
+      if (attempt > 0 && opts.deadline - ctx.now() < INSIGHTS_CALL_MARGIN_MS) return await fail('time_budget');
       const system = repair ? prompt.system + REPAIR : prompt.system;
       let res;
       try {

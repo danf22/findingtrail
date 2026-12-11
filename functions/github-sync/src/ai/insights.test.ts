@@ -51,6 +51,15 @@ describe('runInsights', () => {
     ctx.bedrock = (await import('./bedrock')).createBedrockInvoker({ guardrail: TEST_GUARDRAIL, send });
     expect((await runInsights(ctx, ctx.bedrock, opts)).errorCode).toBe('invalid_model_output');
   });
+  it('gives Ergo a 32K output budget and skips the repair call when too little time is left', async () => {
+    const model = fakeModel(() => 'not json at all');
+    const { ctx, backend } = aiCtx(aiSeed(), model);
+    const out = await runInsights(ctx, ctx.bedrock!, { ...opts, deadline: NOW + 60_000 });
+    expect(model.requests[0].inferenceConfig.maxTokens).toBe(32_000);
+    expect(model.requests).toHaveLength(1);
+    expect(out).toMatchObject({ status: 'failed', errorCode: 'time_budget' });
+    expect(backend.rows('ai_runs')[0]).toMatchObject({ status: 'failed', error_code: 'time_budget' });
+  });
   it('fails with no_data when the filters match nothing, without calling the model', async () => {
     const model = fakeModel(() => valid);
     const { ctx } = aiCtx(aiSeed(), model);

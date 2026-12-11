@@ -39,8 +39,12 @@ export function clampMaxTokens(value: unknown): number {
   return Math.min(MAX_AI_MAX_TOKENS, Math.max(MIN_AI_MAX_TOKENS, n));
 }
 
-/** Output budget for Ergo's insights report: reasoning plus a multi-tool JSON report did not fit in 8192 tokens. */
-export const ERGO_INSIGHTS_MIN_TOKENS = MAX_AI_MAX_TOKENS;
+/**
+ * Output budget for Ergo's insights report. Reasoning plus a multi-tool JSON report did not fit in 8192 tokens,
+ * and in production it reached the 16000 limit twice in a row (no JSON left). Ergo allows 128K output tokens;
+ * 32000 is about $0.10 per report and about 80 s at Ergo's speed, inside the 300 s Lambda timeout.
+ */
+export const ERGO_INSIGHTS_MIN_TOKENS = 32_000;
 /**
  * Ergo always reasons first and reasoning uses output tokens, so it never gets less than the default budget,
  * or less than `floor` when the caller needs more (the insights report).
