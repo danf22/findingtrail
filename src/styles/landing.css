@@ -51,8 +51,12 @@
 .hero-lead { font-size: clamp(1rem, 1.4vw, 1.15rem); line-height: 1.6; color: var(--text-muted); max-width: 36rem; }
 .hero-cta { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 1.6rem; }
 .hero-note { margin-top: 0.75rem !important; font-size: 0.85rem; color: var(--text-muted); }
-.rotator { display: inline-block; position: relative; white-space: nowrap; }
-.rotator-word { display: inline-block; background: linear-gradient(120deg, var(--c, var(--accent)), color-mix(in srgb, var(--c, var(--accent)) 45%, #22d3ee)); -webkit-background-clip: text; background-clip: text; color: transparent; animation: word-in 0.55s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.hero-title-stack { display: grid; }
+.hero-title-line { grid-area: 1 / 1; visibility: hidden; }
+.hero-title-line.is-active { visibility: visible; }
+.hero-title-line .rotator-word { animation: none; }
+.hero-title-line.is-active .rotator-word { animation: word-in 0.55s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.rotator-word { display: inline-block; white-space: nowrap; background: linear-gradient(120deg, var(--c, var(--accent)), color-mix(in srgb, var(--c, var(--accent)) 45%, #22d3ee)); -webkit-background-clip: text; background-clip: text; color: transparent; animation: word-in 0.55s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
 @keyframes word-in { from { opacity: 0; transform: translateY(0.4em); filter: blur(6px); } to { opacity: 1; transform: none; filter: none; } }
 .tool-aikido { --c: var(--brand-aikido); } .tool-snyk { --c: var(--brand-snyk); } .tool-wiz { --c: var(--brand-wiz); }
 .tool-sonarqube { --c: var(--brand-sonarqube); } .tool-dependabot { --c: var(--brand-dependabot); }
@@ -73,22 +77,41 @@
 .hero-visual:hover .hero-shot { transform: rotateY(-3deg) rotateX(1deg); }
 @keyframes shot-float { 0%, 100% { translate: 0 0; } 50% { translate: 0 -8px; } }
 
-/* Animated finding story over the hero */
-.story { position: absolute; left: -8%; bottom: -10%; width: min(330px, 70%); display: grid; gap: 0.5rem; }
-.story-card { display: flex; gap: 0.6rem; padding: 0.65rem 0.75rem; border-radius: 12px; background: color-mix(in srgb, var(--surface) 92%, transparent); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); border: 1px solid var(--border); box-shadow: 0 14px 40px -12px rgba(15, 23, 42, 0.35); font-size: 0.8rem; opacity: 0; animation: story-in 9s ease-in-out infinite; }
-.story-dev { margin-left: 1.5rem; animation-delay: 1.2s; }
+/* Animated finding stories over the hero: one per scanner, each plays once and hands over to the next */
+.story { position: absolute; left: -8%; bottom: -12%; width: min(350px, 72%); display: grid; gap: 0.5rem; }
+.story-play { display: grid; gap: 0.5rem; }
+.story-card { display: flex; gap: 0.6rem; padding: 0.65rem 0.75rem; border-radius: 12px; background: color-mix(in srgb, var(--surface) 92%, transparent); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); border: 1px solid var(--border); box-shadow: 0 14px 40px -12px rgba(15, 23, 42, 0.35); font-size: 0.8rem; opacity: 0; animation: story-in 6.5s ease-in-out both; }
+.story-dev { margin-left: 1.5rem; animation-delay: 0.9s; }
 .story-row { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-left: 1.5rem; }
-.story-chip { display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.25rem 0.6rem; border-radius: 999px; font-size: 0.74rem; font-weight: 700; opacity: 0; animation: story-in 9s ease-in-out infinite; animation-delay: 2.4s; box-shadow: 0 8px 20px -8px rgba(15, 23, 42, 0.3); }
+.story-chip { display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.25rem 0.6rem; border-radius: 999px; font-size: 0.74rem; font-weight: 700; opacity: 0; animation: story-in 6.5s ease-in-out both; animation-delay: 1.8s; box-shadow: 0 8px 20px -8px rgba(15, 23, 42, 0.3); }
 .story-ai { background: color-mix(in srgb, #7c5cff 16%, var(--surface)); color: color-mix(in srgb, #7c5cff 75%, var(--text)); border: 1px solid color-mix(in srgb, #7c5cff 35%, transparent); }
-.story-ok { background: var(--ok-soft); color: var(--ok); border: 1px solid color-mix(in srgb, var(--ok) 35%, transparent); animation-delay: 3.2s; }
-@keyframes story-in { 0% { opacity: 0; transform: translateY(10px) scale(0.98); } 8%, 82% { opacity: 1; transform: none; } 92%, 100% { opacity: 0; transform: translateY(-6px); } }
+.story-out { animation-delay: 2.5s; border: 1px solid transparent; }
+.story-out-ok { background: var(--ok-soft); color: var(--ok); border-color: color-mix(in srgb, var(--ok) 35%, transparent); }
+.story-out-warn { background: var(--warn-soft); color: var(--warn); border-color: color-mix(in srgb, var(--warn) 35%, transparent); }
+.story-out-info { background: var(--info-soft); color: var(--info); border-color: color-mix(in srgb, var(--info) 35%, transparent); }
+.story-out-muted { background: var(--surface-2); color: var(--text-muted); border-color: var(--border); }
+/* Visible most of the cycle, fading out just before the next story arrives. */
+@keyframes story-in { 0% { opacity: 0; transform: translateY(10px) scale(0.98); } 7%, 90% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-6px); } }
 .story-avatar { flex: none; display: grid; place-items: center; width: 1.8rem; height: 1.8rem; border-radius: 50%; font-weight: 800; font-size: 0.78rem; color: #fff; }
-.story-avatar-bot { background: var(--brand-aikido); }
+.story-avatar-bot { background: var(--c, var(--brand-aikido)); }
 .story-avatar-dev { background: linear-gradient(135deg, #22c55e, #0ea5e9); }
-.story-who { font-weight: 700; display: flex; align-items: center; gap: 0.4rem; }
-.story-sev { padding: 0 0.45rem; border-radius: 999px; font-size: 0.68rem; background: var(--sev-critical-soft); color: var(--sev-critical-text); }
+.story-dev-1 { background: linear-gradient(135deg, #f59e0b, #ef4444); }
+.story-dev-2 { background: linear-gradient(135deg, #8b5cf6, #ec4899); }
+.story-dev-3 { background: linear-gradient(135deg, #0ea5e9, #6366f1); }
+.story-dev-4 { background: linear-gradient(135deg, #14b8a6, #84cc16); }
+.story-who { font-weight: 700; display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
+.story-sev { padding: 0 0.45rem; border-radius: 999px; font-size: 0.68rem; }
+.story-sev-critical { background: var(--sev-critical-soft); color: var(--sev-critical-text); }
+.story-sev-high { background: var(--sev-high-soft); color: var(--sev-high-text); }
+.story-sev-medium { background: var(--sev-medium-soft); color: var(--sev-medium-text); }
+.story-sev-low { background: var(--sev-low-soft); color: var(--sev-low-text); }
+.story-sev-unknown { background: var(--sev-unknown-soft); color: var(--sev-unknown-text); }
 .story-text { margin-top: 0.15rem !important; color: var(--text-muted); line-height: 1.4; }
 .story code { font-size: 0.85em; }
+.story-dots { display: flex; gap: 0.4rem; margin-left: 1.5rem; margin-top: 0.15rem; }
+.story-dot { width: 0.6rem; height: 0.6rem; min-height: 0; padding: 0; border-radius: 999px; border: 0; background: color-mix(in srgb, var(--c) 35%, var(--surface-2)); transition: width 0.3s ease, background-color 0.3s ease; }
+.story-dot:hover:not(:disabled) { background: var(--c); border: 0; }
+.story-dot.is-active { width: 1.6rem; background: var(--c); }
 
 /* Stats */
 .stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; width: min(var(--l-max), calc(100% - 2rem)); margin: clamp(1.5rem, 5vw, 3rem) auto 0; border-radius: 18px; overflow: hidden; border: 1px solid var(--border); background: var(--border); }
@@ -187,13 +210,14 @@
   .steps::before { display: none; }
   .hero-shot { transform: none; }
   .story { position: relative; left: 0; right: 0; bottom: 0; width: 100%; margin-top: -1.5rem; padding: 0 0.5rem; }
-  .story-dev, .story-row { margin-left: 1rem; }
+  .story-dev, .story-row, .story-dots { margin-left: 1rem; }
   .showcase-tabs { border-radius: 16px; }
   .hero-cta .btn-lg { flex: 1 1 auto; }
 }
 @media (prefers-reduced-motion: reduce) {
   .blob, .hero-shot, .rotator-word, .showcase-copy, .showcase-progress { animation: none !important; }
   .story-card, .story-chip { animation: none !important; opacity: 1; }
+  .story-dot { transition: none; }
   .landing .reveal { opacity: 1; transform: none; transition: none; }
 }
 

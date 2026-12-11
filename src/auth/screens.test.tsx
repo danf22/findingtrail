@@ -72,6 +72,21 @@ describe('AuthGate', () => {
       await userEvent.click(screen.getByRole('link', { name: /Back to the product page/ }));
       expect(await screen.findByRole('heading', { level: 1, name: /Know what your team did/ })).toBeInTheDocument();
     });
+    it('rotates the hero story across scanners, developers and outcomes', async () => {
+      renderGate(createFakeAuthClient(users()).client, '');
+      const heading = await screen.findByRole('heading', { level: 1, name: 'Know what your team did with every scanner finding.' });
+      const shown = () => heading.querySelector('.hero-title-line.is-active');
+      expect(shown()).toHaveTextContent('every Aikido finding');
+      expect(screen.getByText('aikido-pr-checks[bot]')).toBeInTheDocument();
+      await userEvent.click(screen.getByRole('button', { name: 'Show the Wiz Code example' }));
+      expect(shown()).toHaveTextContent('every Wiz Code finding');
+      expect(screen.getByText('wiz-code[bot]')).toBeInTheDocument();
+      expect(screen.getByText(/AI label: false positive/)).toBeInTheDocument();
+      await userEvent.click(screen.getByRole('button', { name: 'Show the Dependabot example' }));
+      expect(screen.getByText('sofia')).toBeInTheDocument();
+      expect(screen.getByText(/AI label: question/)).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Show the Dependabot example' })).toHaveAttribute('aria-pressed', 'true');
+    });
     it('shows the assistant recording with steps that jump to their moment', async () => {
       renderGate(createFakeAuthClient(users()).client, '');
       const video = (await screen.findByLabelText(/Recording of the FindingTrail assistant/)) as HTMLVideoElement;

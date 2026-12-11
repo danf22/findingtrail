@@ -41,19 +41,23 @@ function useReveal() {
   }, []);
 }
 
-/** Cycles through the scanner names in the hero headline. */
-function RotatingScanner() {
-  const [i, setI] = useState(0);
-  useEffect(() => {
-    if (reduceMotion()) return;
-    const t = window.setInterval(() => setI((n) => (n + 1) % SCANNERS.length), 2200);
-    return () => window.clearInterval(t);
-  }, []);
-  const name = SCANNERS[i];
+/**
+ * Hero headline whose scanner name follows the finding story. Every variant is laid out in the same grid cell and
+ * only the active one is visible, so the headline keeps the height of its longest variant and the page never jumps.
+ */
+function HeroTitle({ index }: { index: number }) {
+  const active = STORIES[index].tool;
   return (
-    <span className="rotator" aria-live="off">
-      <span key={name} className={`rotator-word tool-${SCANNER_CLASS[name]}`}>{name}</span>
-    </span>
+    <h1 className="hero-title">
+      <span className="sr-only">Know what your team did with every scanner finding.</span>
+      <span className="hero-title-stack" aria-hidden="true">
+        {SCANNERS.map((name) => (
+          <span key={name} className={`hero-title-line${name === active ? ' is-active' : ''}`}>
+            Know what your team did with every <span className={`rotator-word tool-${SCANNER_CLASS[name]}`}>{name}</span> finding.
+          </span>
+        ))}
+      </span>
+    </h1>
   );
 }
 
@@ -93,29 +97,105 @@ function CountUp({ to, suffix = '' }: { to: number; suffix?: string }) {
   );
 }
 
-/** Animated story of one finding: scanner comment, developer reply, AI label, resolved. */
-function FindingStory() {
+type Severity = 'critical' | 'high' | 'medium' | 'low' | 'unknown';
+interface Story {
+  tool: (typeof SCANNERS)[number];
+  bot: string;
+  severity: Severity;
+  severityLabel: string;
+  finding: ReactNode;
+  dev: string;
+  reply: string;
+  label: string;
+  confidence: string;
+  outcome: string;
+  outcomeTone: 'ok' | 'warn' | 'muted' | 'info';
+}
+/** One example thread per scanner: different developers, replies and outcomes. Synthetic, like the live demo. */
+const STORIES: Story[] = [
+  {
+    tool: 'Aikido', bot: 'aikido-pr-checks[bot]', severity: 'critical', severityLabel: 'Critical',
+    finding: <>SQL injection: user input reaches <code>db.query()</code> without parameters.</>,
+    dev: 'marta', reply: 'Fixed in 4f2c1e: switched to a prepared statement.',
+    label: 'fixed', confidence: '0.94', outcome: 'Resolved in 6.5 h', outcomeTone: 'ok',
+  },
+  {
+    tool: 'Snyk', bot: 'snyk-io[bot]', severity: 'high', severityLabel: 'High',
+    finding: <>Prototype pollution in <code>lodash@4.17.20</code>. Upgrade to 4.17.21.</>,
+    dev: 'luis', reply: 'Bumped lodash to 4.17.21 and reran the tests.',
+    label: 'fixed', confidence: '0.91', outcome: 'Resolved in 1.2 d', outcomeTone: 'ok',
+  },
+  {
+    tool: 'Wiz Code', bot: 'wiz-code[bot]', severity: 'medium', severityLabel: 'Medium',
+    finding: <>S3 bucket allows public read: <code>block_public_acls = false</code>.</>,
+    dev: 'ana', reply: 'False positive: this bucket only serves the public docs site.',
+    label: 'false positive', confidence: '0.88', outcome: 'Merged with reviewer sign-off', outcomeTone: 'muted',
+  },
+  {
+    tool: 'SonarQube Cloud', bot: 'sonarqubecloud[bot]', severity: 'high', severityLabel: 'Quality Gate failed',
+    finding: <>2 Security Hotspots: hard-coded credential in <code>config.test.ts</code>.</>,
+    dev: 'pablo', reply: 'Test fixture only. Accepting the risk until the Q3 cleanup.',
+    label: 'risk accepted', confidence: '0.86', outcome: 'Decision recorded', outcomeTone: 'warn',
+  },
+  {
+    tool: 'Dependabot', bot: 'dependabot[bot]', severity: 'unknown', severityLabel: 'Dependency',
+    finding: <>Bump <code>axios</code> from 1.6.0 to 1.7.4 to fix a CSRF advisory.</>,
+    dev: 'sofia', reply: 'Will this break the interceptor we patched in auth.ts?',
+    label: 'question', confidence: '0.82', outcome: 'Waiting on an answer · 2 d', outcomeTone: 'info',
+  },
+];
+const STORY_MS = 6500;
+
+/** Cycles through STORIES; pauses while `paused`. Never moves on its own with reduced motion. */
+function useStoryIndex(paused: boolean): [number, (i: number) => void] {
+  const [i, setI] = useState(0);
+  useEffect(() => {
+    if (paused || reduceMotion()) return;
+    const t = window.setTimeout(() => setI((n) => (n + 1) % STORIES.length), STORY_MS);
+    return () => window.clearTimeout(t);
+  }, [i, paused]);
+  return [i, setI];
+}
+
+/** Animated story of one finding: scanner comment, developer reply, AI label and outcome. */
+function FindingStory({ index, onPick }: { index: number; onPick: (i: number) => void }) {
+  const st = STORIES[index];
+  const tool = SCANNER_CLASS[st.tool];
   return (
-    <div className="story" aria-hidden="true">
-      <div className="story-card story-bot">
-        <span className="story-avatar story-avatar-bot">A</span>
-        <div>
-          <p className="story-who">aikido-pr-checks[bot] <span className="story-sev">Critical</span></p>
-          <p className="story-text">SQL injection: user input reaches <code>db.query()</code> without parameters.</p>
+    <div className="story">
+      <div className="story-play" key={index} aria-hidden="true">
+        <div className="story-card story-bot">
+          <span className={`story-avatar story-avatar-bot tool-${tool}`}>{st.tool[0]}</span>
+          <div>
+            <p className="story-who">{st.bot} <span className={`story-sev story-sev-${st.severity}`}>{st.severityLabel}</span></p>
+            <p className="story-text">{st.finding}</p>
+          </div>
+        </div>
+        <div className="story-card story-dev">
+          <span className={`story-avatar story-avatar-dev story-dev-${index}`}>{st.dev[0].toUpperCase()}</span>
+          <div>
+            <p className="story-who">{st.dev}</p>
+            <p className="story-text">{st.reply}</p>
+          </div>
+        </div>
+        <div className="story-row">
+          <span className="story-chip story-ai">
+            <SparkIcon size={13} /> AI label: {st.label} · {st.confidence}
+          </span>
+          <span className={`story-chip story-out story-out-${st.outcomeTone}`}>{st.outcome}</span>
         </div>
       </div>
-      <div className="story-card story-dev">
-        <span className="story-avatar story-avatar-dev">M</span>
-        <div>
-          <p className="story-who">marta</p>
-          <p className="story-text">Fixed in 4f2c1e: switched to a prepared statement.</p>
-        </div>
-      </div>
-      <div className="story-row">
-        <span className="story-chip story-ai">
-          <SparkIcon size={13} /> AI label: fixed · 0.94
-        </span>
-        <span className="story-chip story-ok">Resolved in 6.5 h</span>
+      <div className="story-dots" role="group" aria-label="Example findings">
+        {STORIES.map((x, i) => (
+          <button
+            key={x.tool}
+            type="button"
+            className={`story-dot tool-${SCANNER_CLASS[x.tool]}${i === index ? ' is-active' : ''}`}
+            aria-label={`Show the ${x.tool} example`}
+            aria-pressed={i === index}
+            onClick={() => onPick(i)}
+          />
+        ))}
       </div>
     </div>
   );
@@ -344,6 +424,8 @@ function scrollTo(e: MouseEvent, id: string) {
 export function Landing({ onSignIn, onDemo, onSignUp }: { onSignIn: () => void; onDemo: () => void; onSignUp?: () => void }) {
   useReveal();
   const [menu, setMenu] = useState(false);
+  const [storyPaused, setStoryPaused] = useState(false);
+  const [story, setStory] = useStoryIndex(storyPaused);
   const [scrolled, setScrolled] = useState(false);
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 8);
@@ -394,9 +476,7 @@ export function Landing({ onSignIn, onDemo, onSignUp }: { onSignIn: () => void; 
         <section className="hero">
           <div className="hero-copy reveal">
             <p className="eyebrow"><ShieldIcon size={14} /> Security findings, from comment to decision</p>
-            <h1>
-              Know what your team did with every <RotatingScanner /> finding.
-            </h1>
+            <HeroTitle index={story} />
             <p className="hero-lead">
               Scanner bots post findings on pull requests, developers answer in the thread, and the decision gets lost.
               FindingTrail collects those comments and replies into one place, measures how fast findings are handled,
@@ -421,12 +501,12 @@ export function Landing({ onSignIn, onDemo, onSignUp }: { onSignIn: () => void; 
               ))}
             </ul>
           </div>
-          <div className="hero-visual reveal">
+          <div className="hero-visual reveal" onMouseEnter={() => setStoryPaused(true)} onMouseLeave={() => setStoryPaused(false)} onFocus={() => setStoryPaused(true)} onBlur={() => setStoryPaused(false)}>
             <div className="browser hero-shot">
               <div className="browser-bar" aria-hidden="true"><span /><span /><span /><em>findingtrail.amplify.app</em></div>
               <img src="/landing/explorer.webp" alt="FindingTrail thread explorer with live data from five scanners" width={1800} height={834} decoding="async" />
             </div>
-            <FindingStory />
+            <FindingStory index={story} onPick={setStory} />
           </div>
         </section>
 
