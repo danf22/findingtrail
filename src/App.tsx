@@ -16,6 +16,7 @@ import './styles/explorer.css';
 import './styles/insights.css';
 import './styles/chat.css';
 import './styles/dashboards.css';
+import './styles/brand.css';
 import './styles/landing.css';
 export default function App() {
   const route = useRoute();

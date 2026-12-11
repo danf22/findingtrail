@@ -1,0 +1,78 @@
+/* ---------- App look, matched to the landing page ----------
+   Same palette as the landing page: the blue accent blending into violet and cyan, a light glass top bar, soft
+   colour blobs and a faint grid behind the content, gradient primary buttons. Loaded after the component styles. */
+:root,
+:root[data-theme='light'] {
+  --brand-violet: #7c5cff;
+  --brand-cyan: #22d3ee;
+  --grad-brand: linear-gradient(120deg, var(--accent) 0%, var(--brand-violet) 45%, var(--brand-cyan) 100%);
+  /* Buttons carry white text: blue to violet only, fixed in both themes so the contrast stays above 4.5:1. */
+  --grad-button: linear-gradient(120deg, #2348d8 0%, #5b3fe0 55%, #7c3aed 100%);
+  --gradient: radial-gradient(1200px 620px at 5% -15%, color-mix(in srgb, var(--accent) 40%, transparent) 0%, transparent 64%),
+    radial-gradient(1000px 600px at 100% -10%, color-mix(in srgb, var(--brand-violet) 46%, transparent) 0%, transparent 62%),
+    radial-gradient(800px 480px at 50% 110%, color-mix(in srgb, var(--brand-cyan) 18%, transparent) 0%, transparent 60%);
+  --topbar-glass: color-mix(in srgb, var(--surface) 70%, transparent);
+}
+:root[data-theme='dark'] {
+  --gradient: radial-gradient(1100px 520px at 8% -12%, color-mix(in srgb, var(--accent) 18%, transparent) 0%, transparent 62%),
+    radial-gradient(900px 500px at 100% -5%, color-mix(in srgb, var(--brand-violet) 20%, transparent) 0%, transparent 58%),
+    radial-gradient(700px 420px at 55% 115%, color-mix(in srgb, var(--brand-cyan) 8%, transparent) 0%, transparent 60%);
+  --topbar-glass: color-mix(in srgb, var(--surface) 62%, transparent);
+}
+
+/* Background: colour blobs (in --gradient) plus the landing page grid, fading out below the top. */
+.shell { position: relative; isolation: isolate; background: var(--gradient) fixed no-repeat, var(--bg); }
+.shell::before {
+  content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background-image: linear-gradient(var(--grid-line) 1px, transparent 1px), linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
+  background-size: 44px 44px;
+  mask-image: radial-gradient(ellipse 80% 55% at 50% 0%, #000 30%, transparent 75%);
+  -webkit-mask-image: radial-gradient(ellipse 80% 55% at 50% 0%, #000 30%, transparent 75%);
+}
+
+/* Top bar: light glass like the landing page navigation. */
+.topbar {
+  background: var(--topbar-glass); color: var(--text);
+  -webkit-backdrop-filter: blur(14px) saturate(1.3); backdrop-filter: blur(14px) saturate(1.3);
+  box-shadow: 0 1px 0 var(--border), 0 8px 30px rgba(15, 23, 42, 0.06);
+}
+.topbar .brand h1 { font-weight: 800; letter-spacing: -0.01em; }
+.topbar .brand-mark { color: var(--accent); }
+.topbar nav a { color: var(--text-muted); border-radius: 999px; padding: 0.4rem 0.8rem; transition: color 0.15s, background-color 0.15s; }
+.topbar nav a:hover { color: var(--text); background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.topbar nav a[aria-current='page'] { color: var(--accent); background: color-mix(in srgb, var(--accent) 13%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 28%, transparent); }
+.topbar :focus-visible { outline-color: var(--focus); }
+.topbar button { background: color-mix(in srgb, var(--surface) 70%, transparent); border-color: var(--border); color: var(--text); border-radius: 0.6rem; }
+.topbar button:hover:not(:disabled) { background: var(--surface); border-color: var(--accent); }
+.topbar button[aria-haspopup='dialog'] { background: var(--grad-button); background-size: 160% 100%; border-color: transparent; color: #fff; box-shadow: 0 6px 18px color-mix(in srgb, var(--accent) 32%, transparent); transition: background-position 0.4s ease, box-shadow 0.2s ease; }
+.topbar button[aria-haspopup='dialog']:hover:not(:disabled) { background: var(--grad-button); background-size: 160% 100%; background-position: 100% 0; border-color: transparent; box-shadow: 0 10px 26px color-mix(in srgb, var(--accent) 42%, transparent); }
+.role-badge { background: color-mix(in srgb, var(--brand-violet) 14%, transparent); color: var(--text); border-color: color-mix(in srgb, var(--brand-violet) 40%, transparent); }
+
+/* Demo banner: brand tint instead of a warning colour. */
+.banner { background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 14%, var(--surface)), color-mix(in srgb, var(--brand-violet) 14%, var(--surface))); color: var(--text); border-bottom-color: color-mix(in srgb, var(--accent) 20%, var(--border)); }
+
+/* Primary buttons: the landing page gradient. */
+.btn-primary, .auth-card button[type='submit'], .auth-card .btn-primary {
+  background: var(--grad-button); background-size: 160% 100%; border-color: transparent; color: #fff;
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--accent) 28%, transparent);
+  transition: background-position 0.4s ease, box-shadow 0.2s ease, transform 0.15s ease;
+}
+.btn-primary:hover:not(:disabled), .auth-card button[type='submit']:hover:not(:disabled) {
+  background: var(--grad-button); background-size: 160% 100%; background-position: 100% 0; border-color: transparent;
+  box-shadow: 0 10px 26px color-mix(in srgb, var(--accent) 38%, transparent); transform: translateY(-1px);
+}
+
+/* Cards and panels: slightly translucent so the background colour shows through, with a rounder corner. */
+.card, .panel, .filters-card, .detail-header, .state-card {
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+  border-color: color-mix(in srgb, var(--accent) 12%, var(--border)); border-radius: var(--radius-lg);
+}
+main h2 { letter-spacing: -0.02em; }
+/* Bars without their own colour (tools, types, repos) take the brand gradient; severity bars keep theirs. */
+.bar > span:not([style*='--bar-color']) { background: var(--grad-brand); }
+
+@media (prefers-reduced-motion: reduce) {
+  .btn-primary, .topbar button { transition: none; }
+  .btn-primary:hover:not(:disabled) { transform: none; }
+}
