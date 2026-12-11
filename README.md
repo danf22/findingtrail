@@ -22,7 +22,7 @@ Only the comment formats observed in those repositories are parsed. Summary comm
 - **Admin**: Settings has a Scanner tools table to enable or disable each tool and edit its bot login pattern.
 - **Stored values**: the role value `aikido` and `resolved_by_kind = 'aikido'` are kept as the generic "scanner bot" value (no data migration). The UI shows the tool name.
 
-Live URL: https://findingtrail.amplify.app. Judges: see [Judge access](#judge-access). Built in Kiro with the AWS Agent Toolkit Amplify skill: see [docs/agent-toolkit.md](docs/agent-toolkit.md).
+Live URL: https://findingtrail.amplify.app. Judges: create an account with your @amazon.com email, see [Judge access](#judge-access). Built in Kiro with the AWS Agent Toolkit Amplify skill: see [docs/agent-toolkit.md](docs/agent-toolkit.md).
 
 ## Features
 - Multi-tool: Aikido, Wiz Code, Snyk, SonarQube Cloud and Dependabot (see [Supported tools](#supported-tools)).
@@ -31,7 +31,9 @@ Live URL: https://findingtrail.amplify.app. Judges: see [Judge access](#judge-ac
 - Thread detail: chronological conversation, sanitized Markdown, links to the comment and the PR on GitHub, credential masking.
 - Metrics dashboard: findings by type, severity and repo, weekly trend, reply and resolution rates, median time to first reply and to resolution, open backlog, merged PRs with open findings. Every metric drills down into the explorer.
 - CSV export of the active filters (UTF-8 with BOM, formula neutralization, credential masking). The audit row is written before the file is produced.
-- Sign-in with email and password plus mandatory TOTP (authenticator app) and backup codes; roles `admin`, `auditor` (read-only admin) and `viewer`. One read-only demo account for judges skips MFA (see [Judge access](#judge-access)).
+- Sign-in with email and password plus mandatory TOTP (authenticator app) and backup codes; roles `admin`, `auditor` (read-only admin) and `viewer`.
+- Self sign-up for AWS employees: anyone can create an account, but only a verified @amazon.com address reads data, as a read-only admin without MFA (see [Judge access](#judge-access)).
+- Public product page at the site root, with sign-in, sign-up and a live demo that runs in the browser on synthetic data. In the public demo the assistant is shown behind a trial offer and never calls a model.
 - Light and dark themes with a persisted toggle.
 - AI analysis with Amazon Bedrock (see [Bedrock AI analysis](#bedrock-ai-analysis)):
   - **Insights** screen: a per-tool diagnosis (noise, response, resolution) with recommendations, based on server-computed numbers.
@@ -49,11 +51,11 @@ Live URL: https://findingtrail.amplify.app. Judges: see [Judge access](#judge-ac
 - Backend: the new AWS Amplify backend (`aws amplifygen3`): PostgreSQL 17, a PostgREST-style data API (`<url>/rest/<table>`) and Better Auth with the `twoFactor` plugin (`<url>/auth`). It is defined by `amplify.jsonc`, `migrations/*.sql` (tables, grants, row-level security) and `seed.sql`.
 - Data access: `src/data` has a swappable `DataSource` (in-memory demo source or the PostgREST source). The app calls the backend with `@aws-amplifygen3/backend-client-js`; the URL and publishable key are inlined at build time from `AMPLIFY_BACKEND_URL` and `AMPLIFY_BACKEND_PUBLISHABLE_KEY`, which each deployment sets.
 - Pure domain logic: `packages/domain` (parser, threads, masking, filters, metrics, CSV) with no AWS dependencies and Vitest tests.
-- Authorization: signed-in users read all tables through RLS (`private.can_read()`); admins are the rows of `public.admins`; nothing is granted to `anon`. Sign-up is closed (`disableSignUp`), so an admin creates every user.
+- Authorization: every table is read through RLS with `private.can_read()`, which allows two kinds of signed-in users: the rows of `public.members` (accounts an admin created) and a verified @amazon.com address (`auth.email()` ends in `@amazon.com` and the JWT's `email_verified` is true). Admins are the rows of `public.admins`; nothing is granted to `anon`. Sign-up is open (`disableSignUp: false`) because the platform has no setting that limits sign-up to a domain: the read gate enforces it (migration `20260114000000_amazon_signup.sql`). An account at another domain, or an unverified @amazon.com one, signs in but reads nothing, and the chat Lambda refuses it with 403 before calling a model.
 
 ### Known limitation: MFA is enforced in the client
 
-Better Auth's two-factor is opt-in per user, and this environment found no setting that requires it. The backend also does not expose the two-factor flag to SQL (`permission denied for column twoFactorEnabled` on `auth."user"`) and the session JWT has no MFA claim. So MFA is enforced by the app: after sign-in the user must pass a TOTP or backup-code challenge, and a user without two-factor is blocked on an enrollment screen. The Data API alone does not stop a signed-in user whose two-factor is disabled; this was confirmed locally. Mitigations: sign-up is closed and only admin-created users exist. The setting lives in `src/config/auth.ts` (`MFA_POLICY`). The only exception is a viewer listed in `public.mfa_exempt_users` (see [Judge access](#judge-access)); `whoami` never reports an admin as exempt.
+Better Auth's two-factor is opt-in per user, and this environment found no setting that requires it. The backend also does not expose the two-factor flag to SQL (`permission denied for column twoFactorEnabled` on `auth."user"`) and the session JWT has no MFA claim. So MFA is enforced by the app: after sign-in the user must pass a TOTP or backup-code challenge, and a user without two-factor is blocked on an enrollment screen. The Data API alone does not stop a signed-in user whose two-factor is disabled; this was confirmed locally. Mitigations: admin-created accounts must enroll TOTP, and self sign-up reads data only after the @amazon.com address is verified. The setting lives in `src/config/auth.ts` (`MFA_POLICY`). Exempt from MFA: an account listed in `public.mfa_exempt_users`, and @amazon.com addresses (see [Judge access](#judge-access)); `whoami` never reports an admin as exempt.
 
 ## Scripts
 
@@ -223,7 +225,7 @@ The assistant answers a dashboard request with a deterministic sample proposal (
 Live Bedrock behavior of `propose_dashboard` with the chosen model (tool use, retries after a rejected spec), the preview in a real browser and with a screen reader, and the migration's policies on a deployed backend.
 
 ## Chat assistant
-The **Assistant** button in the top bar opens a chat panel on every page. Anyone who can sign in can use it (viewers and admins). It answers questions such as "Which critical findings were merged and are still unresolved?", "Which scanner is the noisiest?" or "What evidence can I show an auditor for SOC 2?", and explains how to use the app ("How do I connect GitHub?"). Answers link to the matching Threads, Metrics, Insights or Developers view. It never changes data, settings or GitHub. It can propose a dashboard for the Metrics page, but only a click on **Save to Metrics** stores it (see [Dashboards](#dashboards)).
+The **Assistant** button in the top bar opens a chat panel on every page. Anyone who can read the data can use it (viewers, auditors and admins). It answers questions such as "Which critical findings were merged and are still unresolved?", "Which scanner is the noisiest?" or "What evidence can I show an auditor for SOC 2?", and explains how to use the app ("How do I connect GitHub?"). Answers link to the matching Threads, Metrics, Insights or Developers view. It never changes data, settings or GitHub. It can propose a dashboard for the Metrics page, but only a click on **Save to Metrics** stores it (see [Dashboards](#dashboards)).
 How it works: a second Lambda, `ChatFunction`, runs a bounded Bedrock Converse tool loop (`ConverseStream`). The model does not see the database. It calls nine tools (metrics summary, thread search, thread detail, tool aggregates, developer tracking, latest insights, app help, link builder, dashboard proposal) that run over the rows the caller can read, and every number in an answer comes from a tool result. The tool executor lives in `packages/domain/src/chat` and is shared with the demo responder.
 - **Model**: the one chosen in Admin under AI analysis (default Amazon Ergo 1.0). Ergo's `ConverseStream`, tool use and prompt caching are unverified until the first live test. If it misbehaves, pick a Claude or Nova model in Admin; no redeploy is needed.
 - **Guardrails**: every model call and every tool result is checked, see [Guardrails](#guardrails). A blocked turn shows "Blocked by guardrail".
@@ -232,7 +234,7 @@ How it works: a second Lambda, `ChatFunction`, runs a bounded Bedrock Converse t
 - **Streaming**: the answer arrives as it is written. The client reads the stream when the browser supports it and otherwise reads the whole response.
 - **Demo mode**: answers are templated from the sample data, labelled "Sample answer (no model call)", and the limit works in memory. Bedrock is never called from the browser.
 ### Route
-`POST {ChatFunctionUrl}/chat/message` with `Authorization: Bearer <session token>` and body `{message: string (1 to 2000 chars), conversationId?: uuid, draft?: {title, spec}}`. `draft` is the dashboard the user is refining; it is validated with the same strict parser as the tool (an invalid draft is a 400 `invalid_request`), appended to the guarded question and never stored. A successful answer is `application/x-ndjson`, one JSON event per line: `meta` (conversation id and quota), `tool` (which tool is running), `dashboard` (a validated dashboard draft, sent only after the guardrail passed the tool result), `delta` (answer text), `followups` (up to 3 suggested questions), `done` (message id, token usage, quota) or a terminal `error` (`model_access_denied`, `throttled`, `model_error`, `invalid_tool_use`, `turn_limit`, `internal_error`). Failures before streaming are one-line JSON: 400 `invalid_request`, 401 `unauthorized`, 404 `not_found`, 405 `method_not_allowed`, 429 `quota_exceeded` (with `used` and `limit`), 503 `ai_unavailable`, 500 `internal_error`.
+`POST {ChatFunctionUrl}/chat/message` with `Authorization: Bearer <session token>` and body `{message: string (1 to 2000 chars), conversationId?: uuid, draft?: {title, spec}}`. `draft` is the dashboard the user is refining; it is validated with the same strict parser as the tool (an invalid draft is a 400 `invalid_request`), appended to the guarded question and never stored. A successful answer is `application/x-ndjson`, one JSON event per line: `meta` (conversation id and quota), `tool` (which tool is running), `dashboard` (a validated dashboard draft, sent only after the guardrail passed the tool result), `delta` (answer text), `followups` (up to 3 suggested questions), `done` (message id, token usage, quota) or a terminal `error` (`model_access_denied`, `throttled`, `model_error`, `invalid_tool_use`, `turn_limit`, `internal_error`). Failures before streaming are one-line JSON: 400 `invalid_request`, 401 `unauthorized`, 403 `forbidden` (the read gate refuses the account), 404 `not_found`, 405 `method_not_allowed`, 429 `quota_exceeded` (with `used` and `limit`), 503 `ai_unavailable`, 500 `internal_error`.
 ### Why a separate streaming function
 `InvokeMode: RESPONSE_STREAM` is set per Function URL and needs a differently wrapped handler. Switching the existing `GithubSyncFunction` URL would change the response contract of the webhook, connect, sync and AI routes, so streaming lives in its own function and URL. Both bundles are built from the same `functions/github-sync/src` (`npm run build:function` writes `dist/` and `dist-chat/`). A second function adds no fixed cost and Lambda response streaming has no extra per-request fee.
 ### SAM, IAM and database changes
@@ -336,7 +338,7 @@ aws amplifygen3 db query "insert into public.admins (user_id) values ('$id')" --
 
 Every user must enroll an authenticator app (TOTP) on first sign-in and save the 10 backup codes shown once.
 
-Let a viewer skip MFA (used only for the judges' demo account; it is ignored for admins):
+Let a viewer skip MFA (it is ignored for admins; @amazon.com addresses are exempt without a row):
 ```bash
 id=$(aws amplifygen3 backend user get --app findingtrail --env production --email <email> --query Id --output text)
 aws amplifygen3 db query "insert into public.mfa_exempt_users (user_id, note) values ('$id', 'demo account')" --app findingtrail --env production
@@ -344,7 +346,11 @@ aws amplifygen3 db query "insert into public.mfa_exempt_users (user_id, note) va
 Grant the read-only admin (auditor) role. An auditor sees the whole Admin screen and the admin-only reads (`audit_log`, assistant usage) but changes nothing; a user listed as both admin and auditor is treated as an admin:
 ```bash
 id=$(aws amplifygen3 backend user get --app findingtrail --env production --email <email> --query Id --output text)
-aws amplifygen3 db query "insert into public.auditors (user_id, note) values ('$id', 'judges')" --app findingtrail --env production
+aws amplifygen3 db query "insert into public.auditors (user_id, note) values ('$id', 'read-only admin')" --app findingtrail --env production
+```
+An account an admin creates at another domain reads data only once it is a member (every account that existed when sign-up opened was added):
+```bash
+aws amplifygen3 db query "insert into public.members (user_id, note) values ('$id', 'invited')" --app findingtrail --env production
 ```
 Revoke it with `delete from public.auditors where user_id = '<id>'`. The table has no grants to `authenticated` (migration `20260110000000_auditor_role.sql`).
 Remove the exemption with `delete from public.mfa_exempt_users where user_id = '<id>'`. The table has no grants to `authenticated`, so no signed-in user can read or change it.
@@ -370,16 +376,21 @@ The last query confirms that `twoFactorEnabled` exists on `auth."user"`. The app
 ## Verification status
 Verified in production (https://findingtrail.amplify.app):
 - Deployments from `main`, all migrations applied, `/health` 200, demo seed loaded.
-- Sign-in with mandatory TOTP in a browser, admin role, and the MFA-exempt viewer account (signs in without TOTP, reads data, cannot change `app_config`).
+- Sign-in with mandatory TOTP in a browser and the admin role.
+- Self sign-up: on the local stack, @gmail.com, a look-alike `@amazon.com.evil.io` and an unverified @amazon.com account read no rows; after its emailed link was opened, the @amazon.com account read data as an auditor. In production, a non-Amazon sign-up got `can_read: false`, no threads, and 403 from the chat Lambda. A full sign-up with a real @amazon.com mailbox in production is not verified yet.
 - GitHub App install and webhook (`ping` delivered and accepted with a valid signature), repository list, public repositories outside the installation, backfill of real repositories (Aikido, Wiz, Snyk, SonarQube Cloud comments).
 - Amazon Bedrock with Amazon Ergo 1.0: model access enabled, IAM simulated for the Lambda role, a successful insights run (11,286 input and 12,507 output tokens, 30 s) and a reply classification run (150 threads, 54 s). Measured cost: about $0.05 per insights run and $0.11 per 150 classified threads.
 
 - Bedrock guardrails are covered by mocked-request tests and template tests only. The live test is pending (see [Guardrails](#what-is-not-verified)).
 Not verified: the weekly scheduled analysis (off by default), `verifyBackupCode` against the real backend, lockout and rate-limit messages, 360 px layouts on a phone, and `db lint` on the deployed database.
 ## Judge access
-Judges sign in with a read-only demo account that does not ask for MFA:
-- URL: https://findingtrail.amplify.app
-- Email: `judges@findingtrail.demo`
-- Password: provided in the hackathon submission.
+Judges create their own account with an @amazon.com email:
+1. Open https://findingtrail.amplify.app and choose **Create an account with your @amazon.com email** (or **Sign in**, then the same link).
+2. Enter a name, your @amazon.com address and a password of at least 12 characters.
+3. Open the confirmation link that arrives by email (check the spam folder). It signs you in and opens the app. No authenticator app is needed.
 
-The account is a read-only admin (`auditor`). It can browse threads, metrics, Insights and Developers, export CSV, and open the Admin screen to see the GitHub connection and installations, repositories (access, last sync, included state), sync state, scanner tools and patterns, the demo data setting, AI model, max tokens, schedule and run history, the guardrail id and version, and the assistant quota and usage. The Admin screen shows a "Read-only access" banner and has no action buttons: no include toggles, Remove, add public repository, Connect GitHub, sync, backfill, saves, Test model, Classify replies or Generate analysis, and no label corrections or quota changes. The database and the Lambda enforce it too: `is_admin()` is unchanged, so every write policy and admin RPC still refuses the account, and the Lambda answers 403 to every POST route for it. All other accounts, including admins, must use TOTP. An MFA-exempt account may be an auditor but never an admin. The exemption is a row in `public.mfa_exempt_users` (migration `20260107000000_mfa_exempt_demo.sql`); the client gate is in `src/auth/authClient.ts` and the policy note in `src/config/auth.ts`.
+Until the address is confirmed, the account sees a "Check your inbox" screen and no data. The backend sends at most 100 auth emails per day from a shared no-reply address; **Send the link again** is enabled after 60 seconds.
+
+A verified @amazon.com account is a read-only admin (`auditor`). It can browse threads, metrics, Insights and Developers, export CSV, and open the Admin screen to see the GitHub connection and installations, repositories (access, last sync, included state), sync state, scanner tools and patterns, the demo data setting, AI model, max tokens, schedule and run history, the guardrail id and version, and the assistant quota and usage. The Admin screen shows a "Read-only access" banner and has no action buttons: no include toggles, Remove, add public repository, Connect GitHub, sync, backfill, saves, Test model, Classify replies or Generate analysis, and no label corrections or quota changes. The database and the Lambda enforce it too: `is_admin()` is unchanged, so every write policy and admin RPC still refuses the account, and the Lambda answers 403 to every POST route for it. All other accounts, including admins, must use TOTP. An MFA-exempt account may be an auditor but never an admin. The rules are in `private.can_read()`, `private.is_auditor()` and `public.whoami()` (migration `20260114000000_amazon_signup.sql`); the client gate is in `src/auth/authClient.ts` and the policy note in `src/config/auth.ts`.
+
+Without an @amazon.com address, the **Live demo** button on the product page opens the whole app on synthetic data in the browser, with no account.
