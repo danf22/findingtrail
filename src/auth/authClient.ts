@@ -152,6 +152,21 @@ export function createAuthApi(client: AuthClientLike) {
   }
   let lastEmail = '';
   /**
+   * Whether the database accepts this address for self sign-up. The allowed domains live in the database
+   * (private.signup_domains): the answer is yes or no for one address. @amazon.com is decided locally.
+   * The check only spares a useless account; the read gate enforces the rule either way.
+   */
+  async function signUpAllowed(address: string): Promise<boolean> {
+    if (isSignUpEmail(address)) return true;
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(address)) return false;
+    try {
+      const { data, error } = await client.rpc('signup_email_allowed', { p_email: address });
+      return !error && (data === true || (Array.isArray(data) && data[0] === true));
+    } catch {
+      return false;
+    }
+  }
+  /**
    * The user passed sign-in. The database decides whether they may read: `can_read: false` (another domain, or an
    * @amazon.com address not verified yet) keeps the app closed. The UI only mirrors the check; RLS enforces it.
    */
@@ -209,7 +224,7 @@ export function createAuthApi(client: AuthClientLike) {
      */
     async signUp(name: string, email: string, password: string): Promise<StepResult> {
       const address = email.trim();
-      if (!isSignUpEmail(address)) return { kind: 'error', code: 'unknown', message: `Sign-up is open to ${SIGN_UP_DOMAIN} addresses only.` };
+      if (!(await signUpAllowed(address))) return { kind: 'error', code: 'unknown', message: `This address cannot sign up. Use your ${SIGN_UP_DOMAIN} email address.` };
       if (password.length < MIN_PASSWORD_LENGTH) return { kind: 'error', code: 'unknown', message: `Use a password of at least ${MIN_PASSWORD_LENGTH} characters.` };
       lastEmail = address;
       const callbackURL = verifyCallback();

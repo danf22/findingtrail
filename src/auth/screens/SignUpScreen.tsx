@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useAuth } from '../AuthProvider';
-import { isSignUpEmail, MIN_PASSWORD_LENGTH, SIGN_UP_DOMAIN } from '../authClient';
+import { MIN_PASSWORD_LENGTH, SIGN_UP_DOMAIN } from '../authClient';
 import { BrandMark } from '../../ui/BrandMark';
 
 export const SIGN_UP_HASH = '#/signup';
 
-/** Self sign-up for the hackathon judges. The database only lets verified @amazon.com addresses read. */
+/** Self sign-up for the hackathon judges. The database decides which addresses may sign up and read. */
 export function SignUpScreen({ onSignIn, onBack }: { onSignIn: () => void; onBack?: () => void }) {
   const { api, apply } = useAuth();
   const [name, setName] = useState('');
@@ -16,12 +16,11 @@ export function SignUpScreen({ onSignIn, onBack }: { onSignIn: () => void; onBac
   const [busy, setBusy] = useState(false);
   const nameRef = useRef<HTMLInputElement>(null);
   useEffect(() => nameRef.current?.focus(), []);
-  const emailOk = email.trim() === '' || isSignUpEmail(email);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
     setError(null);
-    if (!isSignUpEmail(email)) return setError(`Use your ${SIGN_UP_DOMAIN} email address.`);
+    if (email.trim() === '') return setError(`Use your ${SIGN_UP_DOMAIN} email address.`);
     if (password.length < MIN_PASSWORD_LENGTH) return setError(`Use a password of at least ${MIN_PASSWORD_LENGTH} characters.`);
     if (password !== confirm) return setError('The passwords do not match.');
     setBusy(true);
@@ -52,14 +51,11 @@ export function SignUpScreen({ onSignIn, onBack }: { onSignIn: () => void; onBac
           inputMode="email"
           placeholder={`you${SIGN_UP_DOMAIN}`}
           required
-          aria-invalid={!emailOk}
           aria-describedby="signup-email-hint"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
         />
-        <p id="signup-email-hint" className={`auth-field-hint${emailOk ? '' : ' is-error'}`}>
-          {emailOk ? `Only ${SIGN_UP_DOMAIN} addresses can sign up.` : `This address is not an ${SIGN_UP_DOMAIN} address.`}
-        </p>
+        <p id="signup-email-hint" className="auth-field-hint">Use your {SIGN_UP_DOMAIN} email address.</p>
         <label htmlFor="signup-password">Password</label>
         <input
           id="signup-password"

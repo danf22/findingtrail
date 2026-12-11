@@ -129,11 +129,11 @@ describe('AuthGate', () => {
       const fake = createFakeAuthClient(users());
       renderGate(fake.client, '#/signup');
       await fillSignUp('someone@gmail.com');
-      expect(await screen.findByText('Use your @amazon.com email address.')).toBeInTheDocument();
+      expect(await screen.findByText('This address cannot sign up. Use your @amazon.com email address.')).toBeInTheDocument();
       await userEvent.clear(screen.getByLabelText('Work email'));
       await userEvent.type(screen.getByLabelText('Work email'), 'x@amazon.com.evil.io');
       await userEvent.click(screen.getByRole('button', { name: 'Create account' }));
-      expect(await screen.findByText('Use your @amazon.com email address.')).toBeInTheDocument();
+      expect(await screen.findByText('This address cannot sign up. Use your @amazon.com email address.')).toBeInTheDocument();
       await userEvent.clear(screen.getByLabelText('Work email'));
       await userEvent.type(screen.getByLabelText('Work email'), 'judge@amazon.com');
       await userEvent.clear(screen.getByLabelText('Password'));
@@ -141,6 +141,15 @@ describe('AuthGate', () => {
       await userEvent.click(screen.getByRole('button', { name: 'Create account' }));
       expect(await screen.findByText('Use a password of at least 12 characters.')).toBeInTheDocument();
       expect(fake.calls).not.toContain('signUp');
+    });
+    it('accepts a domain the database allows without naming it on screen', async () => {
+      const fake = createFakeAuthClient(users(), { extraDomains: ['@partner.example'] });
+      renderGate(fake.client, '#/signup');
+      expect(screen.queryByText(/partner\.example/)).not.toBeInTheDocument();
+      await fillSignUp('tester@partner.example');
+      expect(await screen.findByRole('heading', { name: 'Check your inbox' })).toBeInTheDocument();
+      expect(fake.calls).toContain('rpc:signup_email_allowed');
+      expect(fake.calls).toContain('signUp');
     });
     it('keeps an account at another domain out even when it signs in', async () => {
       renderGate(createFakeAuthClient([{ email: 'x@gmail.com', password: 'right-password-3', mfa: false, mfaExempt: true, member: false, verified: true }]).client);

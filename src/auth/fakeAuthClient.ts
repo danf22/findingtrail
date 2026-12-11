@@ -21,10 +21,18 @@ export interface FakeUser {
   /** Not in public.members: reads only as a verified @amazon.com address. Accounts default to members. */
   member?: boolean;
 }
-const isAmazon = (email: string) => email.toLowerCase().endsWith('@amazon.com');
+const allowed = (email: string, extra: string[]) => {
+  const e = email.toLowerCase();
+  return [...extra, '@amazon.com'].some((d) => e.endsWith(d) && e.indexOf('@') === e.length - d.length);
+};
 
 /** In-memory AuthClientLike for tests: valid TOTP is '123456', valid backup code is 'BACKUP-1'. */
-export function createFakeAuthClient(users: FakeUser[], opts: { restoredSession?: { twoFactorEnabled?: boolean } } = {}) {
+export function createFakeAuthClient(
+  users: FakeUser[],
+  opts: { restoredSession?: { twoFactorEnabled?: boolean }; /** Sign-up domains added in the database, besides @amazon.com. */ extraDomains?: string[] } = {},
+) {
+  const extra = opts.extraDomains ?? [];
+  const isAmazon = (email: string) => allowed(email, extra);
   let pending: FakeUser | null = null;
   let current: FakeUser | null = null;
   let enrolling: FakeUser | null = null;
@@ -97,8 +105,9 @@ export function createFakeAuthClient(users: FakeUser[], opts: { restoredSession?
         return ok({ status: true });
       },
     },
-    async rpc(fn) {
+    async rpc(fn, args) {
       calls.push(`rpc:${fn}`);
+      if (fn === 'signup_email_allowed') return { data: allowed(String(args?.p_email ?? ''), extra), error: null };
       // Mirrors public.whoami(): members read; other accounts read only as a verified @amazon.com address.
       const u = current;
       const amazon = !!u && isAmazon(u.email);
