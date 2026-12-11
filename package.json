@@ -44,5 +44,10 @@
   },
   "engines": {
     "node": ">=22.12"
+  },
+  "overrides": {
+    "@aws-amplifygen3/auth-js": {
+      "better-auth": "1.7.30"
+    }
   }
 }
