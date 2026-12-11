@@ -67,11 +67,17 @@ function fakeApi(status: GithubStatus, over: Partial<AdminApi> = {}): AdminApi {
 const renderGuide = (api: AdminApi, repos: RepoSetting[], runs: InsightsRun[] = [], readOnly = false, onChanged = vi.fn()) =>
   render(<SetupGuide api={api} repos={repos} listRuns={async () => runs} version={0} onChanged={onChanged} readOnly={readOnly} />);
 afterEach(() => cleanup());
+/** The guide once its steps are loaded (it shows a loading state first). */
+async function readyGuide() {
+  const guide = await screen.findByRole('region', { name: 'Setup guide' });
+  await waitFor(() => expect(within(guide).queryByText(/Loading the setup steps/)).not.toBeInTheDocument());
+  return guide;
+}
 
 describe('SetupGuide', () => {
   it('shows the next step with its action, and progress', async () => {
     renderGuide(fakeApi(notConnected), []);
-    const guide = await screen.findByRole('region', { name: 'Setup guide' });
+    const guide = await readyGuide();
     expect(within(guide).getByText(/Step 1 of 5/)).toBeInTheDocument();
     expect(within(guide).getByRole('progressbar', { name: 'Setup progress' })).toHaveAttribute('aria-valuenow', '0');
     expect(within(guide).getByRole('button', { name: 'Connect GitHub' })).toBeInTheDocument();
@@ -82,7 +88,7 @@ describe('SetupGuide', () => {
     const onChanged = vi.fn();
     const api = fakeApi(connected);
     renderGuide(api, [], [], false, onChanged);
-    const guide = await screen.findByRole('region', { name: 'Setup guide' });
+    const guide = await readyGuide();
     await userEvent.click(within(guide).getByRole('button', { name: 'Load my repositories' }));
     expect(await within(guide).findByText(/3 accessible, 2 new/)).toBeInTheDocument();
     await userEvent.type(within(guide).getByLabelText('Or add a public repository'), 'https://github.com/encoredev/encore');
@@ -94,20 +100,20 @@ describe('SetupGuide', () => {
   it('step 3 imports history and says how to continue a paused import', async () => {
     const api = fakeApi(connected);
     renderGuide(api, [repo()]);
-    const guide = await screen.findByRole('region', { name: 'Setup guide' });
+    const guide = await readyGuide();
     await userEvent.click(within(guide).getByRole('button', { name: 'Import history' }));
     expect(api.startBackfill).toHaveBeenCalledWith(['acme/api']);
     expect(await within(guide).findByText(/Paused with 1 repository left/)).toBeInTheDocument();
   });
   it('shows errors from an action', async () => {
     renderGuide(fakeApi(connected, { classifyReplies: vi.fn(async () => { throw new Error('Model access denied.'); }) }), [repo({ syncState: 'done' })]);
-    const guide = await screen.findByRole('region', { name: 'Setup guide' });
+    const guide = await readyGuide();
     await userEvent.click(within(guide).getByRole('button', { name: 'Classify replies' }));
     expect(await within(guide).findByRole('alert')).toHaveTextContent('Model access denied.');
   });
   it('collapses to "Setup complete" when every step is done', async () => {
     renderGuide(fakeApi(connected), [repo({ syncState: 'done' })], [aiRun('classify'), aiRun('insights')]);
-    const guide = await screen.findByRole('region', { name: 'Setup guide' });
+    const guide = await readyGuide();
     expect(within(guide).getByText('Setup complete')).toBeInTheDocument();
     expect(guide.querySelector('details')).not.toHaveAttribute('open');
   });
@@ -117,9 +123,23 @@ describe('SetupGuide', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Add more repositories' }));
     expect(onAddRepos).toHaveBeenCalled();
   });
+  it('shows a loading state, then an error with retry, instead of disappearing', async () => {
+    let fail = true;
+    const api = fakeApi(connected, { getGithubStatus: vi.fn(async () => { if (fail) throw new Error('x'); return connected; }) });
+    renderGuide(api, []);
+    const guide = screen.getByRole('region', { name: 'Setup guide' });
+    expect(await within(guide).findByText('Could not load the setup steps.')).toBeInTheDocument();
+    fail = false;
+    await userEvent.click(within(guide).getByRole('button', { name: 'Try again' }));
+    expect(await within(guide).findByText(/Step 2 of 5/)).toBeInTheDocument();
+  });
+  it('still shows the steps when counting unclassified replies fails', async () => {
+    render(<SetupGuide api={fakeApi(connected)} repos={[]} listRuns={async () => []} listUnclassified={async () => { throw new Error('slow'); }} version={0} onChanged={vi.fn()} readOnly={false} />);
+    expect(await screen.findByText(/Step 2 of 5/)).toBeInTheDocument();
+  });
   it('shows progress without actions to read-only admins', async () => {
     renderGuide(fakeApi(notConnected), [], [], true);
-    const guide = await screen.findByRole('region', { name: 'Setup guide' });
+    const guide = await readyGuide();
     expect(within(guide).getByText(/An admin completes these steps/)).toBeInTheDocument();
     expect(within(guide).queryByRole('button')).not.toBeInTheDocument();
   });

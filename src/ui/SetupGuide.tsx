@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import type { InsightsRun } from '@findingtrail/domain';
 import type { AdminApi, GithubStatus, RepoSetting } from '../data/types';
 import { insightsHref } from './router';
+import { ErrorState, Loading } from './states';
 import { useAsync } from './useAsync';
 
 /** Id of the Repositories panel in Admin, the target of "Go to the repository table". */
@@ -114,6 +115,8 @@ export function SetupGuide({
   onChanged,
   readOnly,
   onAddRepos,
+  reposFailed = false,
+  retryRepos,
 }: {
   api: AdminApi;
   repos: RepoSetting[] | null;
@@ -125,18 +128,44 @@ export function SetupGuide({
   readOnly: boolean;
   /** Opens the guided "Add repositories" flow. */
   onAddRepos?: () => void;
+  /** The repository list failed to load (the guide cannot tell which steps are done). */
+  reposFailed?: boolean;
+  retryRepos?: () => void;
 }) {
-  const loaded = useAsync(() => Promise.all([api.getGithubStatus(), listRuns(), listUnclassified()]), `setup:${version}`);
+  const loaded = useAsync(() => Promise.all([api.getGithubStatus(), listRuns()]), `setup:${version}`);
+  // The unclassified count reads every thread: loaded on its own so a slow or failed read never hides the guide.
+  const pendingIds = useAsync(() => listUnclassified(), `setup-pending:${version}`);
   // Keep the last answer while a reload runs, so the card does not flash after every action.
-  const [data, setData] = useState<[GithubStatus, InsightsRun[], string[]] | null>(null);
+  const [data, setData] = useState<[GithubStatus, InsightsRun[]] | null>(null);
+  const [unclassifiedIds, setUnclassifiedIds] = useState<string[]>([]);
   useEffect(() => {
     if (loaded.state.status === 'ready') setData(loaded.state.data);
   }, [loaded.state]);
+  useEffect(() => {
+    if (pendingIds.state.status === 'ready') setUnclassifiedIds(pendingIds.state.data);
+  }, [pendingIds.state]);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<Notice>(null);
   const [publicInput, setPublicInput] = useState('');
-  if (!data || !repos) return null;
-  const [status, runs, unclassifiedIds] = data;
+  if (!data || !repos) {
+    return (
+      <section className="panel admin-section setup-guide" aria-label="Setup guide">
+        <h3>Set up your repositories</h3>
+        {loaded.state.status === 'error' || reposFailed ? (
+          <ErrorState
+            message="Could not load the setup steps."
+            retry={() => {
+              if (loaded.state.status === 'error') loaded.retry();
+              if (reposFailed) retryRepos?.();
+            }}
+          />
+        ) : (
+          <Loading label="Loading the setup steps" rows={2} />
+        )}
+      </section>
+    );
+  }
+  const [status, runs] = data;
   const steps = setupSteps({ status, repos, runs, unclassified: pendingReplies(unclassifiedIds, runs) });
   const doneCount = steps.filter((s) => s.done).length;
   const current = steps.find((s) => !s.done) ?? null;

@@ -124,6 +124,8 @@ function AdminPanel({
         onChanged={reload}
         readOnly={readOnly}
         onAddRepos={openWizard}
+        reposFailed={repos.state.status === 'error'}
+        retryRepos={repos.retry}
       />
       {adding && !readOnly && repoList ? (
         <div id={WIZARD_ID}>
