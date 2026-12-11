@@ -18,18 +18,27 @@ const users = (): FakeUser[] => [
   { email: 'plain@x.io', password: 'right-password-2', mfa: false },
 ];
 
-function renderGate(client: AuthClientLike) {
+function renderGate(client: AuthClientLike, hash = '#/signin') {
+  window.location.hash = hash;
+  window.sessionStorage.clear();
   const source = { ...sourceFromRows(demoRows), mode: 'amplify' as const };
   return render(
     <DataProvider source={source}>
       <AuthGate client={client}>
-        {(signOut, role, freshSignIn) => (
-          <div>
-            <p>APP OPEN ({role})</p>
-            <p>{freshSignIn ? 'FRESH SIGN-IN' : 'RESTORED SESSION'}</p>
-            <button onClick={signOut}>Sign out</button>
-          </div>
-        )}
+        {(signOut, role, freshSignIn, exitDemo) =>
+          exitDemo ? (
+            <div>
+              <p>DEMO APP</p>
+              <button onClick={exitDemo}>Exit demo</button>
+            </div>
+          ) : (
+            <div>
+              <p>APP OPEN ({role})</p>
+              <p>{freshSignIn ? 'FRESH SIGN-IN' : 'RESTORED SESSION'}</p>
+              <button onClick={signOut}>Sign out</button>
+            </div>
+          )
+        }
       </AuthGate>
     </DataProvider>,
   );
@@ -52,6 +61,40 @@ describe('AuthGate', () => {
     expect(screen.queryByLabelText('Password')).not.toBeInTheDocument();
   });
 
+  describe('public landing page', () => {
+    it('shows the product page to signed-out visitors and opens the sign-in form from it', async () => {
+      renderGate(createFakeAuthClient(users()).client, '');
+      expect(await screen.findByRole('heading', { level: 1, name: /Know what your team did/ })).toBeInTheDocument();
+      expect(screen.queryByLabelText('Password')).not.toBeInTheDocument();
+      await userEvent.click(screen.getAllByRole('button', { name: 'Sign in' })[0]);
+      expect(window.location.hash).toBe('#/signin');
+      expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
+      await userEvent.click(screen.getByRole('link', { name: /Back to the product page/ }));
+      expect(await screen.findByRole('heading', { level: 1, name: /Know what your team did/ })).toBeInTheDocument();
+    });
+    it('opens the in-browser demo without an account and leaves it again', async () => {
+      renderGate(createFakeAuthClient(users()).client, '');
+      await userEvent.click((await screen.findAllByRole('button', { name: 'Explore the live demo' }))[0]);
+      expect(await screen.findByText('DEMO APP')).toBeInTheDocument();
+      expect(window.sessionStorage.getItem('findingtrail-public-demo')).toBe('1');
+      await userEvent.click(screen.getByRole('button', { name: 'Exit demo' }));
+      expect(await screen.findByRole('heading', { level: 1, name: /Know what your team did/ })).toBeInTheDocument();
+      expect(window.sessionStorage.getItem('findingtrail-public-demo')).toBeNull();
+    });
+    it('never shows the demo to a signed-in user', async () => {
+      window.sessionStorage.setItem('findingtrail-public-demo', '1');
+      window.location.hash = '';
+      const source = { ...sourceFromRows(demoRows), mode: 'amplify' as const };
+      render(
+        <DataProvider source={source}>
+          <AuthGate client={createFakeAuthClient(users(), { restoredSession: { twoFactorEnabled: true } }).client}>
+            {(_s, _r, _f, exitDemo) => <p>{exitDemo ? 'DEMO APP' : 'REAL APP'}</p>}
+          </AuthGate>
+        </DataProvider>,
+      );
+      expect(await screen.findByText('REAL APP')).toBeInTheDocument();
+    });
+  });
   it('sign-in -> TOTP -> app, with no sign-up link', async () => {
     renderGate(createFakeAuthClient(users()).client);
     expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument();

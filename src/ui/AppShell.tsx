@@ -10,8 +10,11 @@ export function AppShell({
   signOut,
   role,
   openAssistant = false,
+  exitDemo,
   children,
 }: {
+  /** Set while a signed-out visitor explores the public demo: leaves it and returns to the product page. */
+  exitDemo?: () => void;
   active: 'list' | 'metrics' | 'insights' | 'developers' | 'admin';
   signOut?: () => void;
   role?: Role;
@@ -35,7 +38,15 @@ export function AppShell({
   return (
     <div className="shell">
       {mode === 'demo' ? (
-        <div className="banner" role="status">Demo mode: synthetic data</div>
+        <div className="banner" role="status">
+          Demo mode: synthetic data
+          {exitDemo ? (
+            <>
+              {' · '}
+              <a href="#/signin" className="banner-link">Sign in to your workspace</a>
+            </>
+          ) : null}
+        </div>
       ) : null}
       <header className="topbar">
         <div className="brand">
@@ -66,6 +77,7 @@ export function AppShell({
           <ThemeToggle />
           {role ? <span className="role-badge">{role === 'admin' ? 'Admin' : role === 'auditor' ? 'Read-only admin' : 'Viewer'}</span> : null}
           {signOut ? <button type="button" onClick={signOut}>Sign out</button> : null}
+          {exitDemo ? <button type="button" onClick={exitDemo}>Exit demo</button> : null}
         </div>
       </header>
       <main>{children}</main>

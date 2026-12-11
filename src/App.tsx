@@ -16,6 +16,7 @@ import './styles/explorer.css';
 import './styles/insights.css';
 import './styles/chat.css';
 import './styles/dashboards.css';
+import './styles/landing.css';
 export default function App() {
   const route = useRoute();
   // The GitHub App Setup URL is the site root, so the install return lands outside the hash routes.
@@ -25,8 +26,8 @@ export default function App() {
   return (
     <ThemeProvider>
       <AuthGate>
-        {(signOut, role, freshSignIn) => (
-          <AppShell active={route.name === 'thread' ? 'list' : route.name} signOut={signOut} role={role} openAssistant={freshSignIn}>
+        {(signOut, role, freshSignIn, exitDemo) => (
+          <AppShell active={route.name === 'thread' ? 'list' : route.name} signOut={signOut} role={role} openAssistant={freshSignIn} exitDemo={exitDemo}>
             {route.name === 'admin' ? (
               <Admin role={role} />
             ) : route.name === 'thread' ? (

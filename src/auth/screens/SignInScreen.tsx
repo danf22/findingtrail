@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useAuth } from '../AuthProvider';
 import { BrandMark } from '../../ui/BrandMark';
 
-export function SignInScreen() {
+export function SignInScreen({ onBack }: { onBack?: () => void } = {}) {
   const { api, apply, notice } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -24,6 +24,9 @@ export function SignInScreen() {
   return (
     <main className="auth-screen">
       <form className="auth-card" onSubmit={submit} aria-labelledby="signin-title">
+        {onBack ? (
+          <a className="auth-back" href="#/" onClick={(e) => { e.preventDefault(); onBack(); }}>← Back to the product page</a>
+        ) : null}
         <div className="brand"><BrandMark /><span>FindingTrail</span></div>
         <h1 id="signin-title">Sign in</h1>
         <p className="auth-hint">Sign in to track the security findings that scanners post on your pull requests and how developers answer them.</p>
