@@ -18,7 +18,7 @@ export interface MetricsSnapshot {
   /** Milliseconds from the first comment to resolution. */
   resolutionDurations: number[];
 }
-/** One snapshot per repo and ISO week of thread creation. `zen_update` threads are skipped: they are not security findings. `prs` is reserved for future per-PR metrics. */
+/** One snapshot per repo and ISO week of thread creation. Non-finding threads (`NON_FINDING_TYPES`) are skipped. `prs` is reserved for future per-PR metrics. */
 export function buildSnapshots(threads: RowThread[], _prs: RowPullRequest[] = []): MetricsSnapshot[] {
   const map = new Map<string, MetricsSnapshot>();
   for (const t of threads) {

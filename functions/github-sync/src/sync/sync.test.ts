@@ -7,6 +7,7 @@ import { fakeFetch, jsonRes } from '../testing/fakeGithub';
 import { BODY_SAST, BODY_SECRET, inlineReply, inlineRoot, issueComment, pull, reviewThread, BOT, DEV } from '../../tests/fixtures/github';
 import { MAX_BODY_CHARS, TRUNCATED_NOTE } from './map';
 import { runSync } from './repo';
+import { clearAdvisoryCache } from './advisories';
 type Rec = Record<string, unknown>;
 const NOW = Date.parse('2026-02-01T00:00:00Z');
 const A: Rec = { full_name: 'acme/a', source: 'github', included: true, access_state: 'ok', archived: false, installation_id: 42 };
@@ -21,6 +22,7 @@ interface Opts {
 }
 /** Default data: PR 7 (merged) with root 101 + dev reply 102, an unresolved root 104 and a conversation thread; PR 8 (open) with root 103. */
 function setup(o: Opts = {}) {
+  clearAdvisoryCache();
   const db = fakeDb({
     app_config: [{ id: 'singleton', history_start: '2026-01-01T00:00:00Z' }],
     repos: o.repos ?? [A],
@@ -201,6 +203,48 @@ describe('multiple tools', () => {
     });
     await run(s);
     expect(s.db.rows('threads').find((t) => t.id === 'acme/a#7:inline:401')).toMatchObject({ tool: 'wiz', finding_type: 'iac', severity: 'high' });
+  });
+  describe('dependabot', () => {
+    const DEPENDABOT = { login: 'dependabot[bot]', type: 'Bot' };
+    const tools = DEFAULT_TOOLS.map((t) => (t.id === 'dependabot' ? { ...t, enabled: true } : t));
+    const advisories = (v: Rec) =>
+      v.p === 'nanoid'
+        ? jsonRes({ data: { securityVulnerabilities: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: [
+            { package: { ecosystem: 'NPM', name: 'nanoid' }, vulnerableVersionRange: '< 3.3.8', advisory: { ghsaId: 'GHSA-mwcw', severity: 'MODERATE', withdrawnAt: null } },
+            { package: { ecosystem: 'NPM', name: 'nanoid' }, vulnerableVersionRange: '>= 3.0.0, < 3.3.20', advisory: { ghsaId: 'GHSA-high', severity: 'HIGH', withdrawnAt: null } },
+            { package: { ecosystem: 'NPM', name: 'nanoid' }, vulnerableVersionRange: '< 2.0.0', advisory: { ghsaId: 'GHSA-old', severity: 'CRITICAL', withdrawnAt: null } },
+          ] } } })
+        : v.p === 'broken'
+          ? new Response('{}', { status: 502 })
+          : v.p
+            ? jsonRes({ data: { securityVulnerabilities: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: [] } } })
+            : defaultGraphql(v);
+    const setupDependabot = (body: string) =>
+      setup({
+        seed: { app_config: [{ id: 'singleton', history_start: '2026-01-01T00:00:00Z', tools }] },
+        issue: () => jsonRes([issueComment(501, 7, 'pull', DEPENDABOT, 'Looks like nanoid is up-to-date now, so this is no longer needed.', '2026-01-10T00:00:00Z')]),
+        inline: () => jsonRes([]),
+        graphql: advisories,
+        extra: { 'GET /repos/acme/a/pulls/7': () => jsonRes({ ...pull(7, 'closed'), title: 'Bump a package', body, head: { ref: 'dependabot/npm_and_yarn/x' } }) },
+      });
+    it('takes the severity from the GitHub advisories the bump fixes', async () => {
+      const s = setupDependabot('Bumps [nanoid](https://github.com/ai/nanoid) from 3.3.7 to 3.3.20.');
+      await run(s);
+      expect(s.db.rows('threads').find((t) => t.id === 'acme/a#7:conversation:dependabot')).toMatchObject({ finding_type: 'dependencies', severity: 'high' });
+      const q = s.gh.calls.find((c) => c.body?.includes('securityVulnerabilities'));
+      expect(JSON.parse(q!.body!).variables).toMatchObject({ p: 'nanoid', e: 'NPM' });
+    });
+    it('marks a bump that fixes no advisory as a routine update', async () => {
+      const s = setupDependabot('Bumps [left-pad](https://example.test) from 1.0.0 to 1.1.0.');
+      await run(s);
+      expect(s.db.rows('threads').find((t) => t.id === 'acme/a#7:conversation:dependabot')).toMatchObject({ finding_type: 'dependency_update', severity: 'info' });
+    });
+    it('keeps the comment-based finding when the advisory lookup fails', async () => {
+      const s = setupDependabot('Bumps [broken](https://example.test) from 1.0.0 to 1.1.0.');
+      await run(s);
+      expect(s.db.rows('threads').find((t) => t.id === 'acme/a#7:conversation:dependabot')).toMatchObject({ finding_type: 'dependencies', severity: 'unknown' });
+      expect(s.logs.some((l) => l.event === 'advisory_lookup_failed')).toBe(true);
+    });
   });
   it('ignores a disabled tool', async () => {
     const tools = DEFAULT_TOOLS.map((t) => (t.id === 'snyk' ? { ...t, enabled: false } : t));

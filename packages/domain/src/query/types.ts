@@ -72,7 +72,7 @@ export interface ThreadFilters {
   text?: string;
   /** Open threads of merged PRs with an open finding. */
   mergedWithOpenFinding?: boolean;
-  /** Excludes `zen_update` threads, which are not security findings. Dashboard metrics and their drill-downs set it. */
+  /** Excludes threads that are not security findings (`NON_FINDING_TYPES`). Dashboard metrics and their drill-downs set it. */
   findingsOnly?: boolean;
   /** Reply classification label (AI or admin). */
   classification?: ReplyLabel;

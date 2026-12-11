@@ -38,6 +38,8 @@ export interface ApiPull {
   created_at?: string | null;
   html_url?: string | null;
   base?: { ref?: string | null } | null;
+  /** Read only to tell a Dependabot PR's ecosystem (`dependabot/npm_and_yarn/...`); never stored. */
+  head?: { ref?: string | null } | null;
 }
 /**
  * Longest comment body stored. GitHub allows 65,536 characters per comment, but some PR comments (for example

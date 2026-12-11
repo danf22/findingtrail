@@ -21,6 +21,10 @@ export const TYPE_LABEL: Record<string, string> = {
   code_quality: 'Code quality',
   autofix: 'AutoFix',
   zen_update: 'Zen update',
+  scan_passed: 'Scan passed',
+  scan_error: 'Scan error',
+  upgrade_risk: 'Upgrade risk',
+  dependency_update: 'Dependency update',
   unknown: 'Unknown',
 };
 export const TOOL_LABEL: Record<string, string> = {

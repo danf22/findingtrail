@@ -8,11 +8,16 @@ FindingTrail tracks every security finding that scanners post on pull requests a
 | --- | --- | --- | --- |
 | Aikido | Verified | Inline findings (type, severity) and conversation comments | The original target of the app |
 | Wiz Code | Verified | Inline findings and the summary comment; bot logins are per tenant, so set the login pattern in Admin | wiz-demo/sorcery-solutions-frontend, m0n7i-Labs/insecure-java-app, mrichardson-wiz/juice-shop, Andrew-Klaas/juice-shop, sunnyg-ux/Vulnerabilities, aluiziod/juice-shop-test-sast, maheshwarigithub/testmahijuiceshop |
-| Snyk | Verified | Summary comment only, with counts per engine | kt-npm-modules/svelte-adapter-azure-swa, Astainba/juice-shop, AfikApprisk/juiceshop15.3.0, didik-snyk/juice-shop-16, GoogleChrome/lighthouse |
-| SonarQube Cloud | Verified | Quality Gate summary only | timothe/demo-java-security, ansible/ansible-ui, plus private repositories |
-| Dependabot | **Unverified** | Rule-based only: no severity or CVE text was observed in its comments. Off by default | Aikido-demo-apps/vulnerable-demo-app-1 |
+| Snyk | Verified | Summary comment with counts per engine; Merge Risk reviews are stored as upgrade risk, outside the finding metrics | kt-npm-modules/svelte-adapter-azure-swa, Astainba/juice-shop, AfikApprisk/juiceshop15.3.0, didik-snyk/juice-shop-16, GoogleChrome/lighthouse |
+| SonarQube Cloud | Verified | Quality Gate summary only: type and severity from the failed conditions | timothe/demo-java-security, ansible/ansible-ui, plus private repositories |
+| Dependabot | **Unverified** | The bumps listed in the PR description, matched against the GitHub Advisory Database. Off by default | Aikido-demo-apps/vulnerable-demo-app-1 |
 
 Only the comment formats observed in those repositories are parsed. Summary comments from Snyk, SonarQube Cloud and Wiz carry counts, not individual findings.
+
+How severity is derived when the comment has no severity label:
+- **SonarQube Cloud:** a failed rating condition maps its letter the way SonarQube defines it (E critical, D high, C medium, B low); Security Hotspots count as medium SAST; a gate that failed only on coverage or duplication is `info`. "The last analysis has failed" is a scan error, not a finding.
+- **Snyk:** a `Merge Risk` badge rates how likely an upgrade is to break the build, not a vulnerability, so it becomes `upgrade_risk` (info) and is left out of the finding metrics.
+- **Dependabot:** the Lambda reads the packages and versions from the PR description (or title) and asks the GitHub GraphQL API (`securityVulnerabilities`, filtered by the ecosystem from the `dependabot/<ecosystem>/...` branch) which advisories the update fixes. The highest fixed advisory sets the severity (type `dependencies`); an update that fixes none is a routine `dependency_update` outside the finding metrics. When the lookup fails, the thread keeps unknown severity.
 
 ### How tools are handled
 - **Tool filter**: the explorer filter bar and the URL carry a `tool` filter. The dashboard has a "By tool" panel.
@@ -318,6 +323,15 @@ Sign in as an admin, open **Admin**, press **Connect GitHub**, install the App o
 
 ### Multi-tool migration and production backfill
 `migrations/20260104000000_multi_tool.sql` adds `threads.tool` (`not null default 'aikido'`) and `app_config.tools` (jsonb; null means the code defaults, and the legacy `bot_pattern` and `parser_rules` still feed the Aikido tool). The column default already tags every existing production row as `aikido`, so no data migration is needed. To re-derive threads for other tools from comments already stored, run a backfill from the Admin screen.
+### Re-parse stored threads
+After a parser change, recompute `finding_type` and `severity` of stored SonarQube, Snyk, Wiz and Dependabot threads with a direct invocation (IAM only; the Function URL does not expose it). SonarQube, Snyk and Wiz are parsed from the stored comments; Dependabot reads each PR from GitHub. A run near the Lambda deadline answers `partial` with a `next` cursor; pass it back until `next` is null:
+```bash
+FN=$(aws cloudformation describe-stacks --stack-name aikido-github-sync --query "Stacks[0].Outputs[?OutputKey=='FunctionName'].OutputValue" --output text)
+aws lambda invoke --function-name "$FN" --cli-binary-format raw-in-base64-out --cli-read-timeout 0 \
+  --payload '{"source":"findingtrail.admin","task":"reparse","input":{}}' /tmp/reparse.json && cat /tmp/reparse.json
+# then: "input":{"next":{"tool":"dependabot","offset":200}} with the cursor from the answer
+```
+`input.tools` limits the run, for example `["dependabot"]`.
 ## Names kept until after the hackathon
 These identifiers still use the old product name and are intentionally unchanged, so nothing deployed breaks. Do not rename them before the hackathon ends:
 - Lambda stack name `aikido-github-sync`

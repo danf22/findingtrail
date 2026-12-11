@@ -10,6 +10,7 @@ import { createGithubClient } from './github/client';
 import { aiClassify, aiGuardrail, aiInsights, aiScheduled, aiTest } from './routes/ai';
 import { connectComplete, connectStart, connectStatus } from './routes/connect';
 import { addPublicRepo, listInstallationIds, removePublicRepo, reposSync, syncInstallationRepos } from './routes/repos';
+import { reparseThreads } from './routes/reparse';
 import { syncBackfill, syncReconcile } from './routes/sync';
 import { handleWebhook } from './routes/webhook';
 import { verifySignature } from './signature';
@@ -22,6 +23,8 @@ export interface FunctionUrlEvent {
   source?: string;
   /** Scheduler payload: `insights` runs the AI analysis instead of the reconcile. */
   task?: string;
+  /** Direct-invocation payload (`source: 'findingtrail.admin'`), for example the reparse cursor. */
+  input?: Record<string, unknown>;
 }
 
 /** Subset of the Lambda context used for the time budget. */
@@ -91,6 +94,10 @@ export function createHandler(deps: Deps) {
 }
 
 async function route(event: FunctionUrlEvent, deps: Deps, deadline: number): Promise<Reply> {
+  // Only an IAM principal allowed to invoke the function can set top-level event fields; function URL requests cannot.
+  if (event.source === 'findingtrail.admin' && event.task === 'reparse') {
+    return reparseThreads(buildCtx(deps, await deps.secrets(), await deps.service()), event.input ?? {}, deadline);
+  }
   if (event.source === 'aws.scheduler' && event.task === 'insights') {
     return aiScheduled(buildCtx(deps, await deps.secrets(), await deps.service()), deadline);
   }

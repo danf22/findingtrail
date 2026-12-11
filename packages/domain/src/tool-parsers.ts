@@ -1,4 +1,4 @@
-import { parseFinding, SCAN_PASSED_TYPE } from './parser';
+import { parseFinding, SCAN_ERROR_TYPE, SCAN_PASSED_TYPE, UPGRADE_RISK_TYPE } from './parser';
 import { DEFAULT_TOOLS } from './tools';
 import type { ParsedFinding, ParserRules, Severity } from './types';
 
@@ -25,8 +25,13 @@ const SNYK_ENGINE_TYPES: Record<string, string> = {
 /** `| :no_entry: | Open Source Security| 0 | 3 | 2 | 0 | [ 5 issues](...) |` (Critical, High, Medium, Low). */
 const SNYK_ROW = /^\|[^|]*\|\s*([^|]+?)\s*\|\s*(\d+)\s*\|\s*(\d+)\s*\|\s*(\d+)\s*\|\s*(\d+)\s*\|/gm;
 
+/** Badge of Snyk's AI review of an upgrade PR: `![Merge Risk: High](https://img.shields.io/badge/Merge%20Risk...)`. */
+const SNYK_MERGE_RISK = /!\[Merge Risk:\s*(High|Medium|Low)\]/i;
+
 function parseSnyk(body: string): ParsedFinding | null {
   if (/Snyk checks have passed/i.test(body)) return PASSED;
+  // Merge Risk rates how likely an upgrade breaks the code, not a vulnerability: kept out of the finding metrics.
+  if (SNYK_MERGE_RISK.test(body)) return { type: UPGRADE_RISK_TYPE, severity: 'info' };
   if (!/Snyk checks have failed/i.test(body)) return null;
   let best: ParsedFinding | null = null;
   for (const m of body.matchAll(SNYK_ROW)) {
@@ -41,7 +46,6 @@ function parseSnyk(body: string): ParsedFinding | null {
   return best ?? { type: 'unknown', severity: 'unknown' };
 }
 
-const SONAR_SECURITY = /Security Hotspot|Security Rating|Vulnerabilit/i;
 const SONAR_SEVERITY: Record<string, Severity> = {
   blocker: 'critical',
   critical: 'critical',
@@ -49,19 +53,44 @@ const SONAR_SEVERITY: Record<string, Severity> = {
   minor: 'low',
   info: 'low',
 };
+/** Older footer: `2 New Critical Issues`. */
 const SONAR_NEW_ISSUES = /\bNew (Blocker|Critical|Major|Minor|Info) Issues?\b/gi;
+/**
+ * SonarQube rating letters, as SonarQube defines them: E = at least one blocker, D = critical, C = major, B = minor.
+ * `E Security Rating on New Code`, `C Reliability Rating on New Code`, `B Maintainability Rating on New Code`.
+ */
+const SONAR_RATING = /\b([A-E]) (Security|Reliability|Maintainability) Rating\b/g;
+const RATING_SEVERITY: Record<string, Severity | undefined> = { E: 'critical', D: 'high', C: 'medium', B: 'low' };
+/** Security Hotspots need a review and carry no priority in the comment: counted as medium. */
+const SONAR_HOTSPOTS = /\b(\d+) Security Hotspots?\b/i;
+/** Coverage and duplication gates are code-health thresholds, not defects. */
+const SONAR_HEALTH = /% (Coverage|Duplication) on New Code\b/i;
+const SONAR_ANALYSIS_FAILED = /The last analysis has failed/i;
 
 function parseSonarQube(body: string): ParsedFinding | null {
   if (/Quality Gate passed/i.test(body)) return PASSED;
+  if (SONAR_ANALYSIS_FAILED.test(body)) return { type: SCAN_ERROR_TYPE, severity: 'info' };
   if (!/Quality Gate failed/i.test(body)) return null;
   const conditions = body.split(/Failed conditions/i)[1] ?? '';
-  const type = SONAR_SECURITY.test(conditions) ? 'sast' : 'code_quality';
+  let security = /Vulnerabilit/i.test(conditions);
   let severity: Severity = 'unknown';
-  for (const m of conditions.matchAll(SONAR_NEW_ISSUES)) {
-    const s = SONAR_SEVERITY[m[1]!.toLowerCase()]!;
+  const take = (s: Severity) => {
     if (severity === 'unknown' || rank(s) < rank(severity)) severity = s;
+  };
+  for (const m of conditions.matchAll(SONAR_NEW_ISSUES)) take(SONAR_SEVERITY[m[1]!.toLowerCase()]!);
+  for (const m of conditions.matchAll(SONAR_RATING)) {
+    const s = RATING_SEVERITY[m[1]!];
+    if (m[2] === 'Security') security = true;
+    if (s) take(s);
   }
-  return { type, severity };
+  const hotspots = SONAR_HOTSPOTS.exec(conditions);
+  if (hotspots && Number(hotspots[1]) > 0) {
+    security = true;
+    take('medium');
+  }
+  // Only a coverage or duplication threshold failed (or that plus an unrated "N New issues"): informational.
+  if (severity === 'unknown' && SONAR_HEALTH.test(conditions)) severity = 'info';
+  return { type: security ? 'sast' : 'code_quality', severity };
 }
 
 /** Wiz summary rows, by the text after the icon. `Sensitive Data` has no finding type in the samples. */

@@ -1,6 +1,7 @@
 export * from './types';
 export * from './tools';
 export * from './tool-parsers';
+export * from './dependabot';
 export * from './authors';
 export * from './threads';
 export * from './parser';

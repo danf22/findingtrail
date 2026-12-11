@@ -149,6 +149,6 @@ describe('parseFinding for other tools', () => {
     expect(parseFinding('Updates Aikido Zen', DEFAULT_PARSER_RULES, null, 'wiz').type).not.toBe('zen_update');
   });
   it('NON_FINDING_TYPES lists the types excluded from metrics', () => {
-    expect(NON_FINDING_TYPES).toEqual(['zen_update', 'scan_passed']);
+    expect(NON_FINDING_TYPES).toEqual(['zen_update', 'scan_passed', 'upgrade_risk', 'dependency_update', 'scan_error']);
   });
 });

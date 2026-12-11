@@ -40,8 +40,14 @@ describe('Snyk', () => {
     const body = '### :no_entry: **Snyk checks have failed. 2 issues have been found so far.**\n\n| Status | Scan Engine | Critical | High | Medium | Low | Total (2) |\n|---|---|---|---|---|---|---|\n| :white_check_mark: | Open Source Security| 0 | 0 | 0 | 0 | [ 0 issues](x) |\n| :no_entry: | Licenses| 0 | 0 | 2 | 0 | [ 2 issues](x) |';
     expect(parseToolComment('snyk', body)).toEqual({ type: 'licenses', severity: 'medium' });
   });
-  it('non-summary comments are unknown', () => {
-    expect(parse('snyk', snyk, 'snyk-merge-risk')).toEqual({ type: 'unknown', severity: 'unknown' });
+  it('a Merge Risk review is an upgrade risk, not a finding', () => {
+    expect(parse('snyk', snyk, 'snyk-merge-risk')).toEqual({ type: 'upgrade_risk', severity: 'info' });
+    for (const level of ['High', 'Medium', 'Low']) {
+      expect(parseToolComment('snyk', `![Merge Risk: ${level}](https://img.shields.io/badge/x) This upgrade includes breaking changes.`)).toEqual({ type: 'upgrade_risk', severity: 'info' });
+    }
+  });
+  it('other comments stay unknown', () => {
+    expect(parseToolComment('snyk', 'Thanks, merging now.')).toEqual({ type: 'unknown', severity: 'unknown' });
   });
 });
 describe('SonarQube Cloud', () => {
@@ -49,11 +55,30 @@ describe('SonarQube Cloud', () => {
     expect(parse('sonarqube', sonarqube, 'sonar-passed-new').type).toBe('scan_passed');
     expect(parse('sonarqube', sonarqube, 'sonar-passed-old').type).toBe('scan_passed');
   });
-  it('failed gate: type from the failed conditions, severity from New <level> Issues', () => {
-    expect(parse('sonarqube', sonarqube, 'sonar-failed-coverage')).toEqual({ type: 'code_quality', severity: 'unknown' });
-    expect(parse('sonarqube', sonarqube, 'sonar-failed-hotspot')).toEqual({ type: 'sast', severity: 'unknown' });
+  it('failed gate: type from the failed conditions, severity from issues, ratings and hotspots', () => {
+    expect(parse('sonarqube', sonarqube, 'sonar-failed-coverage')).toEqual({ type: 'code_quality', severity: 'info' });
+    expect(parse('sonarqube', sonarqube, 'sonar-failed-hotspot')).toEqual({ type: 'sast', severity: 'medium' });
     expect(parse('sonarqube', sonarqube, 'sonar-failed-issues')).toEqual({ type: 'code_quality', severity: 'critical' });
-    expect(parse('sonarqube', sonarqube, 'sonar-failed-ratings')).toEqual({ type: 'sast', severity: 'unknown' });
+    expect(parse('sonarqube', sonarqube, 'sonar-failed-ratings').type).toBe('sast');
+  });
+  const gateOf = (...c: string[]) => `## **Quality Gate failed**  \nFailed conditions  \n${c.map((x) => `[${x}](x) (required ≤ 0)`).join('  \n')}`;
+  it('maps rating letters as SonarQube defines them', () => {
+    expect(parseToolComment('sonarqube', gateOf('E Security Rating on New Code'))).toEqual({ type: 'sast', severity: 'critical' });
+    expect(parseToolComment('sonarqube', gateOf('D Security Rating on New Code'))).toEqual({ type: 'sast', severity: 'high' });
+    expect(parseToolComment('sonarqube', gateOf('C Reliability Rating on New Code'))).toEqual({ type: 'code_quality', severity: 'medium' });
+    expect(parseToolComment('sonarqube', gateOf('B Maintainability Rating on New Code'))).toEqual({ type: 'code_quality', severity: 'low' });
+  });
+  it('takes the highest signal and keeps the security type', () => {
+    expect(parseToolComment('sonarqube', gateOf('55.6% Coverage on New Code', 'C Security Rating on New Code', 'E Reliability Rating on New Code'))).toEqual({ type: 'sast', severity: 'critical' });
+    expect(parseToolComment('sonarqube', gateOf('3 Security Hotspots', 'B Maintainability Rating on New Code'))).toEqual({ type: 'sast', severity: 'medium' });
+  });
+  it('coverage or duplication alone is informational; an unrated issue count stays unknown', () => {
+    expect(parseToolComment('sonarqube', gateOf('12.0% Duplication on New Code'))).toEqual({ type: 'code_quality', severity: 'info' });
+    expect(parseToolComment('sonarqube', gateOf('2 New issues'))).toEqual({ type: 'code_quality', severity: 'unknown' });
+    expect(parseToolComment('sonarqube', gateOf('2 New issues', '40% Coverage on New Code'))).toEqual({ type: 'code_quality', severity: 'info' });
+  });
+  it('a failed analysis is a scan error, not a finding', () => {
+    expect(parseToolComment('sonarqube', '❌ The last analysis has failed. [See analysis details on SonarQube Cloud](x)')).toEqual({ type: 'scan_error', severity: 'info' });
   });
   it('maps Major to medium and Minor to low', () => {
     const gate = (c: string) => `## **Quality Gate failed**  \nFailed conditions  \n[${c}](x) (required ≤ 0)`;

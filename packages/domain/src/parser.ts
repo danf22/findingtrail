@@ -36,8 +36,14 @@ const SEVERITY_LABEL = /\b(critical|high|medium|low)\s+severity\b/i;
 export const ZEN_UPDATE_TYPE = 'zen_update';
 /** Finding type of a "scan passed" summary (Snyk, SonarQube Cloud, Wiz): there is nothing to fix. */
 export const SCAN_PASSED_TYPE = 'scan_passed';
+/** Snyk "Merge Risk" review of an upgrade PR: how likely the upgrade breaks the code, not a vulnerability. */
+export const UPGRADE_RISK_TYPE = 'upgrade_risk';
+/** Dependabot PR that fixes no known advisory: a routine version update. */
+export const DEPENDENCY_UPDATE_TYPE = 'dependency_update';
+/** The scanner could not analyse the PR (SonarQube Cloud "The last analysis has failed"). */
+export const SCAN_ERROR_TYPE = 'scan_error';
 /** Types that are not security findings; metrics and the `findingsOnly` filter skip them. */
-export const NON_FINDING_TYPES: readonly string[] = [ZEN_UPDATE_TYPE, SCAN_PASSED_TYPE];
+export const NON_FINDING_TYPES: readonly string[] = [ZEN_UPDATE_TYPE, SCAN_PASSED_TYPE, UPGRADE_RISK_TYPE, DEPENDENCY_UPDATE_TYPE, SCAN_ERROR_TYPE];
 /** Comment text of a Zen update PR. Checked before the configurable rules so it wins over AutoFix. */
 const ZEN_UPDATE = /updates aikido zen|update zen firewall/i;
 /** Title of a Zen update PR, as in "[Aikido] Update Zen firewall to 1.8.46". */

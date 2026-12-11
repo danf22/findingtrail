@@ -1,14 +1,18 @@
 import {
   buildConversationThreads,
   buildInlineThreads,
+  dependabotBumps,
+  dependabotEcosystem,
   parseToolComment,
   toolById,
   withPrTitleSeverity,
   type GithubComment,
+  type ParsedFinding,
   type Thread,
 } from '@findingtrail/domain';
 import type { Ctx } from '../context';
 import { GithubError } from '../github/client';
+import { dependabotAdvisoryFinding } from './advisories';
 import type { SyncEnv } from './config';
 import { ok, upsertBatches } from './db';
 import {
@@ -64,10 +68,11 @@ function fromRow(row: Rec, repo: string, pr: number, kind: 'inline' | 'conversat
   };
 }
 const NEW_THREAD_DEFAULTS = { resolved: false, resolved_state: 'open', resolved_by: null, resolved_by_kind: null, outdated: false, resolved_at: null, classification: null };
-function threadRow(t: Thread, existing: Rec | undefined, env: SyncEnv, prTitle: string | null, prBody: string | null): Rec {
+function threadRow(t: Thread, existing: Rec | undefined, env: SyncEnv, prTitle: string | null, prBody: string | null, dependabot: ParsedFinding | null): Rec {
   const first = t.comments.find((c) => c.role === 'aikido') ?? t.comments[0]!;
   const parsed = parseToolComment(t.tool, first.body, toolById(env.tools, t.tool)?.rules, t.path);
-  const finding = t.tool === 'aikido' ? withPrTitleSeverity(parsed, prTitle, prBody) : parsed;
+  const finding =
+    t.tool === 'aikido' ? withPrTitleSeverity(parsed, prTitle, prBody) : t.tool === 'dependabot' && dependabot ? dependabot : parsed;
   return {
     ...NEW_THREAD_DEFAULTS,
     ...existing,
@@ -167,7 +172,11 @@ export async function ingestComments(ctx: Ctx, repo: string, input: IngestInput,
       await done(null);
       continue;
     }
-    await upsertBatches(ctx.service, 'threads', threads.map((t) => threadRow(t, threadById.get(t.id), env, pull.title ?? null, pull.body ?? null)), 'id');
+    // Dependabot comments say nothing about risk; the PR body lists the bumps, and GitHub's advisories say what they fix.
+    const dependabot = threads.some((t) => t.tool === 'dependabot')
+      ? await dependabotAdvisoryFinding(env.gh, dependabotBumps(pull.title, pull.body), dependabotEcosystem(pull.head?.ref), env.guard, (e) => ctx.log({ ...e, repo, pr }))
+      : null;
+    await upsertBatches(ctx.service, 'threads', threads.map((t) => threadRow(t, threadById.get(t.id), env, pull.title ?? null, pull.body ?? null, dependabot)), 'id');
     const commentRows = threads.flatMap((t) =>
       t.comments.map((c) => ({
         github_id: c.id,
