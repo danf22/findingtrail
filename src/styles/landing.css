@@ -79,19 +79,21 @@
 
 /* Animated finding stories over the hero: one per scanner, each plays once and hands over to the next */
 .story { position: absolute; left: -8%; bottom: -12%; width: min(350px, 72%); display: grid; gap: 0.5rem; }
-.story-play { display: grid; gap: 0.5rem; }
-.story-card { display: flex; gap: 0.6rem; padding: 0.65rem 0.75rem; border-radius: 12px; background: color-mix(in srgb, var(--surface) 92%, transparent); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); border: 1px solid var(--border); box-shadow: 0 14px 40px -12px rgba(15, 23, 42, 0.35); font-size: 0.8rem; opacity: 0; animation: story-in 6.5s ease-in-out both; }
-.story-dev { margin-left: 1.5rem; animation-delay: 0.9s; }
+.story-play { display: grid; gap: 0.5rem; animation: story-cycle 4s linear both; }
+/* The whole story stays up for the cycle and fades just before the next one replaces it. */
+@keyframes story-cycle { 0%, 90% { opacity: 1; } 100% { opacity: 0; } }
+.story-card { display: flex; gap: 0.6rem; padding: 0.65rem 0.75rem; border-radius: 12px; background: color-mix(in srgb, var(--surface) 92%, transparent); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); border: 1px solid var(--border); box-shadow: 0 14px 40px -12px rgba(15, 23, 42, 0.35); font-size: 0.8rem; opacity: 0; animation: story-in 0.45s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.story-dev { margin-left: 1.5rem; animation-delay: 0.3s; }
 .story-row { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-left: 1.5rem; }
-.story-chip { display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.25rem 0.6rem; border-radius: 999px; font-size: 0.74rem; font-weight: 700; opacity: 0; animation: story-in 6.5s ease-in-out both; animation-delay: 1.8s; box-shadow: 0 8px 20px -8px rgba(15, 23, 42, 0.3); }
+.story-chip { display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.25rem 0.6rem; border-radius: 999px; font-size: 0.74rem; font-weight: 700; opacity: 0; animation: story-in 0.45s cubic-bezier(0.2, 0.7, 0.2, 1) both; animation-delay: 0.6s; box-shadow: 0 8px 20px -8px rgba(15, 23, 42, 0.3); }
 .story-ai { background: color-mix(in srgb, #7c5cff 16%, var(--surface)); color: color-mix(in srgb, #7c5cff 75%, var(--text)); border: 1px solid color-mix(in srgb, #7c5cff 35%, transparent); }
-.story-out { animation-delay: 2.5s; border: 1px solid transparent; }
+.story-out { animation-delay: 0.85s; border: 1px solid transparent; }
 .story-out-ok { background: var(--ok-soft); color: var(--ok); border-color: color-mix(in srgb, var(--ok) 35%, transparent); }
 .story-out-warn { background: var(--warn-soft); color: var(--warn); border-color: color-mix(in srgb, var(--warn) 35%, transparent); }
 .story-out-info { background: var(--info-soft); color: var(--info); border-color: color-mix(in srgb, var(--info) 35%, transparent); }
 .story-out-muted { background: var(--surface-2); color: var(--text-muted); border-color: var(--border); }
 /* Visible most of the cycle, fading out just before the next story arrives. */
-@keyframes story-in { 0% { opacity: 0; transform: translateY(10px) scale(0.98); } 7%, 90% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-6px); } }
+@keyframes story-in { from { opacity: 0; transform: translateY(10px) scale(0.98); } to { opacity: 1; transform: none; } }
 .story-avatar { flex: none; display: grid; place-items: center; width: 1.8rem; height: 1.8rem; border-radius: 50%; font-weight: 800; font-size: 0.78rem; color: #fff; }
 .story-avatar-bot { background: var(--c, var(--brand-aikido)); }
 .story-avatar-dev { background: linear-gradient(135deg, #22c55e, #0ea5e9); }
@@ -216,7 +218,7 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .blob, .hero-shot, .rotator-word, .showcase-copy, .showcase-progress { animation: none !important; }
-  .story-card, .story-chip { animation: none !important; opacity: 1; }
+  .story-card, .story-chip, .story-play { animation: none !important; opacity: 1; }
   .story-dot { transition: none; }
   .landing .reveal { opacity: 1; transform: none; transition: none; }
 }

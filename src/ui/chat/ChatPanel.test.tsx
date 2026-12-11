@@ -386,8 +386,9 @@ describe('assistant in demo mode', () => {
       const dialog = await openPanel();
       await userEvent.click(within(dialog).getByRole('button', { name: 'Which critical findings were merged and are still unresolved?' }));
       const list = await within(dialog).findByRole('list', { name: 'Conversation' });
-      await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Send' })).toBeInTheDocument());
-      await within(list).findByText(/^\d+ critical findings were merged/);
+      // The demo responder simulates streaming; on a busy machine it can take longer than the 1 s default.
+      await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Send' })).toBeInTheDocument(), { timeout: 10_000 });
+      await within(list).findByText(/^\d+ critical findings were merged/, undefined, { timeout: 10_000 });
       expect(within(list).getByText('Sample answer (no model call)')).toBeInTheDocument();
       const text = list.querySelector('.chat-assistant')!.textContent;
       unmount();

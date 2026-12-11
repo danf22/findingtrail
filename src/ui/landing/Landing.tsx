@@ -144,7 +144,7 @@ const STORIES: Story[] = [
     label: 'question', confidence: '0.82', outcome: 'Waiting on an answer · 2 d', outcomeTone: 'info',
   },
 ];
-const STORY_MS = 6500;
+const STORY_MS = 4000;
 
 /** Cycles through STORIES; pauses while `paused`. Never moves on its own with reduced motion. */
 function useStoryIndex(paused: boolean): [number, (i: number) => void] {
@@ -163,7 +163,7 @@ function FindingStory({ index, onPick }: { index: number; onPick: (i: number) =>
   const tool = SCANNER_CLASS[st.tool];
   return (
     <div className="story">
-      <div className="story-play" key={index} aria-hidden="true">
+      <div className="story-play" key={index} aria-hidden="true" style={{ animationDuration: `${STORY_MS}ms` }}>
         <div className="story-card story-bot">
           <span className={`story-avatar story-avatar-bot tool-${tool}`}>{st.tool[0]}</span>
           <div>
@@ -501,7 +501,7 @@ export function Landing({ onSignIn, onDemo, onSignUp }: { onSignIn: () => void; 
               ))}
             </ul>
           </div>
-          <div className="hero-visual reveal" onMouseEnter={() => setStoryPaused(true)} onMouseLeave={() => setStoryPaused(false)} onFocus={() => setStoryPaused(true)} onBlur={() => setStoryPaused(false)}>
+          <div className="hero-visual reveal" onFocus={() => setStoryPaused(true)} onBlur={() => setStoryPaused(false)}>
             <div className="browser hero-shot">
               <div className="browser-bar" aria-hidden="true"><span /><span /><span /><em>findingtrail.amplify.app</em></div>
               <img src="/landing/explorer.webp" alt="FindingTrail thread explorer with live data from five scanners" width={1800} height={834} decoding="async" />
