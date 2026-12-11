@@ -373,3 +373,10 @@ table.threads { width: 100%; border-collapse: collapse; }
 .admin-advanced[open] > summary strong::before { transform: rotate(90deg); }
 .admin-advanced > summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 4px; }
 .admin-advanced > .admin { margin-top: var(--space-3); }
+/* Latest AI runs, above Advanced options */
+.latest-runs { display: grid; grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr)); gap: var(--space-3); }
+.latest-run { padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius); }
+.latest-run h4 { margin: 0 0 var(--space-2); }
+.latest-run p { margin: 0 0 var(--space-2); }
+.latest-run p:last-child { margin-bottom: 0; }
+.latest-run-meta { font-size: 0.85rem; color: var(--text-muted); }

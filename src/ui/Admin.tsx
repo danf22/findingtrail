@@ -20,6 +20,7 @@ import { useAsync } from './useAsync';
 import { AiRunList } from './AiRunList';
 import { REPOS_SECTION_ID, SetupGuide } from './SetupGuide';
 import { AddReposWizard } from './AddReposWizard';
+import { LatestAiRuns } from './LatestAiRuns';
 const WIZARD_ID = 'admin-add-repos';
 const ADVANCED_KEY = 'findingtrail-admin-advanced';
 const readAdvanced = () => {
@@ -132,6 +133,7 @@ function AdminPanel({
           <AddReposWizard api={api} repos={repoList} onChanged={reload} onClose={() => setAdding(false)} />
         </div>
       ) : null}
+      <LatestAiRuns listRuns={listRuns} version={version} />
       <details className="admin-advanced" open={advanced} onToggle={(e) => toggleAdvanced(e.currentTarget.open)}>
         <summary>
           <strong>Advanced options</strong>
