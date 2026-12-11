@@ -70,6 +70,17 @@ describe('addPublicRepo', () => {
     expect((await addPublicRepo(s.ctx, { repo: 'octo/private' })).statusCode).toBe(422);
     expect(s.db.rows('repos')).toHaveLength(0);
   });
+  it('turns sync back on for a repo marked not_public once it is public again, keeping its data', async () => {
+    const s = setup({
+      seed: {
+        repos: [{ full_name: REPO, source: 'github', external: true, included: true, installation_id: 42, access_state: 'not_public', sync_state: 'done', last_error: 'not_public', cursor: '2026-01-05T00:00:00Z' }],
+        threads: [{ id: 't1', repo: REPO, pr_number: 1, tool: 'aikido' }],
+      },
+    });
+    expect((await addPublicRepo(s.ctx, { repo: REPO })).statusCode).toBe(200);
+    expect(s.db.rows('repos')[0]).toMatchObject({ access_state: 'ok', included: true, sync_state: null, last_error: null, cursor: '2026-01-05T00:00:00Z' });
+    expect(s.db.rows('threads')).toHaveLength(1);
+  });
   it('409 when already listed, 412 without a connected installation', async () => {
     expect((await addPublicRepo(setup({ seed: { repos: [{ full_name: REPO }] } }).ctx, { repo: REPO })).statusCode).toBe(409);
     expect((await addPublicRepo(setup({ seed: { github_installations: [] } }).ctx, { repo: REPO })).statusCode).toBe(412);

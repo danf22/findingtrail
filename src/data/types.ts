@@ -23,7 +23,8 @@ export type ExportResult = { kind: 'download'; filename: string; csv: string };
 export interface AppSettings {
   demoMode: boolean;
 }
-export type AccessState = 'ok' | 'no_access';
+/** `not_public`: a public repository GitHub no longer shows (deleted or made private). */
+export type AccessState = 'ok' | 'no_access' | 'not_public';
 export type RepoSyncState = 'pending' | 'running' | 'done' | 'error';
 /** A repository as the admin sees it. */
 export interface RepoSetting {

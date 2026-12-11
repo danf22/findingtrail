@@ -20,6 +20,7 @@ import { AiRunList } from './AiRunList';
 
 const message = (e: unknown) => (e instanceof Error ? e.message : 'Something went wrong. Try again.');
 const formatDate = (iso: string | null) => (iso ? new Date(iso).toLocaleString() : 'Never');
+const ACCESS_LABEL: Record<RepoSetting['accessState'], string> = { ok: 'OK', no_access: 'No access', not_public: 'No longer public' };
 
 interface Completion {
   account: string | null;
@@ -260,7 +261,7 @@ function RepositoriesTable({
                     {r.external ? <span className="pill pill-public">Public</span> : null}
                   </td>
                   <td data-label="Access">
-                    <span className={`pill ${r.accessState === 'ok' ? 'pill-ok' : 'pill-open'}`}>{r.accessState === 'ok' ? 'OK' : 'No access'}</span>
+                    <span className={`pill ${r.accessState === 'ok' ? 'pill-ok' : 'pill-open'}`}>{ACCESS_LABEL[r.accessState]}</span>
                   </td>
                   <td data-label="Last sync">{formatDate(r.lastSyncAt)}</td>
                   <td data-label="Include">
@@ -268,7 +269,8 @@ function RepositoriesTable({
                       type="checkbox"
                       aria-label={`Include ${r.fullName}`}
                       checked={overrides[r.fullName] ?? r.included}
-                      disabled={readOnly || r.accessState === 'no_access'}
+                      // A repo without access can be left out, never added.
+                      disabled={readOnly || (r.accessState !== 'ok' && !(overrides[r.fullName] ?? r.included))}
                       onChange={(e) => void toggle(r, e.target.checked)}
                     />
                     {r.external && !readOnly ? (

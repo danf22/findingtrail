@@ -108,7 +108,7 @@ export function mapRepoSetting(r: Rec): RepoSetting {
     external: r.external === true,
     archived: r.archived === true,
     included: r.included === true,
-    accessState: r.access_state === 'no_access' ? 'no_access' : 'ok',
+    accessState: r.access_state === 'no_access' || r.access_state === 'not_public' ? r.access_state : 'ok',
     lastSyncAt: strOrNull(r.last_sync_at) ?? strOrNull(r.last_sync_ok_at),
     syncState: (strOrNull(r.sync_state) as RepoSetting['syncState']) ?? null,
     lastError: strOrNull(r.last_error),

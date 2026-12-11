@@ -120,6 +120,14 @@ describe('Admin repositories', () => {
     expect(await screen.findByRole('checkbox', { name: 'Include acme/api' })).toBeDisabled();
     expect(screen.getByText('No access')).toBeInTheDocument();
   });
+  it('shows a public repo GitHub no longer shows and lets the admin leave it out, not add it back', async () => {
+    renderAdmin(fakeAdmin([repo({ accessState: 'not_public', external: true, included: true })]));
+    expect(await screen.findByText('No longer public')).toBeInTheDocument();
+    const box = screen.getByRole('checkbox', { name: 'Include acme/api' });
+    expect(box).toBeEnabled();
+    await userEvent.click(box);
+    expect(await screen.findByRole('checkbox', { name: 'Include acme/api' })).toBeDisabled();
+  });
   it('runs "Sync repository list"', async () => {
     const api = fakeAdmin([repo()]);
     renderAdmin(api);

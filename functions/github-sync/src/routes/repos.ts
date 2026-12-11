@@ -116,7 +116,13 @@ export async function addPublicRepo(ctx: Ctx, input: { repo?: unknown }): Promis
   }
   if (info.private !== false) return reply(422, { error: 'repo_not_public' });
   const fullName = info.full_name;
-  const existing = (await ok(ctx.service.from('repos').select('full_name').eq('full_name', fullName))) ?? [];
+  const existing = (await ok(ctx.service.from('repos').select('full_name,external,access_state').eq('full_name', fullName))) ?? [];
+  if (existing.length && existing[0]!.external === true && existing[0]!.access_state === 'not_public') {
+    // Public again: sync resumes from the stored cursor; the data kept while it was gone stays.
+    await ok(ctx.service.from('repos').update({ access_state: 'ok', included: true, sync_state: null, last_error: null, archived: info.archived === true }).eq('full_name', fullName));
+    ctx.log({ event: 'public_repo_restored', repo: fullName });
+    return reply(200, { fullName });
+  }
   if (existing.length) return reply(409, { error: 'already_exists' });
   await ok(
     ctx.service.from('repos').insert({

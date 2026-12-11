@@ -332,6 +332,36 @@ describe('eligibility', () => {
     expect((await run(s, { repos: ['acme/off'] })).repos).toEqual([]);
   });
 });
+describe('public repositories that disappear', () => {
+  const PUB: Rec = { ...A, external: true };
+  const gone = () => new Response('{"message":"Not Found"}', { status: 404 });
+  it('marks a public repo that GitHub answers 404 for as not_public, keeps its data and skips it next time', async () => {
+    const s = setup({
+      repos: [PUB],
+      seed: { github_installations: [{ installation_id: 42 }], threads: [{ id: 'acme/a#7:inline:1', repo: 'acme/a', pr_number: 7, tool: 'aikido' }] },
+      extra: { 'GET /repos/acme/a/pulls/comments?': gone, 'GET /repos/acme/a/issues/comments?': gone },
+    });
+    const r = await run(s);
+    expect(r.repos[0]).toMatchObject({ repo: 'acme/a', status: 'error', error: { code: 'not_public' } });
+    expect(s.db.rows('repos')[0]).toMatchObject({ access_state: 'not_public', sync_state: 'done', last_error: 'not_public', included: true });
+    expect(s.db.rows('threads')).toHaveLength(1);
+    expect((await run(s)).repos).toEqual([]);
+  });
+  it('keeps the repo when only an endpoint answers 404 and the repo itself still exists', async () => {
+    const s = setup({
+      repos: [PUB],
+      seed: { github_installations: [{ installation_id: 42 }] },
+      extra: { 'GET /repos/acme/a/pulls/comments?': gone, 'GET /repos/acme/a': () => jsonRes({ full_name: 'acme/a' }) },
+    });
+    expect((await run(s)).repos[0]).toMatchObject({ status: 'error', error: { code: 'github_not_found' } });
+    expect(s.db.rows('repos')[0]).toMatchObject({ access_state: 'ok', sync_state: 'error' });
+  });
+  it('never marks a repo of the installation', async () => {
+    const s = setup({ extra: { 'GET /repos/acme/a/pulls/comments?': gone } });
+    await run(s);
+    expect(s.db.rows('repos')[0]).toMatchObject({ access_state: 'ok', sync_state: 'error' });
+  });
+});
 describe('time budget', () => {
   it('stops with partial and returns the remaining repos; a second call completes', async () => {
     const B: Rec = { ...A, full_name: 'acme/b' };

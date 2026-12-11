@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { Ctx } from '../context';
-import { GithubError } from '../github/client';
+import { GithubError, type GithubClient } from '../github/client';
 import { loadSyncConfig, type SyncConfig, type SyncEnv } from './config';
 import { ok } from './db';
 import { getPull, ingestComments } from './ingest';
@@ -48,6 +48,17 @@ export interface RunResult {
   remaining: string[];
 }
 /** Only a code and a body-free message are ever stored or returned. */
+/** `repos.access_state` of a public repository that GitHub no longer shows (deleted or made private). */
+export const NOT_PUBLIC = 'not_public';
+/** True when GitHub answers 404 for the repository itself, so a 404 on one comment never hides a repo. */
+async function repoGone(gh: GithubClient, repo: string): Promise<boolean> {
+  try {
+    await gh.request('GET', `/repos/${repo}`);
+    return false;
+  } catch (e) {
+    return e instanceof GithubError && e.status === 404;
+  }
+}
 function errorInfo(e: unknown): { code: string; message: string } {
   if (e instanceof GithubError) return { code: e.code, message: e.message };
   if (e instanceof Error && (e.message === 'db_error' || e.message === 'time_budget')) return { code: e.message, message: e.message };
@@ -61,10 +72,12 @@ async function syncRepo(ctx: Ctx, row: Rec, cfg: SyncConfig, opts: RunOptions, i
   await ok(ctx.service.from('repos').update({ sync_state: 'running' }).eq('full_name', repo));
   let outcome: RepoOutcome = { repo, status: 'ok', comments: 0, threads: 0 };
   let cursor: string | null = null;
+  let notPublic = false;
+  const gh = ctx.installationClient(installationId);
   try {
     const env: SyncEnv = {
       ...cfg,
-      gh: ctx.installationClient(installationId),
+      gh,
       guard: () => {
         if (ctx.now() > opts.deadline - GUARD_MS) throw new Error('time_budget');
       },
@@ -144,13 +157,19 @@ async function syncRepo(ctx: Ctx, row: Rec, cfg: SyncConfig, opts: RunOptions, i
     }
   } catch (e) {
     const info = errorInfo(e);
+    // A public repository that now answers 404 was deleted or made private: stop syncing it and keep its data.
+    notPublic = row.external === true && e instanceof GithubError && e.status === 404 && (await repoGone(gh, repo));
     // Chunks already stored stay stored: keep their counts.
-    outcome = { repo, status: info.code === 'time_budget' ? 'partial' : 'error', comments: outcome.comments, threads: outcome.threads, error: info };
+    outcome = notPublic
+      ? { repo, status: 'error', comments: outcome.comments, threads: outcome.threads, error: { code: NOT_PUBLIC, message: NOT_PUBLIC } }
+      : { repo, status: info.code === 'time_budget' ? 'partial' : 'error', comments: outcome.comments, threads: outcome.threads, error: info };
   }
   const finished = new Date(ctx.now()).toISOString();
   const progress = { comments: outcome.comments, threads: outcome.threads };
   try {
-    if (outcome.status === 'ok') {
+    if (notPublic) {
+      await ok(ctx.service.from('repos').update({ access_state: NOT_PUBLIC, sync_state: 'done', last_error: NOT_PUBLIC }).eq('full_name', repo));
+    } else if (outcome.status === 'ok') {
       await ok(ctx.service.from('repos').update({ sync_state: 'done', last_sync_ok_at: finished, cursor, last_error: null }).eq('full_name', repo));
     } else {
       // The cursor stays where it was: the next run repeats the same window.
