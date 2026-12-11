@@ -4,6 +4,8 @@ import { createAuthApi, type AuthApi, type AuthClientLike, type Role } from '../
 import { MfaChallengeScreen } from '../auth/screens/MfaChallengeScreen';
 import { MfaEnrollmentScreen } from '../auth/screens/MfaEnrollmentScreen';
 import { SignInScreen } from '../auth/screens/SignInScreen';
+import { SIGN_UP_HASH, SignUpScreen } from '../auth/screens/SignUpScreen';
+import { VerifyEmailScreen } from '../auth/screens/VerifyEmailScreen';
 import { backendConfig, getBackendClient } from '../data/backendClient';
 import { DataProvider, useDataSource } from '../data/DataProvider';
 import { createDemoSource } from '../data/demoSource';
@@ -55,7 +57,7 @@ function PublicSite({ children }: { children: Children }) {
   const demoSource = useMemo(() => (demo ? createDemoSource() : null), [demo]);
   // The demo banner links to #/signin: leave the demo when the visitor follows it.
   useEffect(() => {
-    if (demo && hash === SIGN_IN_HASH) {
+    if (demo && (hash === SIGN_IN_HASH || hash === SIGN_UP_HASH)) {
       writeDemo(false);
       setDemo(false);
     }
@@ -79,20 +81,29 @@ function PublicSite({ children }: { children: Children }) {
     navigate('#/', true);
     toTop();
   };
+  const signUp = () => {
+    writeDemo(false);
+    setDemo(false);
+    navigate(SIGN_UP_HASH);
+    toTop();
+  };
+  const back = () => navigate('#/', true);
   if (demo && demoSource) return <DataProvider source={demoSource}>{children(undefined, undefined, false, exitDemo)}</DataProvider>;
-  if (notice || hash === SIGN_IN_HASH) return <SignInScreen onBack={() => navigate('#/', true)} />;
-  return <Landing onSignIn={signIn} onDemo={startDemo} />;
+  if (!notice && hash === SIGN_UP_HASH) return <SignUpScreen onSignIn={signIn} onBack={back} />;
+  if (notice || hash === SIGN_IN_HASH) return <SignInScreen onBack={back} onSignUp={signUp} />;
+  return <Landing onSignIn={signIn} onDemo={startDemo} onSignUp={signUp} />;
 }
 
 function Screens({ children }: { children: Children }) {
   const { status, signOut, role, freshSignIn } = useAuth();
   // After signing in from #/signin, open the app home instead of an unknown route.
   useEffect(() => {
-    if (status === 'signed-in' && window.location.hash === SIGN_IN_HASH) navigate('#/', true);
+    if (status === 'signed-in' && (window.location.hash === SIGN_IN_HASH || window.location.hash === SIGN_UP_HASH)) navigate('#/', true);
   }, [status]);
   if (status === 'loading') return <p role="status">Loading…</p>;
   if (status === 'mfa-challenge') return <MfaChallengeScreen />;
   if (status === 'mfa-enrollment') return <MfaEnrollmentScreen />;
+  if (status === 'needs-verification') return <VerifyEmailScreen />;
   if (status === 'signed-out') return <PublicSite>{children}</PublicSite>;
   return <>{children(signOut, role, freshSignIn)}</>;
 }

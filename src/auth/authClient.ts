@@ -19,6 +19,7 @@ interface SdkError {
 }
 interface SdkUser {
   twoFactorEnabled?: boolean;
+  email?: string | null;
 }
 interface SdkSession {
   user?: SdkUser | null;
@@ -43,14 +44,30 @@ export interface AuthClientLike {
     };
     getSession(): Promise<Result<{ session?: SdkSession | null }>>;
     signOut(): Promise<unknown>;
+    signUp: {
+      email(p: { email: string; password: string; name: string; callbackURL?: string }): Promise<
+        Result<{ user?: SdkUser | null; session?: SdkSession | null }>
+      >;
+    };
+    resendVerificationEmail(p: { email: string; callbackURL?: string }): Promise<Result<unknown>>;
   };
   rpc(fn: string, args?: Record<string, unknown>): PromiseLike<{ data: unknown; error: unknown }>;
 }
 
+/**
+ * Signed in, but the database read gate refuses the account: an @amazon.com address that is not verified yet
+ * (`amazon: true`), or an address at another domain (`amazon: false`).
+ */
+export interface Verification {
+  kind: 'needs-verification';
+  email: string;
+  amazon: boolean;
+}
 export type StepResult =
   | { kind: 'signed-in'; role: Role }
   | { kind: 'needs-totp' }
   | { kind: 'needs-enrollment' }
+  | Verification
   | { kind: 'error'; code: AuthErrorCode; message: string };
 
 export type EnrollStart =
@@ -60,9 +77,20 @@ export type EnrollStart =
 export type SessionState =
   | { kind: 'signed-out' }
   | { kind: 'needs-enrollment' }
+  | Verification
   | { kind: 'signed-in'; role: Role };
 
 export const SESSION_EXPIRED_MESSAGE = 'Your session expired. Sign in again.';
+/** Self sign-up is open to this domain only; the database enforces it (private.can_read). */
+export const SIGN_UP_DOMAIN = '@amazon.com';
+export const MIN_PASSWORD_LENGTH = 12;
+/** Exact domain match, like the database: one "@", ending in @amazon.com. */
+export const isSignUpEmail = (email: string) => {
+  const e = email.trim().toLowerCase();
+  return e.endsWith(SIGN_UP_DOMAIN) && e.indexOf('@') === e.length - SIGN_UP_DOMAIN.length && e.length > SIGN_UP_DOMAIN.length;
+};
+/** Where the emailed verification link lands: the site root, which exchanges the link's code for a session. */
+const verifyCallback = () => (typeof window === 'undefined' ? undefined : `${window.location.origin}/`);
 
 /** Maps a Better Auth error to an English message. Never echoes codes, passwords or server text. */
 export function describeError(error: SdkError | null | undefined): { code: AuthErrorCode; message: string } {
@@ -82,6 +110,14 @@ export function describeError(error: SdkError | null | undefined): { code: AuthE
   if (error?.status === 429 || raw === 'OVER_REQUEST_RATE_LIMIT') {
     return { code: 'locked', message: 'Too many requests. Wait a moment and try again.' };
   }
+  if (raw === 'USER_ALREADY_EXISTS' || raw === 'USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL' || error?.status === 422) {
+    return { code: 'unknown', message: 'An account with this email already exists. Sign in instead.' };
+  }
+  if (raw === 'PASSWORD_TOO_SHORT') return { code: 'unknown', message: `Use a password of at least ${MIN_PASSWORD_LENGTH} characters.` };
+  if (raw === 'PASSWORD_TOO_LONG') return { code: 'unknown', message: 'That password is too long.' };
+  if (raw === 'INVALID_EMAIL') return { code: 'unknown', message: 'Enter a valid email address.' };
+  if (raw === 'EMAIL_PASSWORD_SIGN_UP_DISABLED') return { code: 'unknown', message: 'Sign-up is closed right now.' };
+  if (error?.status === 0) return { code: 'unknown', message: 'Could not reach the server. Check your connection and try again.' };
   if (error?.status === 400 || error?.status === 401 || raw === 'INVALID_EMAIL_OR_PASSWORD' || raw === 'INVALID_PASSWORD' || raw === 'INVALID_CREDENTIALS') {
     return { code: 'invalid-credentials', message: 'Invalid email or password.' };
   }
@@ -94,22 +130,35 @@ const fail = (error: SdkError | null | undefined) => ({ kind: 'error' as const, 
 export function createAuthApi(client: AuthClientLike) {
   const { auth } = client;
 
-  async function whoami(): Promise<{ is_admin?: unknown; is_auditor?: unknown; mfa_exempt?: unknown } | null> {
+  type Who = { is_admin?: unknown; is_auditor?: unknown; mfa_exempt?: unknown; can_read?: unknown; amazon_email?: unknown };
+  async function whoami(): Promise<Who | null> {
     try {
       const { data, error } = await client.rpc('whoami');
       if (error) return null;
-      return ((Array.isArray(data) ? data[0] : data) as { is_admin?: unknown; is_auditor?: unknown; mfa_exempt?: unknown } | null) ?? null;
+      return ((Array.isArray(data) ? data[0] : data) as Who | null) ?? null;
     } catch {
       return null;
     }
   }
-  async function role(): Promise<Role> {
-    const who = await whoami();
-    if (who?.is_admin === true) return 'admin';
-    return who?.is_auditor === true ? 'auditor' : 'viewer';
+  const roleOf = (who: Who | null): Role => (who?.is_admin === true ? 'admin' : who?.is_auditor === true ? 'auditor' : 'viewer');
+  /** Email of the session, for the verification screen. */
+  async function sessionEmail(fallback = ''): Promise<string> {
+    try {
+      const { data } = await auth.getSession();
+      return data?.session?.user?.email ?? fallback;
+    } catch {
+      return fallback;
+    }
   }
+  let lastEmail = '';
+  /**
+   * The user passed sign-in. The database decides whether they may read: `can_read: false` (another domain, or an
+   * @amazon.com address not verified yet) keeps the app closed. The UI only mirrors the check; RLS enforces it.
+   */
   async function complete(): Promise<StepResult> {
-    return { kind: 'signed-in', role: await role() };
+    const who = await whoami();
+    if (who?.can_read === false) return { kind: 'needs-verification', email: await sessionEmail(lastEmail), amazon: who.amazon_email === true };
+    return { kind: 'signed-in', role: roleOf(who) };
   }
 
   /**
@@ -124,6 +173,7 @@ export function createAuthApi(client: AuthClientLike) {
 
   return {
     async signIn(email: string, password: string): Promise<StepResult> {
+      lastEmail = email;
       const { data, error } = await auth.signIn.email({ email, password });
       if (error || !data) return fail(error);
       if (data.twoFactorRedirect) return { kind: 'needs-totp' };
@@ -153,14 +203,39 @@ export function createAuthApi(client: AuthClientLike) {
       return error ? fail(error) : complete();
     },
 
+    /**
+     * Self sign-up for @amazon.com addresses. The account is created signed in but unverified, so a verification
+     * link is emailed and the app stays closed until the user opens it.
+     */
+    async signUp(name: string, email: string, password: string): Promise<StepResult> {
+      const address = email.trim();
+      if (!isSignUpEmail(address)) return { kind: 'error', code: 'unknown', message: `Sign-up is open to ${SIGN_UP_DOMAIN} addresses only.` };
+      if (password.length < MIN_PASSWORD_LENGTH) return { kind: 'error', code: 'unknown', message: `Use a password of at least ${MIN_PASSWORD_LENGTH} characters.` };
+      lastEmail = address;
+      const callbackURL = verifyCallback();
+      const { data, error } = await auth.signUp.email({ email: address, password, name: name.trim() || address.split('@')[0], callbackURL });
+      if (error) return fail(error);
+      // With verification not required globally, sign-up does not email a link: ask for one.
+      await auth.resendVerificationEmail({ email: address, callbackURL }).catch(() => undefined);
+      if (!data?.session) return { kind: 'needs-verification', email: address, amazon: true };
+      return complete();
+    },
+
+    /** Emails the verification link again. The backend skips a repeat within 60 seconds but still answers ok. */
+    async resendVerification(email: string): Promise<{ ok: boolean; message?: string }> {
+      const { error } = await auth.resendVerificationEmail({ email, callbackURL: verifyCallback() });
+      return error ? { ok: false, message: describeError(error).message } : { ok: true };
+    },
+
     /** Restores a session on page load. Without a confirmed second factor the app stays closed. */
     async session(): Promise<SessionState> {
       try {
         const { data } = await auth.getSession();
         const session = data?.session;
         if (!session) return { kind: 'signed-out' };
-        if ((await gate(session.user)) === 'ok') return { kind: 'signed-in', role: await role() };
-        return { kind: 'needs-enrollment' };
+        if ((await gate(session.user)) !== 'ok') return { kind: 'needs-enrollment' };
+        const r = await complete();
+        return r.kind === 'needs-verification' ? r : { kind: 'signed-in', role: r.kind === 'signed-in' ? r.role : 'viewer' };
       } catch {
         return { kind: 'signed-out' };
       }

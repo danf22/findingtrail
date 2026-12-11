@@ -237,7 +237,7 @@ function scrollTo(e: MouseEvent, id: string) {
 }
 
 /** Public product page shown at the site root to anyone who is not signed in. */
-export function Landing({ onSignIn, onDemo }: { onSignIn: () => void; onDemo: () => void }) {
+export function Landing({ onSignIn, onDemo, onSignUp }: { onSignIn: () => void; onDemo: () => void; onSignUp?: () => void }) {
   useReveal();
   const [menu, setMenu] = useState(false);
   const [scrolled, setScrolled] = useState(false);
@@ -301,7 +301,15 @@ export function Landing({ onSignIn, onDemo }: { onSignIn: () => void; onDemo: ()
               <button type="button" className="btn-primary btn-lg" onClick={onDemo}>Explore the live demo</button>
               <button type="button" className="btn-ghost btn-lg" onClick={onSignIn}>Sign in</button>
             </div>
-            <p className="hero-note">The demo runs in your browser with synthetic data. No account needed.</p>
+            <p className="hero-note">
+              The demo runs in your browser with synthetic data. No account needed.
+              {onSignUp ? (
+                <>
+                  {' '}AWS employees can{' '}
+                  <a href="#/signup" onClick={(e) => { e.preventDefault(); onSignUp(); }}>create an account</a> with an @amazon.com email.
+                </>
+              ) : null}
+            </p>
             <ul className="hero-scanners" aria-label="Supported scanners">
               {SCANNERS.map((s) => (
                 <li key={s} className={`scanner-chip tool-${SCANNER_CLASS[s]}`}><span aria-hidden="true" />{s}</li>
@@ -400,7 +408,15 @@ export function Landing({ onSignIn, onDemo }: { onSignIn: () => void; onDemo: ()
             <button type="button" className="btn-primary btn-lg" onClick={onDemo}>Explore the live demo</button>
             <button type="button" className="btn-ghost btn-lg" onClick={onSignIn}>Sign in</button>
           </div>
-          <p className="hero-note">Hackathon judges: sign in with the credentials in the submission.</p>
+          {onSignUp ? (
+            <p className="hero-note">
+              AWS employee?{' '}
+              <a className="cta-link" href="#/signup" onClick={(e) => { e.preventDefault(); onSignUp(); }}>
+                Create an account with your @amazon.com email
+              </a>{' '}
+              and explore the full workspace, AI assistant included.
+            </p>
+          ) : null}
         </section>
       </main>
 

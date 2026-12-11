@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useAuth } from '../AuthProvider';
 import { BrandMark } from '../../ui/BrandMark';
 
-export function SignInScreen({ onBack }: { onBack?: () => void } = {}) {
+export function SignInScreen({ onBack, onSignUp }: { onBack?: () => void; onSignUp?: () => void } = {}) {
   const { api, apply, notice } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -37,6 +37,12 @@ export function SignInScreen({ onBack }: { onBack?: () => void } = {}) {
         <input id="signin-password" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
         <div role="alert" className="auth-error">{error}</div>
         <button type="submit" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
+        {onSignUp ? (
+          <p className="auth-switch">
+            AWS employee?{' '}
+            <a href="#/signup" onClick={(e) => { e.preventDefault(); onSignUp(); }}>Create an account with your @amazon.com email</a>
+          </p>
+        ) : null}
       </form>
     </main>
   );

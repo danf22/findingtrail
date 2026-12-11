@@ -180,6 +180,7 @@ export function createChatApi(client: BackendClientLike, sync: SyncEndpoint): Ch
       // As with the admin Lambda calls, a 401 here must not end the app session on its own.
       if (res.status === 401) throw new Error('The assistant could not verify your session. Reload the page and try again.');
       if (res.status === 503) throw new Error(CHAT_UNAVAILABLE);
+      if (res.status === 403) throw new Error('Your account cannot use the assistant yet. Verify your email, then sign in again.');
       if (res.status === 404) throw new Error('That conversation is no longer available. Start a new chat.');
       if (!res.ok) throw new Error(SEND_ERROR);
       try {

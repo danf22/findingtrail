@@ -120,9 +120,12 @@ export function createChatHandler(deps: ChatDeps) {
       const token = bearerToken(headers['authorization']);
       if (!token) return sendJson(401, { error: 'unauthorized' });
       const userClient = await deps.user(token);
-      // Any signed-in user may chat; there is no admin check.
+      // Any user who may read the data may chat; there is no admin check. Self sign-up is open, so an account the read
+      // gate refuses (another domain, or an unverified @amazon.com address) is refused here too, before any model call.
       const who = await userClient.rpc('whoami');
       if (who.error || !who.data) return sendJson(401, { error: 'unauthorized' });
+      const whoData = (Array.isArray(who.data) ? who.data[0] : who.data) as { can_read?: unknown } | undefined;
+      if (whoData?.can_read === false) return sendJson(403, { error: 'forbidden' });
       const userId = tokenSubject(token);
       if (!userId) return sendJson(401, { error: 'unauthorized' });
       const body = readBody(event);

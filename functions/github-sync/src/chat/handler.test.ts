@@ -165,6 +165,12 @@ describe('chat handler: before streaming', () => {
 });
 
 describe('chat handler: streaming', () => {
+  it('refuses a signed-in account the read gate refuses, before the quota or the model', async () => {
+    const s = setup({ whoami: { is_admin: false, can_read: false } });
+    const r = await s.call();
+    expect([r.meta.statusCode, err(r).error]).toEqual([403, 'forbidden']);
+    expect(s.requests).toHaveLength(0);
+  });
   it('lets a non-admin viewer chat and streams meta, deltas, followups and done', async () => {
     const s = setup({ whoami: { is_admin: false, role: 'viewer' } });
     const r = await s.call();

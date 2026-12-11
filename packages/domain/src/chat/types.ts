@@ -59,7 +59,7 @@ export type ChatErrorCode =
 
 /** Body of the 4xx/5xx answers sent before streaming starts. */
 export interface ChatErrorBody {
-  error: 'unauthorized' | 'invalid_request' | 'not_found' | 'method_not_allowed' | 'quota_exceeded' | 'ai_unavailable' | 'internal_error';
+  error: 'unauthorized' | 'forbidden' | 'invalid_request' | 'not_found' | 'method_not_allowed' | 'quota_exceeded' | 'ai_unavailable' | 'internal_error';
   used?: number;
   limit?: number;
 }

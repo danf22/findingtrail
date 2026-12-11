@@ -15,7 +15,13 @@ export interface FakeUser {
   mfaExempt?: boolean;
   /** Set to make signIn answer with this error. */
   signInError?: NonNullable<Err>;
+  name?: string;
+  /** Email verified (whoami can_read for @amazon.com addresses that are not members). */
+  verified?: boolean;
+  /** Not in public.members: reads only as a verified @amazon.com address. Accounts default to members. */
+  member?: boolean;
 }
+const isAmazon = (email: string) => email.toLowerCase().endsWith('@amazon.com');
 
 /** In-memory AuthClientLike for tests: valid TOTP is '123456', valid backup code is 'BACKUP-1'. */
 export function createFakeAuthClient(users: FakeUser[], opts: { restoredSession?: { twoFactorEnabled?: boolean } } = {}) {
@@ -23,7 +29,7 @@ export function createFakeAuthClient(users: FakeUser[], opts: { restoredSession?
   let current: FakeUser | null = null;
   let enrolling: FakeUser | null = null;
   const calls: string[] = [];
-  const session = (u: FakeUser) => ({ user: { twoFactorEnabled: u.mfa } });
+  const session = (u: FakeUser) => ({ user: { twoFactorEnabled: u.mfa, email: u.email } });
 
   const client: AuthClientLike = {
     auth: {
@@ -76,10 +82,40 @@ export function createFakeAuthClient(users: FakeUser[], opts: { restoredSession?
         current = null;
         pending = null;
       },
+      signUp: {
+        async email({ email, password, name }) {
+          calls.push('signUp');
+          if (users.some((x) => x.email === email)) return bad({ code: 'USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL', status: 422 });
+          const u: FakeUser = { email, password, mfa: false, name, verified: false };
+          users.push(u);
+          current = u;
+          return ok({ user: { twoFactorEnabled: false, email }, session: session(u) });
+        },
+      },
+      async resendVerificationEmail({ email }) {
+        calls.push(`resend:${email}`);
+        return ok({ status: true });
+      },
     },
     async rpc(fn) {
       calls.push(`rpc:${fn}`);
-      return { data: { is_admin: current?.admin === true, is_auditor: current?.auditor === true && current?.admin !== true, mfa_exempt: current?.mfaExempt === true && current?.admin !== true }, error: null };
+      // Mirrors public.whoami(): members read; other accounts read only as a verified @amazon.com address.
+      const u = current;
+      const amazon = !!u && isAmazon(u.email);
+      const amazonVerified = amazon && u?.verified === true;
+      const member = !!u && u.member !== false && u.verified === undefined;
+      // A restored session (no sign-in in this test) stands for an existing member account.
+      const restored = !u && opts.restoredSession !== undefined;
+      return {
+        data: {
+          is_admin: u?.admin === true,
+          is_auditor: (u?.auditor === true || amazonVerified) && u?.admin !== true,
+          can_read: restored || (!!u && (member || amazonVerified)),
+          amazon_email: amazon,
+          mfa_exempt: (u?.mfaExempt === true || amazon) && u?.admin !== true,
+        },
+        error: null,
+      };
     },
   };
   return { client, calls };

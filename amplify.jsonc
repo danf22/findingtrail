@@ -1,6 +1,8 @@
 // Backend configuration for the new Amplify (amplifygen3).
-// Pending decision (judge access): whether the demo account keeps required MFA. See src/config/auth.ts
-// and the comment above private.can_read() in migrations/20260101000100_admins_and_read_gate.sql.
+// Sign-up is open, but the platform cannot limit it to a domain: the database read gate does
+// (migrations/20260114000000_amazon_signup.sql). Only existing members and verified @amazon.com
+// addresses read data. requireEmailVerification stays false so the existing, unverified member
+// accounts keep signing in; the client emails the verification link after sign-up instead.
 {
   "name": "findingtrail",
   "deploy": {
@@ -22,7 +24,7 @@
       "appName": "FindingTrail",
       "emailAndPassword": {
         "enabled": true,
-        "disableSignUp": true,
+        "disableSignUp": false,
         "requireEmailVerification": false,
         "minPasswordLength": 12
       },

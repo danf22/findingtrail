@@ -95,10 +95,71 @@ describe('AuthGate', () => {
       expect(await screen.findByText('REAL APP')).toBeInTheDocument();
     });
   });
-  it('sign-in -> TOTP -> app, with no sign-up link', async () => {
+  describe('self sign-up for @amazon.com', () => {
+    async function fillSignUp(email: string, password = 'long-enough-password-1', confirm = password) {
+      await userEvent.type(await screen.findByLabelText('Name'), 'Judge One');
+      await userEvent.type(screen.getByLabelText('Work email'), email);
+      await userEvent.type(screen.getByLabelText('Password'), password);
+      await userEvent.type(screen.getByLabelText('Confirm password'), confirm);
+      await userEvent.click(screen.getByRole('button', { name: 'Create account' }));
+    }
+    it('creates the account, emails a link and keeps the app closed until the email is verified', async () => {
+      const fake = createFakeAuthClient(users());
+      renderGate(fake.client, '#/signup');
+      await fillSignUp('judge@amazon.com');
+      expect(await screen.findByRole('heading', { name: 'Check your inbox' })).toBeInTheDocument();
+      expect(screen.getByText('judge@amazon.com')).toBeInTheDocument();
+      expect(fake.calls).toContain('signUp');
+      expect(fake.calls).toContain('resend:judge@amazon.com');
+      expect(screen.queryByText(/APP OPEN/)).not.toBeInTheDocument();
+      // No TOTP enrollment for @amazon.com accounts.
+      expect(screen.queryByLabelText('Authentication code')).not.toBeInTheDocument();
+    });
+    it('opens the app as a read-only admin once the address is verified', async () => {
+      const list = users();
+      const fake = createFakeAuthClient(list);
+      renderGate(fake.client, '#/signup');
+      await fillSignUp('judge@amazon.com');
+      await screen.findByRole('heading', { name: 'Check your inbox' });
+      list.find((u) => u.email === 'judge@amazon.com')!.verified = true;
+      await userEvent.click(screen.getByRole('button', { name: 'I confirmed my email' }));
+      expect(await screen.findByText('APP OPEN (auditor)')).toBeInTheDocument();
+    });
+    it('refuses other domains, look-alike domains, short and mismatched passwords before calling the backend', async () => {
+      const fake = createFakeAuthClient(users());
+      renderGate(fake.client, '#/signup');
+      await fillSignUp('someone@gmail.com');
+      expect(await screen.findByText('Use your @amazon.com email address.')).toBeInTheDocument();
+      await userEvent.clear(screen.getByLabelText('Work email'));
+      await userEvent.type(screen.getByLabelText('Work email'), 'x@amazon.com.evil.io');
+      await userEvent.click(screen.getByRole('button', { name: 'Create account' }));
+      expect(await screen.findByText('Use your @amazon.com email address.')).toBeInTheDocument();
+      await userEvent.clear(screen.getByLabelText('Work email'));
+      await userEvent.type(screen.getByLabelText('Work email'), 'judge@amazon.com');
+      await userEvent.clear(screen.getByLabelText('Password'));
+      await userEvent.type(screen.getByLabelText('Password'), 'short');
+      await userEvent.click(screen.getByRole('button', { name: 'Create account' }));
+      expect(await screen.findByText('Use a password of at least 12 characters.')).toBeInTheDocument();
+      expect(fake.calls).not.toContain('signUp');
+    });
+    it('keeps an account at another domain out even when it signs in', async () => {
+      renderGate(createFakeAuthClient([{ email: 'x@gmail.com', password: 'right-password-3', mfa: false, mfaExempt: true, member: false, verified: true }]).client);
+      await signIn('x@gmail.com', 'right-password-3');
+      expect(await screen.findByRole('heading', { name: 'Access is limited' })).toBeInTheDocument();
+      expect(screen.queryByText(/APP OPEN/)).not.toBeInTheDocument();
+    });
+    it('links sign-in and sign-up both ways', async () => {
+      renderGate(createFakeAuthClient(users()).client);
+      await userEvent.click(await screen.findByRole('link', { name: /Create an account with your @amazon.com email/ }));
+      expect(await screen.findByRole('heading', { name: 'Create your account' })).toBeInTheDocument();
+      await userEvent.click(screen.getByRole('link', { name: 'Sign in' }));
+      expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
+    });
+  });
+  it('sign-in -> TOTP -> app; the only sign-up offered is the @amazon.com one', async () => {
     renderGate(createFakeAuthClient(users()).client);
     expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
-    expect(screen.queryByText(/sign up|register|create account/i)).not.toBeInTheDocument();
+    expect(screen.getAllByRole('link', { name: /create an account/i }).map((a) => a.textContent)).toEqual(['Create an account with your @amazon.com email']);
     await signIn('mfa@x.io', 'right-password-1');
     await userEvent.type(await screen.findByLabelText('Authentication code'), '123456');
     expect(screen.queryByText(/APP OPEN/)).not.toBeInTheDocument();
