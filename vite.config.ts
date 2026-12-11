@@ -15,5 +15,7 @@ export default defineConfig({
     __GITHUB_SYNC_URL__: JSON.stringify(syncUrl),
     // Function URL of the streaming chat Lambda; empty until it is deployed (the assistant is then unavailable).
     __CHAT_URL__: JSON.stringify(chatUrl),
+    // Address for trial requests from the public demo; without it the "Request a trial" button is hidden.
+    __CONTACT_EMAIL__: JSON.stringify(process.env.VITE_CONTACT_EMAIL ?? ''),
   },
 });

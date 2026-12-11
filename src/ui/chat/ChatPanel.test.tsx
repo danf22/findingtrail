@@ -344,6 +344,37 @@ describe('assistant markdown safety', () => {
   });
 });
 
+describe('assistant in the public demo', () => {
+  it('shows a blurred, inert preview behind a trial offer and never sends a message', async () => {
+    const { api, sendMessage } = fakeChat(answer('should not run'));
+    const exitDemo = vi.fn();
+    render(
+      <DataProvider source={sourceFromRows(demoRows, { chat: api })}>
+        <AppShell active="list" exitDemo={exitDemo}>
+          <p>page</p>
+        </AppShell>
+      </DataProvider>,
+    );
+    const panel = await openPanel();
+    expect(within(panel).getByRole('heading', { name: 'The AI assistant is part of a guided trial' })).toBeInTheDocument();
+    expect(within(panel).getByText('Available in a guided trial')).toBeInTheDocument();
+    expect(within(panel).queryByLabelText('Ask the assistant')).not.toBeInTheDocument();
+    expect(within(panel).queryByRole('button', { name: 'New chat' })).not.toBeInTheDocument();
+    expect(panel.querySelector('.chat-lock-preview')).toHaveAttribute('inert');
+    await userEvent.click(within(panel).getByRole('button', { name: 'Already a customer? Sign in' }));
+    expect(window.location.hash).toBe('#/signin');
+    expect(sendMessage).not.toHaveBeenCalled();
+    expect(within(panel).getByRole('button', { name: 'Close assistant' })).toBeInTheDocument();
+  });
+  it('builds a prefilled trial email only when a contact address is configured', async () => {
+    const { trialHref } = await import('./ChatPanel');
+    expect(trialHref('')).toBe('');
+    const href = trialHref('sales@example.com');
+    expect(href.startsWith('mailto:sales@example.com?subject=')).toBe(true);
+    expect(decodeURIComponent(href)).toContain('FindingTrail trial request');
+  });
+});
+
 describe('assistant in demo mode', () => {
   it('labels the answer as a sample and replies deterministically from demo data', async () => {
     const run = async () => {

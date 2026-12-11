@@ -3,7 +3,7 @@ import type { Role } from '../auth/authClient';
 import { useDataSource } from '../data/DataProvider';
 import { BrandMark } from './BrandMark';
 import { ChatPanel } from './chat/ChatPanel';
-import { adminHref, developersHref, insightsHref, listHref, metricsHref } from './router';
+import { adminHref, developersHref, insightsHref, listHref, metricsHref, navigate } from './router';
 import { ThemeToggle } from './theme/ThemeToggle';
 export function AppShell({
   active,
@@ -81,7 +81,16 @@ export function AppShell({
         </div>
       </header>
       <main>{children}</main>
-      {chat ? <ChatPanel api={chat} open={chatOpen} onClose={closeChat} /> : null}
+      {chat ? (
+        <ChatPanel
+          api={chat}
+          open={chatOpen}
+          onClose={closeChat}
+          // Public demo visitors see the assistant behind a trial offer instead of a working chat.
+          locked={exitDemo !== undefined}
+          onSignIn={exitDemo ? () => navigate('#/signin') : undefined}
+        />
+      ) : null}
       <footer>
         Comments may contain sensitive information. Known credentials are masked as [REDACTED].
       </footer>

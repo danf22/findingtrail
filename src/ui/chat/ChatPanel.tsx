@@ -93,7 +93,68 @@ const narrow = () => typeof window.matchMedia === 'function' && window.matchMedi
 let localCounter = 0;
 const localId = () => `local-${++localCounter}`;
 
-export function ChatPanel({ api, open, onClose }: { api: ChatApi; open: boolean; onClose: () => void }) {
+/** Contact for trial requests, inlined at build time (`VITE_CONTACT_EMAIL`). Empty when not configured. */
+declare const __CONTACT_EMAIL__: string;
+export const CONTACT_EMAIL = typeof __CONTACT_EMAIL__ === 'string' ? __CONTACT_EMAIL__ : '';
+export const trialHref = (email = CONTACT_EMAIL) =>
+  email
+    ? `mailto:${email}?subject=${encodeURIComponent('FindingTrail trial request')}&body=${encodeURIComponent(
+        'Hi, I explored the FindingTrail demo and would like a trial of the AI assistant.\n\nCompany:\nRole:\nScanners we use:\n',
+      )}`
+    : '';
+
+/** What the public demo shows instead of a working assistant: a blurred preview behind a trial offer. */
+function LockedAssistant({ onSignIn }: { onSignIn?: () => void }) {
+  const href = trialHref();
+  return (
+    <div className="chat-lock">
+      <div className="chat-lock-preview" aria-hidden="true" inert>
+        <div className="chat-usage"><span>3/30 today</span></div>
+        <div className="chat-body">
+          <ol className="chat-messages">
+            <li className="chat-message chat-user"><div className="chat-bubble">Which repositories carry the most open risk?</div></li>
+            <li className="chat-message chat-assistant">
+              <div className="chat-bubble">
+                <p><strong>payments-api</strong> carries the most open risk: 18 unresolved findings, including <strong>6 critical</strong>, and 4 remain open on merged pull requests.</p>
+                <table className="chat-lock-table">
+                  <tbody>
+                    <tr><td>payments-api</td><td>18</td></tr>
+                    <tr><td>web-portal</td><td>12</td></tr>
+                    <tr><td>mobile-app</td><td>9</td></tr>
+                    <tr><td>infra-terraform</td><td>7</td></tr>
+                  </tbody>
+                </table>
+                <p>Start with the critical findings on merged pull requests.</p>
+              </div>
+            </li>
+            <li className="chat-message chat-user"><div className="chat-bubble">Create a dashboard for response times</div></li>
+          </ol>
+        </div>
+        <div className="chat-form"><div className="chat-composer"><span className="chat-lock-input">Ask about findings, tools or developers</span></div></div>
+      </div>
+      <div className="chat-lock-card" role="region" aria-labelledby="chat-lock-title">
+        <span className="chat-lock-icon" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="4" y="10" width="16" height="11" rx="2.5" /><path d="M8 10V7a4 4 0 0 1 8 0v3" /></svg>
+        </span>
+        <h3 id="chat-lock-title">The AI assistant is part of a guided trial</h3>
+        <p>Ask questions about your findings in plain English, get answers with tables and links, and turn them into dashboards. It runs on Amazon Bedrock behind a guardrail, over your own data.</p>
+        <ul>
+          <li>Answers grounded in your scanners and repositories</li>
+          <li>Dashboards drafted from a question</li>
+          <li>Reads only what each user is allowed to see</li>
+        </ul>
+        {href ? <a className="btn-primary chat-lock-cta" href={href}>Request a trial</a> : null}
+        {onSignIn ? (
+          <button type="button" className="chat-lock-secondary" onClick={onSignIn}>
+            Already a customer? Sign in
+          </button>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+export function ChatPanel({ api, open, onClose, locked = false, onSignIn }: { api: ChatApi; open: boolean; onClose: () => void; locked?: boolean; onSignIn?: () => void }) {
   const [messages, setMessages] = useState<UiMessage[]>([]);
   const [conversationId, setConversationId] = useState<string | undefined>(undefined);
   const [conversations, setConversations] = useState<ChatConversation[]>([]);
@@ -312,17 +373,23 @@ export function ChatPanel({ api, open, onClose }: { api: ChatApi; open: boolean;
         <span className="chat-avatar chat-avatar-lg" aria-hidden="true"><SparkIcon size={18} /></span>
         <div className="chat-title">
           <h2>Assistant</h2>
-          <p className="chat-subtitle">{api.sample ? 'Sample mode · no model call' : 'Powered by Amazon Bedrock'}</p>
+          <p className="chat-subtitle">{locked ? 'Available in a guided trial' : api.sample ? 'Sample mode · no model call' : 'Powered by Amazon Bedrock'}</p>
         </div>
         <span className="chat-protected" title="Bedrock Guardrails check every question and answer">
           <ShieldIcon size={12} /> Protected
         </span>
         <div className="chat-header-actions">
-          <button type="button" className="chat-icon-btn" onClick={newChat} disabled={busy} aria-label="New chat" title="New chat"><PlusIcon /></button>
-          <button type="button" className="chat-icon-btn" aria-pressed={view === 'history'} aria-label="History" title="History" onClick={() => setView(view === 'history' ? 'chat' : 'history')}><HistoryIcon /></button>
+          {locked ? null : (
+            <>
+              <button type="button" className="chat-icon-btn" onClick={newChat} disabled={busy} aria-label="New chat" title="New chat"><PlusIcon /></button>
+              <button type="button" className="chat-icon-btn" aria-pressed={view === 'history'} aria-label="History" title="History" onClick={() => setView(view === 'history' ? 'chat' : 'history')}><HistoryIcon /></button>
+            </>
+          )}
           <button type="button" className="chat-icon-btn" onClick={onClose} aria-label="Close assistant" title="Close"><CloseIcon /></button>
         </div>
       </header>
+      {locked ? <LockedAssistant onSignIn={onSignIn} /> : (
+      <>
       <div className="chat-usage" data-testid="chat-usage" data-exhausted={exhausted ? 'true' : undefined}>
         <svg className="chat-ring" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
           <circle className="chat-ring-track" cx="12" cy="12" r="9" />
@@ -504,6 +571,8 @@ export function ChatPanel({ api, open, onClose }: { api: ChatApi; open: boolean;
         </div>
         <p className="chat-hint" aria-hidden="true">Enter to send · Shift+Enter for a new line</p>
       </form>
+      </>
+      )}
     </aside>
   );
 }
