@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { BrandMark } from '../BrandMark';
 import { ClipboardIcon, ClockIcon, LayersIcon, PlugIcon, ShieldIcon, SparkIcon, TrendIcon, WandIcon } from '../icons';
+import { CONTACT_EMAIL } from '../../config/contact';
 import { ThemeToggle } from '../theme/ThemeToggle';
 
 export const SIGN_IN_HASH = '#/signin';
+export const LINKEDIN_URL = 'https://www.linkedin.com/in/daniel-morales-yusty/';
 const SCANNERS = ['Aikido', 'Snyk', 'Wiz Code', 'SonarQube Cloud', 'Dependabot'] as const;
 const SCANNER_CLASS: Record<(typeof SCANNERS)[number], string> = {
   Aikido: 'aikido',
@@ -405,6 +407,14 @@ export function Landing({ onSignIn, onDemo }: { onSignIn: () => void; onDemo: ()
       <footer className="landing-footer">
         <span className="landing-brand"><BrandMark size={20} /> FindingTrail</span>
         <span>Built on AWS Amplify Gen 3 and Amazon Bedrock.</span>
+        <nav className="landing-footer-links" aria-label="Contact">
+          <span>Created by Daniel Morales</span>
+          <a href={LINKEDIN_URL} target="_blank" rel="noopener noreferrer">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M4.98 3.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5ZM3 9.75h4v11H3v-11Zm7 0h3.8v1.5h.05c.53-1 1.83-2.05 3.77-2.05 4.03 0 4.78 2.65 4.78 6.1v5.45h-4v-4.83c0-1.15-.02-2.63-1.6-2.63-1.6 0-1.85 1.25-1.85 2.55v4.91h-4v-11Z" /></svg>
+            LinkedIn
+          </a>
+          {CONTACT_EMAIL ? <a href={`mailto:${CONTACT_EMAIL}`}>Contact</a> : null}
+        </nav>
       </footer>
     </div>
   );

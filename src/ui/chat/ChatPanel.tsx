@@ -5,6 +5,7 @@ import type { ChatApi, ChatConversation } from '../../data/types';
 import { AlertIcon, CheckIcon, ClipboardIcon, ClockIcon, CloseIcon, CopyIcon, FolderIcon, HistoryIcon, InfoIcon, LayersIcon, PlugIcon, PlusIcon, RadarIcon, SendIcon, ShieldIcon, SparkIcon, StopIcon, TrashIcon, TrendIcon, WandIcon } from '../icons';
 import { ChatMarkdown } from './ChatMarkdown';
 import { DashboardPreview } from './DashboardPreview';
+import { trialHref } from '../../config/contact';
 
 /** Sent by the "Create a dashboard from this" chip under a data answer. */
 export const DASHBOARD_FROM_ANSWER = 'Create a dashboard from your last answer, with widgets for the figures it showed.';
@@ -93,15 +94,7 @@ const narrow = () => typeof window.matchMedia === 'function' && window.matchMedi
 let localCounter = 0;
 const localId = () => `local-${++localCounter}`;
 
-/** Contact for trial requests, inlined at build time (`VITE_CONTACT_EMAIL`). Empty when not configured. */
-declare const __CONTACT_EMAIL__: string;
-export const CONTACT_EMAIL = typeof __CONTACT_EMAIL__ === 'string' ? __CONTACT_EMAIL__ : '';
-export const trialHref = (email = CONTACT_EMAIL) =>
-  email
-    ? `mailto:${email}?subject=${encodeURIComponent('FindingTrail trial request')}&body=${encodeURIComponent(
-        'Hi, I explored the FindingTrail demo and would like a trial of the AI assistant.\n\nCompany:\nRole:\nScanners we use:\n',
-      )}`
-    : '';
+export { CONTACT_EMAIL, trialHref } from '../../config/contact';
 
 /** What the public demo shows instead of a working assistant: a blurred preview behind a trial offer. */
 function LockedAssistant({ onSignIn }: { onSignIn?: () => void }) {
