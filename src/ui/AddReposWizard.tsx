@@ -9,6 +9,8 @@ interface LineResult {
   ok: boolean;
   text: string;
 }
+/** Classify runs are capped per call; this many calls clear a few hundred new replies. */
+export const MAX_CLASSIFY_PASSES = 5;
 const message = (e: unknown) => (e instanceof Error ? e.message : 'Something went wrong. Try again.');
 const repoCount = (n: number) => `${n} ${n === 1 ? 'repository' : 'repositories'}`;
 /** Repositories of the installation the admin can still add: accessible and not tracked yet. */
@@ -33,6 +35,8 @@ export function AddReposWizard({ api, repos, onChanged, onClose }: { api: AdminA
   const [lines, setLines] = useState<LineResult[]>([]);
   const [added, setAdded] = useState<string[]>([]);
   const [remaining, setRemaining] = useState<string[]>([]);
+  const [progress, setProgress] = useState<string | null>(null);
+  const [analyzed, setAnalyzed] = useState<string | null>(null);
 
   const candidates = addableRepos(repos).filter((r) => r.fullName.toLowerCase().includes(filter.trim().toLowerCase()));
   const stepNo = { source: 1, pick: 2, import: 3, done: 3 }[step];
@@ -94,6 +98,30 @@ export function AddReposWizard({ api, repos, onChanged, onClose }: { api: AdminA
         setStep('done');
       }
     });
+  /** Classifies the new replies (several capped passes if needed), then generates a fresh analysis. */
+  const analyze = () =>
+    run(async () => {
+      setAnalyzed(null);
+      let classified = 0;
+      let left = 0;
+      try {
+        for (let pass = 1; pass <= MAX_CLASSIFY_PASSES; pass++) {
+          setProgress(`Classifying replies${pass > 1 ? ` (pass ${pass})` : ''}…`);
+          const r = await api.classifyReplies();
+          classified += r.classified;
+          left = r.remaining;
+          if (r.status !== 'partial' || r.remaining === 0 || r.classified === 0) break;
+        }
+        setProgress('Generating the analysis…');
+        await api.generateInsights({});
+      } finally {
+        setProgress(null);
+        onChanged();
+      }
+      setAnalyzed(
+        `Classified ${classified} ${classified === 1 ? 'reply' : 'replies'} and generated a new analysis.${left ? ` ${left} replies are still waiting; press Classify and analyze again.` : ''}`,
+      );
+    });
   const restart = () => {
     setStep('source');
     setPicked(new Set());
@@ -102,6 +130,7 @@ export function AddReposWizard({ api, repos, onChanged, onClose }: { api: AdminA
     setRemaining([]);
     setNote(null);
     setError(null);
+    setAnalyzed(null);
   };
 
   return (
@@ -217,9 +246,12 @@ export function AddReposWizard({ api, repos, onChanged, onClose }: { api: AdminA
       {step === 'done' ? (
         <div className="wizard-body">
           <p role="status" className="status-ok">Imported {repoCount(added.length)}: {added.join(', ')}.</p>
-          <p className="panel-note">To include them in the AI report, classify replies and generate a new analysis in the AI analysis section or in Insights.</p>
+          <p className="panel-note">To include them in the AI report, classify the new developer replies and generate a new analysis. This calls the AI model and takes a minute or two.</p>
+          {progress ? <p role="status" aria-live="polite">{progress}</p> : null}
+          {analyzed ? <p role="status" className="status-ok">{analyzed}</p> : null}
           <div className="setup-actions">
-            <button type="button" onClick={restart}>Add more</button>
+            <button type="button" className="btn-primary" onClick={() => void analyze()} disabled={busy}>{busy ? 'Working…' : 'Classify and analyze'}</button>
+            <button type="button" onClick={restart} disabled={busy}>Add more</button>
             <a href={insightsHref()} className="btn-link">Open Insights</a>
             <button type="button" className="btn-link" onClick={onClose}>Close</button>
           </div>

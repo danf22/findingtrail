@@ -49,6 +49,13 @@ describe('applyFilters', () => {
     expect(applyFilters([passed], { findingsOnly: true })).toHaveLength(0);
     expect(applyFilters([passed], {})).toHaveLength(1);
   });
+  it('unclassified keeps threads with a developer reply and no label', () => {
+    const base = rows[0];
+    const replied: ThreadRow = { ...base, thread: { ...base.thread, firstDevReplyAt: '2026-01-02T00:00:00Z' }, classification: null };
+    const labelled: ThreadRow = { ...replied, classification: { label: 'fixed', confidence: 1, source: 'ai', modelId: 'm', classifiedAt: null, correctedBy: null, correctedAt: null } };
+    const silent: ThreadRow = { ...base, thread: { ...base.thread, firstDevReplyAt: null }, classification: null };
+    expect(applyFilters([replied, labelled, silent], { unclassified: true })).toEqual([replied]);
+  });
   it('resolution filters exclude conversation threads', () => {
     const conv: ThreadRow = { ...rows[0], thread: { ...rows[0].thread, id: 'x#1:conversation', kind: 'conversation', resolved: false } };
     const all = [...rows, conv];

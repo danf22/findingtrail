@@ -18,15 +18,34 @@ interface SetupInput {
   status: GithubStatus;
   repos: RepoSetting[];
   runs: InsightsRun[];
+  /** Developer replies with no classification yet, not counting ones the guardrail refused in the last run. */
+  unclassified?: number;
 }
 /** Repositories the backfill reads: GitHub repos that are included and still accessible. */
 export const syncableRepos = (repos: RepoSetting[]) => repos.filter((r) => r.source === 'github' && r.included && r.accessState === 'ok');
-const ran = (runs: InsightsRun[], kind: InsightsRun['kind']) => runs.some((r) => r.kind === kind && (r.status === 'succeeded' || r.status === 'partial'));
+const okRuns = (runs: InsightsRun[], kind: InsightsRun['kind']) => runs.filter((r) => r.kind === kind && (r.status === 'succeeded' || r.status === 'partial'));
+const latest = (runs: InsightsRun[]) => runs.reduce<string | null>((m, r) => (m === null || r.createdAt > m ? r.createdAt : m), null);
+/** Thread ids the guardrail refused in the most recent classify run: they stay unclassified on purpose. */
+export function refusedInLastClassify(runs: InsightsRun[]): Set<string> {
+  const last = [...runs].filter((r) => r.kind === 'classify').sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+  const blocked = last?.stats?.blocked;
+  return new Set(Array.isArray(blocked) ? blocked.map((b) => (b as { thread?: unknown }).thread).filter((t): t is string => typeof t === 'string') : []);
+}
+/** How many unclassified replies are left after dropping the ones the guardrail refused. */
+export const pendingReplies = (unclassifiedIds: readonly string[], runs: InsightsRun[]) => {
+  const refused = refusedInLastClassify(runs);
+  return unclassifiedIds.filter((id) => !refused.has(id)).length;
+};
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const repoCount = (n: number) => plural(n, 'repository', 'repositories');
 
 /** The setup steps in order, with their state derived from what is already stored. */
-export function setupSteps({ status, repos, runs }: SetupInput): SetupStep[] {
+export function setupSteps({ status, repos, runs, unclassified = 0 }: SetupInput): SetupStep[] {
+  const classifyRuns = okRuns(runs, 'classify');
+  const lastClassify = latest(classifyRuns);
+  // The analysis is current when it ran after the last classification.
+  const insightsCurrent = okRuns(runs, 'insights').some((r) => lastClassify === null || r.createdAt > lastClassify);
+  const replies = (n: number) => `${n} ${n === 1 ? 'reply' : 'replies'}`;
   const included = syncableRepos(repos);
   const synced = included.filter((r) => r.syncState === 'done').length;
   const failed = included.filter((r) => r.syncState === 'error').length;
@@ -60,14 +79,20 @@ export function setupSteps({ status, repos, runs }: SetupInput): SetupStep[] {
     {
       id: 'classify',
       title: 'Classify replies',
-      done: ran(runs, 'classify'),
-      detail: 'The AI labels each developer reply: fixed, false positive, risk accepted, question or other.',
+      done: classifyRuns.length > 0 && unclassified === 0,
+      detail:
+        classifyRuns.length > 0 && unclassified > 0
+          ? `${replies(unclassified)} from new pull requests or repositories are not classified yet.`
+          : 'The AI labels each developer reply: fixed, false positive, risk accepted, question or other.',
     },
     {
       id: 'insights',
       title: 'Generate analysis',
-      done: ran(runs, 'insights'),
-      detail: 'The AI rates each scanner and suggests what to tune. The report appears in Insights.',
+      done: insightsCurrent && unclassified === 0,
+      detail:
+        okRuns(runs, 'insights').length > 0 && !insightsCurrent
+          ? 'Replies were classified after the last analysis: generate a new one to include them.'
+          : 'The AI rates each scanner and suggests what to tune. The report appears in Insights.',
     },
   ];
 }
@@ -84,6 +109,7 @@ export function SetupGuide({
   api,
   repos,
   listRuns,
+  listUnclassified = async () => [],
   version,
   onChanged,
   readOnly,
@@ -92,15 +118,17 @@ export function SetupGuide({
   api: AdminApi;
   repos: RepoSetting[] | null;
   listRuns: () => Promise<InsightsRun[]>;
+  /** Ids of threads with a developer reply and no classification. */
+  listUnclassified?: () => Promise<string[]>;
   version: number;
   onChanged: () => void;
   readOnly: boolean;
   /** Opens the guided "Add repositories" flow. */
   onAddRepos?: () => void;
 }) {
-  const loaded = useAsync(() => Promise.all([api.getGithubStatus(), listRuns()]), `setup:${version}`);
+  const loaded = useAsync(() => Promise.all([api.getGithubStatus(), listRuns(), listUnclassified()]), `setup:${version}`);
   // Keep the last answer while a reload runs, so the card does not flash after every action.
-  const [data, setData] = useState<[GithubStatus, InsightsRun[]] | null>(null);
+  const [data, setData] = useState<[GithubStatus, InsightsRun[], string[]] | null>(null);
   useEffect(() => {
     if (loaded.state.status === 'ready') setData(loaded.state.data);
   }, [loaded.state]);
@@ -108,8 +136,8 @@ export function SetupGuide({
   const [notice, setNotice] = useState<Notice>(null);
   const [publicInput, setPublicInput] = useState('');
   if (!data || !repos) return null;
-  const [status, runs] = data;
-  const steps = setupSteps({ status, repos, runs });
+  const [status, runs, unclassifiedIds] = data;
+  const steps = setupSteps({ status, repos, runs, unclassified: pendingReplies(unclassifiedIds, runs) });
   const doneCount = steps.filter((s) => s.done).length;
   const current = steps.find((s) => !s.done) ?? null;
 

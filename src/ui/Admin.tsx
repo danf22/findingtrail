@@ -49,7 +49,14 @@ export function Admin({ role }: { role?: Role }) {
   const source = useDataSource();
   if (role !== 'admin' && role !== 'auditor') return <p role="alert">Admins only.</p>;
   if (!source.admin) return <p role="status">Admin tools are not available for this data source.</p>;
-  return <AdminPanel api={source.admin} readOnly={role === 'auditor'} listRuns={() => source.listInsightsRuns()} />;
+  return (
+    <AdminPanel
+      api={source.admin}
+      readOnly={role === 'auditor'}
+      listRuns={() => source.listInsightsRuns()}
+      listUnclassified={async () => (await source.listAllThreadRows({ unclassified: true })).map((r) => r.thread.id)}
+    />
+  );
 }
 
 function Section({ title, children, id }: { title: string; children: ReactNode; id?: string }) {
@@ -61,7 +68,17 @@ function Section({ title, children, id }: { title: string; children: ReactNode; 
   );
 }
 
-function AdminPanel({ api, readOnly, listRuns }: { api: AdminApi; readOnly: boolean; listRuns: () => Promise<InsightsRun[]> }) {
+function AdminPanel({
+  api,
+  readOnly,
+  listRuns,
+  listUnclassified,
+}: {
+  api: AdminApi;
+  readOnly: boolean;
+  listRuns: () => Promise<InsightsRun[]>;
+  listUnclassified: () => Promise<string[]>;
+}) {
   const [version, setVersion] = useState(0);
   const reload = () => setVersion((v) => v + 1);
   const repos = useAsync(() => api.listRepoSettings(), `repos:${version}`);
@@ -83,6 +100,7 @@ function AdminPanel({ api, readOnly, listRuns }: { api: AdminApi; readOnly: bool
         api={api}
         repos={repos.state.status === 'ready' ? repos.state.data : null}
         listRuns={listRuns}
+        listUnclassified={listUnclassified}
         version={version}
         onChanged={reload}
         readOnly={readOnly}

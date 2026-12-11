@@ -21,6 +21,8 @@ function fakeApi(over: Partial<AdminApi> = {}): AdminApi {
       return r.replace('https://github.com/', '');
     }),
     startBackfill: vi.fn(async () => ({ status: 'ok' as const, remaining: [] })),
+    classifyReplies: vi.fn(async () => ({ status: 'ok' as const, classified: 3, remaining: 0 })),
+    generateInsights: vi.fn(async () => ({ status: 'succeeded' as const })),
     ...over,
   } as unknown as AdminApi;
 }
@@ -53,7 +55,36 @@ describe('AddReposWizard', () => {
     expect(api.setRepoIncluded).toHaveBeenCalledWith('acme/web', true);
     await userEvent.click(await within(w).findByRole('button', { name: 'Import history' }));
     expect(api.startBackfill).toHaveBeenCalledWith(['acme/web']);
-    expect(await within(w).findByRole('status')).toHaveTextContent('Imported 1 repository: acme/web.');
+    expect(await within(w).findByText('Imported 1 repository: acme/web.')).toBeInTheDocument();
+  });
+
+  it('classifies the new replies in several passes, then generates the analysis', async () => {
+    const classifyReplies = vi
+      .fn()
+      .mockResolvedValueOnce({ status: 'partial', classified: 50, remaining: 9 })
+      .mockResolvedValueOnce({ status: 'ok', classified: 9, remaining: 0 });
+    const api = fakeApi({ classifyReplies });
+    const w = renderWizard(api);
+    await userEvent.click(within(w).getByRole('button', { name: 'Next' }));
+    await userEvent.click(within(w).getByRole('checkbox', { name: 'acme/web' }));
+    await userEvent.click(within(w).getByRole('button', { name: 'Add 1 repository' }));
+    await userEvent.click(await within(w).findByRole('button', { name: 'Import history' }));
+    await userEvent.click(await within(w).findByRole('button', { name: 'Classify and analyze' }));
+    expect(await within(w).findByText('Classified 59 replies and generated a new analysis.')).toBeInTheDocument();
+    expect(classifyReplies).toHaveBeenCalledTimes(2);
+    expect(api.generateInsights).toHaveBeenCalledWith({});
+  });
+
+  it('reports a failed classification and does not generate the analysis', async () => {
+    const api = fakeApi({ classifyReplies: vi.fn(async () => { throw new Error('Model access denied.'); }) });
+    const w = renderWizard(api);
+    await userEvent.click(within(w).getByRole('button', { name: 'Next' }));
+    await userEvent.click(within(w).getByRole('checkbox', { name: 'acme/web' }));
+    await userEvent.click(within(w).getByRole('button', { name: 'Add 1 repository' }));
+    await userEvent.click(await within(w).findByRole('button', { name: 'Import history' }));
+    await userEvent.click(await within(w).findByRole('button', { name: 'Classify and analyze' }));
+    expect(await within(w).findByRole('alert')).toHaveTextContent('Model access denied.');
+    expect(api.generateInsights).not.toHaveBeenCalled();
   });
 
   it('adds several public repositories, reports each line and keeps the failed ones to fix', async () => {
@@ -86,7 +117,7 @@ describe('AddReposWizard', () => {
     expect(await within(w).findByText(/Paused with 1 repository left/)).toBeInTheDocument();
     await userEvent.click(within(w).getByRole('button', { name: 'Continue import' }));
     await waitFor(() => expect(startBackfill).toHaveBeenLastCalledWith(['acme/api']));
-    expect(await within(w).findByRole('status')).toHaveTextContent('Imported 2 repositories');
+    expect(await within(w).findByText(/Imported 2 repositories/)).toBeInTheDocument();
   });
 
   it('shows an error and stays on the step', async () => {

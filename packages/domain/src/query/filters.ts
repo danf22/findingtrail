@@ -37,6 +37,7 @@ export function matchesFilters(row: ThreadRow, f: ThreadFilters): boolean {
     if (flagged !== f.mergedWithOpenFinding) return false;
   }
   if (f.classification !== undefined && row.classification?.label !== f.classification) return false;
+  if (f.unclassified && (!row.thread.firstDevReplyAt || row.classification)) return false;
   if (f.pr !== undefined && t.prNumber !== f.pr) return false;
   if (f.text && !searchText(row, f.text)) return false;
   return true;

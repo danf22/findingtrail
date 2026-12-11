@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import '../test/setup';
 import type { InsightsRun } from '@findingtrail/domain';
 import type { AdminApi, GithubStatus, RepoSetting } from '../data/types';
-import { SetupGuide, setupSteps } from './SetupGuide';
+import { pendingReplies, SetupGuide, setupSteps } from './SetupGuide';
 
 const repo = (over: Partial<RepoSetting> = {}): RepoSetting => ({
   fullName: 'acme/api', source: 'github', external: false, archived: false, included: true, accessState: 'ok',
@@ -14,7 +14,7 @@ const repo = (over: Partial<RepoSetting> = {}): RepoSetting => ({
 const connected: GithubStatus = { configured: true, connected: true, installations: [{ installationId: 1, account: 'acme', repositorySelection: 'all', suspended: false }] };
 const notConnected: GithubStatus = { configured: true, connected: false, installations: [] };
 const aiRun = (kind: InsightsRun['kind'], status: InsightsRun['status'] = 'succeeded'): InsightsRun => ({
-  id: kind, kind, trigger: 'manual', modelId: 'm', status, createdAt: '2026-01-01T00:00:00Z', finishedAt: null,
+  id: kind, kind, trigger: 'manual', modelId: 'm', status, createdAt: kind === 'insights' ? '2026-01-01T01:00:00Z' : '2026-01-01T00:00:00Z', finishedAt: null,
   inputTokens: null, outputTokens: null, latencyMs: null, errorCode: null, filters: {}, report: null, stats: {},
 });
 const doneIds = (s: ReturnType<typeof setupSteps>) => s.filter((x) => x.done).map((x) => x.id);
@@ -28,6 +28,22 @@ describe('setupSteps', () => {
     const steps = setupSteps({ status: connected, repos, runs: [] });
     expect(doneIds(steps)).toEqual(['connect', 'repos']);
     expect(steps.find((s) => s.id === 'backfill')!.detail).toMatch(/1 of 2 repositories imported, 1 with errors/);
+  });
+  it('reopens Classify replies when new replies are unclassified, and asks for a new analysis after it', () => {
+    const repos = [repo({ syncState: 'done' })];
+    const classify = { ...aiRun('classify'), createdAt: '2026-01-02T00:00:00Z' };
+    const oldInsights = { ...aiRun('insights'), createdAt: '2026-01-01T00:00:00Z' };
+    const pending = setupSteps({ status: connected, repos, runs: [classify, oldInsights], unclassified: 59 });
+    expect(doneIds(pending)).toEqual(['connect', 'repos', 'backfill']);
+    expect(pending.find((s) => s.id === 'classify')!.detail).toMatch(/59 replies from new pull requests or repositories are not classified yet/);
+    const stale = setupSteps({ status: connected, repos, runs: [classify, oldInsights], unclassified: 0 });
+    expect(doneIds(stale)).toEqual(['connect', 'repos', 'backfill', 'classify']);
+    expect(stale.find((s) => s.id === 'insights')!.detail).toMatch(/generate a new one/);
+  });
+  it('does not count replies the guardrail refused in the last classify run', () => {
+    const last = { ...aiRun('classify'), createdAt: '2026-01-02T00:00:00Z', stats: { blocked: [{ thread: 't-refused', policies: ['prompt_attack'] }] } };
+    const older = { ...aiRun('classify'), createdAt: '2026-01-01T00:00:00Z', stats: { blocked: [{ thread: 't-old' }] } };
+    expect(pendingReplies(['t-refused', 't-old', 't-new'], [older, last])).toBe(2);
   });
   it('marks the AI steps done after a successful or partial run, not a failed one', () => {
     const repos = [repo({ syncState: 'done' })];

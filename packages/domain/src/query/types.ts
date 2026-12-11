@@ -76,6 +76,8 @@ export interface ThreadFilters {
   findingsOnly?: boolean;
   /** Reply classification label (AI or admin). */
   classification?: ReplyLabel;
+  /** Threads with a developer reply that has no classification yet (setup guide counts). Not in URLs. */
+  unclassified?: boolean;
   /** PR number (together with repo). */
   pr?: number;
 }
