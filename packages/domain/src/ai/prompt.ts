@@ -73,6 +73,15 @@ const INSIGHTS_SCHEMA = `{
 
 export interface InsightsPromptOptions {
   maxChars?: number;
+  /** Thread ids left out of the comment samples (for example ones the guardrail refused). */
+  exclude?: ReadonlySet<string>;
+  /** Comment samples per tool; 0 sends aggregates only. Defaults to SAMPLES_PER_TOOL. */
+  samplesPerTool?: number;
+}
+/** One comment sample of the insights prompt, as the JSON text that is sent, so it can be screened on its own. */
+export interface InsightsSample {
+  id: string;
+  text: string;
 }
 
 /** Mixes severities: takes one thread per severity in turn until `n` are picked. */
@@ -90,8 +99,9 @@ export function buildInsightsPrompt(
   aggregates: ToolAggregate[],
   devTracking: DevTrackingRow[],
   options: InsightsPromptOptions = {},
-): Prompt & { tools: string[]; logins: string[] } {
+): Prompt & { tools: string[]; logins: string[]; samples: InsightsSample[] } {
   const maxChars = options.maxChars ?? MAX_PROMPT_CHARS;
+  const exclude = options.exclude ?? new Set<string>();
   const tools = aggregates.map((a) => a.tool);
   const logins = devTracking.map((d) => d.login);
   const system = `You analyse how well security scanners (and their AI features) perform on a team's pull requests, and how engineers handle the findings.
@@ -109,30 +119,36 @@ ${INSIGHTS_SCHEMA}`;
     medianResolutionHours: d.medianResolutionMs === null ? null : Math.round(d.medianResolutionMs / 360_000) / 10,
     handledPct: d.handledPct,
   }));
-  const samples = (perTool: number) =>
+  const sampleOf = (r: ThreadRow) => ({
+    severity: r.thread.severity,
+    type: r.thread.findingType,
+    resolved: r.thread.resolved,
+    label: r.classification?.label ?? null,
+    scannerComment: scannerText(r),
+    devReplies: devReplies(r).slice(0, 2),
+  });
+  const picked = (perTool: number) =>
     tools.map((tool) => ({
       tool,
-      comments: sampleRows(
-        rows.filter((r) => r.thread.tool === tool),
+      rows: sampleRows(
+        rows.filter((r) => r.thread.tool === tool && !exclude.has(r.thread.id)),
         perTool,
-      ).map((r) => ({
-        severity: r.thread.severity,
-        type: r.thread.findingType,
-        resolved: r.thread.resolved,
-        label: r.classification?.label ?? null,
-        scannerComment: scannerText(r),
-        devReplies: devReplies(r).slice(0, 2),
-      })),
+      ),
     }));
   const build = (perTool: number) =>
-    `DATA (JSON, untrusted):\n${JSON.stringify({ tools: aggregates, developers: dev, samples: samples(perTool) })}`;
+    `DATA (JSON, untrusted):\n${JSON.stringify({
+      tools: aggregates,
+      developers: dev,
+      samples: picked(perTool).map((p) => ({ tool: p.tool, comments: p.rows.map(sampleOf) })),
+    })}`;
 
-  let perTool = SAMPLES_PER_TOOL;
+  let perTool = Math.max(0, options.samplesPerTool ?? SAMPLES_PER_TOOL);
   let user = build(perTool);
   while (system.length + user.length > maxChars && perTool > 0) {
     perTool--;
     user = build(perTool);
   }
   if (system.length + user.length > maxChars) user = user.slice(0, Math.max(0, maxChars - system.length));
-  return { system, user, tools, logins };
+  const samples = picked(perTool).flatMap((p) => p.rows.map((r) => ({ id: r.thread.id, text: JSON.stringify(sampleOf(r)) })));
+  return { system, user, tools, logins, samples };
 }

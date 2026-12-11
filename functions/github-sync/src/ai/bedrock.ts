@@ -43,6 +43,11 @@ export interface InvokeResult {
 }
 export interface BedrockInvoker {
   invokeModel(input: InvokeInput): Promise<InvokeResult>;
+  /**
+   * Checks untrusted text against the guardrail as model input, without calling the model (ApplyGuardrail).
+   * Returns the policies when it would be blocked, or null when it passes. Absent when no applier is wired.
+   */
+  checkInput?(text: string): Promise<GuardrailPolicy[] | null>;
 }
 /** Subset of the Converse request that this module builds. */
 export interface ConverseRequest {
@@ -64,6 +69,8 @@ export interface InvokerOptions {
   guardrail: GuardrailRef;
   /** Policy names for a blocked input (one extra check on the same text). Failures fall back to 'unknown'. */
   lookupPolicies?(text: string): Promise<GuardrailPolicy[]>;
+  /** Input check without a model call; exposed as `checkInput`. */
+  checkInput?(text: string): Promise<GuardrailPolicy[] | null>;
   send(request: ConverseRequest): Promise<ConverseResponse>;
   sleep?(ms: number): Promise<void>;
   random?(): number;
@@ -107,6 +114,7 @@ export function createBedrockInvoker(opts: InvokerOptions): BedrockInvoker {
     }
   };
   return {
+    ...(opts.checkInput ? { checkInput: opts.checkInput } : {}),
     async invokeModel({ modelId, system, instructions, user, maxTokens, reasoningEffort }) {
       const request: ConverseRequest = {
         modelId,
@@ -162,6 +170,10 @@ export function defaultBedrock(): BedrockInvoker | undefined {
     lookupPolicies: async (text) => {
       const v = await applier.apply(text);
       return v.action === 'blocked' ? v.policies : [];
+    },
+    checkInput: async (text) => {
+      const v = await applier.apply(text);
+      return v.action === 'blocked' ? (v.policies.length > 0 ? v.policies : ['unknown']) : null;
     },
     send: async (request) => {
       client ??= import('@aws-sdk/client-bedrock-runtime').then(({ BedrockRuntimeClient, ConverseCommand }) => {

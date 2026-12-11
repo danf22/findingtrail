@@ -77,9 +77,17 @@ function BlockedNotes({ run, guardrail }: { run: InsightsRun; guardrail: Guardra
     ...(guardrail && guardrail.masked > 0 ? [`${guardrail.masked} answer${guardrail.masked === 1 ? ' was' : 's were'} masked`] : []),
     ...(guardrail && guardrail.toolResultsWithheld > 0 ? [`${guardrail.toolResultsWithheld} tool result${guardrail.toolResultsWithheld === 1 ? ' was' : 's were'} withheld`] : []),
   ];
+  const isClassify = run.kind === 'classify';
+  const leftOut = run.stats.samplesLeftOut;
+  const summary =
+    blocked === 0
+      ? 'Guardrail details'
+      : isClassify
+        ? `Why ${blocked === 1 ? 'was 1 thread' : `were ${blocked} threads`} blocked?`
+        : 'Why did the guardrail step in?';
   return (
     <details className="run-notes">
-      <summary>{blocked > 0 ? `Why ${blocked === 1 ? 'was 1 thread' : `were ${blocked} threads`} blocked?` : 'Guardrail details'}</summary>
+      <summary>{summary}</summary>
       <div className="run-notes-body">
         {policies.length > 0 ? (
           <ul className="run-reasons">
@@ -97,9 +105,20 @@ function BlockedNotes({ run, guardrail }: { run: InsightsRun; guardrail: Guardra
           </ul>
         ) : null}
         {extra.length > 0 ? <p className="panel-note">{extra.join('; ')}.</p> : null}
+        {!isClassify && run.kind === 'insights' ? (
+          <p className="panel-note">
+            {leftOut === 'refused'
+              ? `The report was written without the ${threads.length === 1 ? 'comment sample' : `${threads.length} comment samples`} the guardrail refused; every number still counts all findings.`
+              : leftOut === 'all'
+                ? 'The report was written from the aggregate numbers only, without comment samples, because the samples could not be checked one by one.'
+                : run.status === 'failed'
+                  ? 'The guardrail refused the data sent to the model, so no report was written. Newer runs leave the refused comment samples out and still write the report.'
+                  : null}
+          </p>
+        ) : null}
         {threads.length > 0 ? (
           <>
-            <p className="run-notes-label">Blocked threads</p>
+            <p className="run-notes-label">{isClassify ? 'Blocked threads' : 'Comment samples left out'}</p>
             <ul className="run-threads">
               {threads.map((t) => (
                 <li key={t.thread}>
@@ -111,7 +130,7 @@ function BlockedNotes({ run, guardrail }: { run: InsightsRun; guardrail: Guardra
               ))}
             </ul>
           </>
-        ) : blocked > 0 ? (
+        ) : blocked > 0 && isClassify ? (
           <p className="panel-note">This run is older than thread-level notes, so the blocked threads are not listed.</p>
         ) : null}
         {run.kind === 'classify' && blocked > 0 ? (
