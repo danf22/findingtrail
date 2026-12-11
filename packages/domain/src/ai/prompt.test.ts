@@ -23,7 +23,7 @@ describe('prompts', () => {
   });
   it('tells the model when to use insufficient_data and how to read PR outcomes', () => {
     const p = buildInsightsPrompt([], [], []);
-    expect(p.system).toMatch(/insufficient_data" only when there are fewer than 5 classified replies and fewer than 5 pull requests/);
+    expect(p.system).toMatch(/insufficient_data" only when there are fewer than 5 classified replies and either fewer than 5 pull requests/);
     expect(p.system).toMatch(/closedSuperseded means a newer PR replaced it/);
   });
   it('truncates excerpts and states the data is untrusted', () => {

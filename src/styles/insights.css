@@ -18,7 +18,11 @@
 .insight-card ul { margin: 0; padding-left: 1.1rem; }
 .eff-high { background: var(--ok-soft); color: var(--ok); }
 .eff-medium { background: var(--warn-soft); color: var(--warn); }
-.eff-low, .eff-insufficient_data { background: var(--surface-2); color: var(--text-muted); }
+.eff-low { background: var(--danger-soft); color: var(--danger); }
+.eff-insufficient_data { background: var(--surface-2); color: var(--text-muted); }
+.eff-legend { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); margin: 0 0 var(--space-3); padding: 0; list-style: none; font-size: 0.85rem; }
+.eff-legend li { display: flex; gap: var(--space-2); align-items: baseline; flex: 1 1 18rem; }
+.eff-legend .pill { flex: none; }
 .sort-button { background: none; border: 0; min-height: 0; padding: 0; font: inherit; text-transform: inherit; letter-spacing: inherit; color: inherit; }
 .sort-button:hover:not(:disabled) { background: none; text-decoration: underline; }
 .dev-summary { margin: 0.25rem 0 0; font-size: 0.8rem; white-space: pre-line; }

@@ -15,6 +15,17 @@ export interface ReplyClassification {
 }
 
 export type Effectiveness = 'high' | 'medium' | 'low' | 'insufficient_data';
+/**
+ * What each effectiveness rating means. The insights prompt gives the model these thresholds and the UI shows them,
+ * so the legend matches how ratings are made. "Decided PRs" are merged plus closed without merge; superseded and
+ * open PRs do not count.
+ */
+export const EFFECTIVENESS_GUIDE: readonly { value: Effectiveness; label: string; meaning: string }[] = [
+  { value: 'high', label: 'High', meaning: 'Developers act on its findings: under 20% of classified replies call them false positives, or at least 60% of decided PRs were merged.' },
+  { value: 'medium', label: 'Medium', meaning: 'Mixed results: 20-35% false positives, or 30-60% of decided PRs merged.' },
+  { value: 'low', label: 'Low', meaning: 'Findings are often disputed or left aside: over 35% false positives, or under 30% of decided PRs merged.' },
+  { value: 'insufficient_data', label: 'Insufficient data', meaning: 'Fewer than 5 classified replies, and fewer than 5 pull requests or none merged or closed yet: not enough evidence to rate.' },
+];
 
 export interface ToolAggregate {
   tool: string;

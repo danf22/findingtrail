@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { buildToolAggregates, DEMO_MODEL_ID, type InsightsReport, type InsightsRun, type ThreadFilters, type ToolAggregate, type ToolInsight } from '@findingtrail/domain';
+import { buildToolAggregates, DEMO_MODEL_ID, EFFECTIVENESS_GUIDE, type InsightsReport, type InsightsRun, type ThreadFilters, type ToolAggregate, type ToolInsight } from '@findingtrail/domain';
 import type { Role } from '../auth/authClient';
 import { useDataSource } from '../data/DataProvider';
 import type { AdminApi, InsightsScope } from '../data/types';
@@ -178,10 +178,12 @@ function List({ title, items }: { title: string; items: string[] }) {
     </>
   );
 }
+const EFFECT_LABEL = new Map(EFFECTIVENESS_GUIDE.map((g) => [g.value as string, g.label]));
+const EFFECT_MEANING = new Map(EFFECTIVENESS_GUIDE.map((g) => [g.value as string, g.meaning]));
 function ToolCard({ insight, metric }: { insight: ToolInsight; metric?: ToolAggregate }) {
   return (
     <article className="panel insight-card" aria-label={`${toolLabel(insight.tool)} analysis`}>
-      <h4><ToolBadge tool={insight.tool} /> <span className={`pill eff-${insight.effectiveness}`}>{insight.effectiveness.replace('_', ' ')}</span></h4>
+      <h4><ToolBadge tool={insight.tool} /> <span className={`pill eff-${insight.effectiveness}`} title={EFFECT_MEANING.get(insight.effectiveness)}>{EFFECT_LABEL.get(insight.effectiveness) ?? insight.effectiveness}</span></h4>
       {metric ? <p className="muted">{metric.threads} threads, false positives {pct(metric.falsePositiveRate)}</p> : null}
       <p>{insight.noise}</p>
       {insight.autofixAcceptance ? <p><strong>AutoFix:</strong> {insight.autofixAcceptance}</p> : null}
@@ -212,6 +214,14 @@ function ReportPanel({ run, scope }: { run: InsightsRun | null; scope: InsightsS
         {!sameScope(run.filters, scope) ? ' (differs from the selected filters)' : ''}
       </p>
       <p className="insight-summary">{report.summary}</p>
+      <details className="run-notes">
+        <summary>What the ratings mean</summary>
+        <ul className="eff-legend" aria-label="Effectiveness ratings">
+          {EFFECTIVENESS_GUIDE.map((g) => (
+            <li key={g.value}><span className={`pill eff-${g.value}`}>{g.label}</span><span>{g.meaning}</span></li>
+          ))}
+        </ul>
+      </details>
       <div className="cards insight-cards">
         {report.tools.map((t) => <ToolCard key={t.tool} insight={t} metric={metrics.get(t.tool)} />)}
       </div>

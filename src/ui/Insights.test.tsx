@@ -71,6 +71,15 @@ describe('Insights', () => {
     expect(report.querySelector('img')).toBeNull();
     expect(report.querySelector('b')).toBeNull();
   });
+  it('explains every effectiveness rating, on the badge and in a legend', async () => {
+    renderInsights(sourceFromRows(demoRows, { listInsightsRuns: async () => [run()] }));
+    const report = await screen.findByRole('region', { name: 'AI report' });
+    const badge = within(within(report).getByRole('article', { name: 'Snyk analysis' })).getByText('Medium');
+    expect(badge).toHaveAttribute('title', expect.stringMatching(/20-35% false positives/));
+    await userEvent.click(within(report).getByText('What the ratings mean'));
+    const legend = within(report).getByRole('list', { name: 'Effectiveness ratings' });
+    for (const label of ['High', 'Medium', 'Low', 'Insufficient data']) expect(within(legend).getByText(label)).toBeInTheDocument();
+  });
   it('shows the run history with tokens and error codes', async () => {
     const runs = [run({ id: 'f', status: 'failed', errorCode: 'throttled', report: null }), run()];
     renderInsights(sourceFromRows(demoRows, { listInsightsRuns: async () => runs }));
