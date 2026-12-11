@@ -47,6 +47,10 @@ Live URL: https://findingtrail.amplify.app. Judges: create an account with your 
 
 ## Architecture
 
+![FindingTrail architecture on AWS: Amplify Gen 3 hosting and backend, two SAM Lambda functions, EventBridge Scheduler, SSM Parameter Store and Amazon Bedrock with a guardrail](docs/architecture/findingtrail-architecture.png)
+
+The diagram is drawn with the official AWS architecture icons; edit [`docs/architecture/findingtrail-architecture.drawio`](docs/architecture/findingtrail-architecture.drawio) in draw.io and export it again to update the image.
+
 - Frontend: React 19 + Vite + TypeScript single-page app on Amplify Hosting.
 - Backend: the new AWS Amplify backend (`aws amplifygen3`): PostgreSQL 17, a PostgREST-style data API (`<url>/rest/<table>`) and Better Auth with the `twoFactor` plugin (`<url>/auth`). It is defined by `amplify.jsonc`, `migrations/*.sql` (tables, grants, row-level security) and `seed.sql`.
 - Data access: `src/data` has a swappable `DataSource` (in-memory demo source or the PostgREST source). The app calls the backend with `@aws-amplifygen3/backend-client-js`; the URL and publishable key are inlined at build time from `AMPLIFY_BACKEND_URL` and `AMPLIFY_BACKEND_PUBLISHABLE_KEY`, which each deployment sets.
