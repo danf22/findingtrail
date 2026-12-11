@@ -91,7 +91,7 @@ export const DEMO_SNYK_LOGIN = 'snyk-io[bot]';
 export const DEMO_WIZ_LOGIN = 'wiz-demo-tenant-app[bot]';
 export const DEMO_SONAR_LOGIN = 'sonarqubecloud[bot]';
 export const DEMO_DEPENDABOT_LOGIN = 'dependabot[bot]';
-/** Default tools with every tool enabled, so the demo also shows the unverified Dependabot. */
+/** Default tools with every tool enabled, so the demo also shows Dependabot, which is off by default. */
 export const DEMO_TOOLS: ToolConfig[] = DEFAULT_TOOLS.map((t) => ({ ...t, enabled: true }));
 const DEV_LOGINS = ['ana-demo', 'luis-demo', 'marta-demo', 'sofia-demo', 'pablo-demo'];
 const REPO_NAMES = [

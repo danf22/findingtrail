@@ -197,11 +197,11 @@ describe('Admin sync and settings', () => {
     renderAdmin(fakeAdmin([repo({ included: true, syncState: 'error', lastError: 'rate_limited' })]));
     expect(await screen.findByText('rate_limited')).toBeInTheDocument();
   });
-  it('lists the scanner tools and flags unverified ones', async () => {
+  it('lists the scanner tools; every default tool is verified', async () => {
     renderAdmin(fakeAdmin([]));
     const table = await screen.findByRole('table', { name: 'Scanner tools' });
     expect(within(table).getAllByRole('row')).toHaveLength(DEFAULT_TOOLS.length + 1);
-    expect(within(table).getByText('Unverified')).toBeInTheDocument();
+    expect(within(table).queryByText('Unverified')).not.toBeInTheDocument();
     expect(screen.getByRole('switch', { name: 'Enable Dependabot' })).not.toBeChecked();
     expect(screen.getByRole('switch', { name: 'Enable Snyk' })).toBeChecked();
   });

@@ -38,14 +38,14 @@ const WIZ_RULES: ParserRules = {
   ],
 };
 
-/** Dependabot posts no finding comments; any comment text counts as a dependency item of unknown severity. Unverified. */
+/** Dependabot posts no finding comments; any comment text counts as a dependency item. The sync Lambda sets the severity from the advisories the PR fixes. */
 const DEPENDABOT_RULES: ParserRules = {
   types: [{ value: 'dependencies', pattern: '\\S' }],
   severities: [],
 };
 
 /**
- * Default tools, in display order. Dependabot is disabled by default: it is unverified and a login that is
+ * Default tools, in display order. Dependabot is disabled by default: a login that is
  * `other_bot` today would otherwise start opening threads.
  */
 export const DEFAULT_TOOLS: ToolConfig[] = [
@@ -55,7 +55,7 @@ export const DEFAULT_TOOLS: ToolConfig[] = [
   { id: 'wiz', name: 'Wiz', botPattern: 'wiz.*\\[bot\\]$', enabled: true, verified: true, rules: WIZ_RULES },
   // Observed login: sonarqubecloud[bot].
   { id: 'sonarqube', name: 'SonarQube Cloud', botPattern: '^sonarqube?cloud|^sonarcloud', enabled: true, verified: true, rules: NO_RULES },
-  { id: 'dependabot', name: 'Dependabot', botPattern: '^dependabot(\\[bot\\])?$', enabled: false, verified: false, rules: DEPENDABOT_RULES },
+  { id: 'dependabot', name: 'Dependabot', botPattern: '^dependabot(\\[bot\\])?$', enabled: false, verified: true, rules: DEPENDABOT_RULES },
 ];
 
 export const toolById = (tools: ToolConfig[], id: string): ToolConfig | undefined => tools.find((t) => t.id === id);
