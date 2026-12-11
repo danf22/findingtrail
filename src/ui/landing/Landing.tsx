@@ -107,7 +107,7 @@ function FindingStory() {
       <div className="story-card story-dev">
         <span className="story-avatar story-avatar-dev">M</span>
         <div>
-          <p className="story-who">marta-demo</p>
+          <p className="story-who">marta</p>
           <p className="story-text">Fixed in 4f2c1e: switched to a prepared statement.</p>
         </div>
       </div>
