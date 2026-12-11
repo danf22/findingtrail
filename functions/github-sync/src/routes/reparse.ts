@@ -1,6 +1,7 @@
 import { dependabotBumps, dependabotEcosystem, parseToolComment, toolById, type ParsedFinding } from '@findingtrail/domain';
 import type { Ctx, Reply } from '../context';
 import { reply } from '../context';
+import type { GithubClient } from '../github/client';
 import { dependabotAdvisoryFinding } from '../sync/advisories';
 import { loadSyncConfig } from '../sync/config';
 import { listAll, ok, upsertBatches } from '../sync/db';
@@ -50,6 +51,9 @@ export async function reparseThreads(ctx: Ctx, input: ReparseInput, deadline: nu
     }
     return envs.get(repo)!;
   };
+  const installed = [...repos.values()].map((r) => Number(r.installation_id)).find((id) => Number.isInteger(id) && id > 0);
+  let shared: GithubClient | null = null;
+  const anyClient = (): GithubClient | null => (installed ? (shared ??= ctx.installationClient(installed)) : null);
   const stats = { checked: 0, changed: 0, skipped: 0 };
   const start = isCursor(input.next) ? tools.indexOf(input.next.tool) : 0;
   let cursor: Cursor | null = null;
@@ -76,10 +80,15 @@ export async function reparseThreads(ctx: Ctx, input: ReparseInput, deadline: nu
             if (!byPull.has(key)) {
               const env = envOf(repo);
               const pull = env ? await getPull(env, repo, Number(t.pr_number)) : null;
+              // A deleted or now-private repository answers 404: fall back to the stored PR title (no body, no branch).
+              const stored = pull ? null : (await ok(ctx.service.from('pull_requests').select('*').eq('repo', repo).eq('number', Number(t.pr_number))))?.[0];
+              const bumps = pull ? dependabotBumps(pull.title, pull.body) : dependabotBumps(typeof stored?.title === 'string' ? stored.title : null, null);
+              // Advisory data is public, so any installation's client can read it.
+              const gh = env?.gh ?? anyClient();
               byPull.set(
                 key,
-                env && pull
-                  ? await dependabotAdvisoryFinding(env.gh, dependabotBumps(pull.title, pull.body), dependabotEcosystem(pull.head?.ref), guard, (e) => ctx.log({ ...e, repo, pr: t.pr_number }))
+                gh && bumps.length
+                  ? await dependabotAdvisoryFinding(gh, bumps, pull ? dependabotEcosystem(pull.head?.ref) : null, guard, (e) => ctx.log({ ...e, repo, pr: t.pr_number }))
                   : null,
               );
             }

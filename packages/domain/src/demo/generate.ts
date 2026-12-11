@@ -1,8 +1,8 @@
 import { buildConversationThreads, buildInlineThreads } from '../threads';
-import { parseFinding, withPrTitleSeverity } from '../parser';
+import { DEPENDENCY_UPDATE_TYPE, parseFinding, withPrTitleSeverity } from '../parser';
 import { parseToolComment } from '../tool-parsers';
 import { DEFAULT_TOOLS, type ToolConfig } from '../tools';
-import type { GithubComment, Severity } from '../types';
+import type { GithubComment, ParsedFinding, Severity } from '../types';
 
 /** 100% synthetic data: no real repos, people or text. */
 export interface DemoRepo {
@@ -91,6 +91,15 @@ export const DEMO_SNYK_LOGIN = 'snyk-io[bot]';
 export const DEMO_WIZ_LOGIN = 'wiz-demo-tenant-app[bot]';
 export const DEMO_SONAR_LOGIN = 'sonarqubecloud[bot]';
 export const DEMO_DEPENDABOT_LOGIN = 'dependabot[bot]';
+/** What the advisory lookup gives a demo Dependabot PR, by PR number (no PRNG draw, so the rest of the data is unchanged). */
+const DEMO_DEPENDABOT_FINDINGS: ParsedFinding[] = [
+  { type: 'dependencies', severity: 'high' },
+  { type: 'dependencies', severity: 'medium' },
+  { type: DEPENDENCY_UPDATE_TYPE, severity: 'info' },
+  { type: 'dependencies', severity: 'critical' },
+  { type: 'dependencies', severity: 'low' },
+];
+const demoDependabotFinding = (pr: number): ParsedFinding => DEMO_DEPENDABOT_FINDINGS[pr % DEMO_DEPENDABOT_FINDINGS.length]!;
 /** Default tools with every tool enabled, so the demo also shows Dependabot, which is off by default. */
 export const DEMO_TOOLS: ToolConfig[] = DEFAULT_TOOLS.map((t) => ({ ...t, enabled: true }));
 const DEV_LOGINS = ['ana-demo', 'luis-demo', 'marta-demo', 'sofia-demo', 'pablo-demo'];
@@ -521,7 +530,8 @@ function appendOtherToolThreads(
   const built = [...buildInlineThreads(raw, tools), ...buildConversationThreads(raw, tools)];
   for (const th of built) {
     const tool = byId.get(th.tool)!;
-    const finding = parseToolComment(th.tool, th.comments[0].body, tool.rules, th.path);
+    // Dependabot comments carry no severity; the sync Lambda takes it from GitHub advisories, which the demo has not.
+    const finding = th.tool === 'dependabot' ? demoDependabotFinding(th.prNumber) : parseToolComment(th.tool, th.comments[0].body, tool.rules, th.path);
     const m = meta.get(th.id);
     const resolved = th.kind === 'inline' && !!m?.resolved;
     threads.push({

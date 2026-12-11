@@ -25,6 +25,7 @@ export const TYPE_LABEL: Record<string, string> = {
   scan_error: 'Scan error',
   upgrade_risk: 'Upgrade risk',
   dependency_update: 'Dependency update',
+  status_update: 'Status update',
   unknown: 'Unknown',
 };
 export const TOOL_LABEL: Record<string, string> = {

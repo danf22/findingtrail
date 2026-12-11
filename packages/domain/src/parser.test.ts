@@ -149,6 +149,10 @@ describe('parseFinding for other tools', () => {
     expect(parseFinding('Updates Aikido Zen', DEFAULT_PARSER_RULES, null, 'wiz').type).not.toBe('zen_update');
   });
   it('NON_FINDING_TYPES lists the types excluded from metrics', () => {
-    expect(NON_FINDING_TYPES).toEqual(['zen_update', 'scan_passed', 'upgrade_risk', 'dependency_update', 'scan_error']);
+    expect(NON_FINDING_TYPES).toEqual(['zen_update', 'scan_passed', 'upgrade_risk', 'dependency_update', 'scan_error', 'status_update']);
+  });
+  it('an Aikido notice that it closed its AutoFix PR is a status update, not a finding', () => {
+    expect(parseFinding('Closed by Aikido: a new AutoFix has been created → https://github.com/acme/a/pull/8')).toEqual({ type: 'status_update', severity: 'info' });
+    expect(parseFinding('Closed by Aikido: a new AutoFix has been created', DEFAULT_PARSER_RULES, null, 'snyk').type).not.toBe('status_update');
   });
 });

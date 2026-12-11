@@ -66,10 +66,17 @@ describe('reparseThreads', () => {
     expect(s.db.writes.filter((w) => w.startsWith('upsert:threads'))).toHaveLength(0);
   });
 
-  it('leaves a Dependabot thread alone when the repo has no installation or the PR is gone', async () => {
-    const s = setup({ threads: [thread('d9', 'dependabot', 9)], repos: [{ full_name: 'acme/a', installation_id: 42 }] });
-    expect(body(await reparseThreads(s.ctx, { tools: ['dependabot'] }, NOW + 300_000))).toMatchObject({ checked: 1, changed: 0, skipped: 1 });
+  it('uses the stored PR title when GitHub no longer returns the PR', async () => {
+    const s = setup({
+      threads: [thread('d8', 'dependabot', 8), thread('d9', 'dependabot', 9)],
+      pull_requests: [{ repo: 'acme/a', number: 8, title: 'build(deps): Bump nanoid from 3.3.7 to 3.3.8' }],
+    });
+    expect(body(await reparseThreads(s.ctx, { tools: ['dependabot'] }, NOW + 300_000))).toMatchObject({ checked: 2, changed: 1, skipped: 1 });
+    expect(byId(s.db.rows('threads'), 'd8')).toMatchObject({ finding_type: 'dependencies', severity: 'medium' });
+    // No PR on GitHub and no stored title: left alone.
     expect(byId(s.db.rows('threads'), 'd9')).toMatchObject({ severity: 'unknown' });
+    const q = s.gh.calls.find((c) => c.body?.includes('securityVulnerabilities'));
+    expect(JSON.parse(q!.body!).variables).toMatchObject({ p: 'nanoid', e: null });
   });
 
   it('stops with partial near the deadline, keeps the work done and resumes from the cursor', async () => {

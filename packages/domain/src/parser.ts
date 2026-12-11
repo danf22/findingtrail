@@ -42,10 +42,14 @@ export const UPGRADE_RISK_TYPE = 'upgrade_risk';
 export const DEPENDENCY_UPDATE_TYPE = 'dependency_update';
 /** The scanner could not analyse the PR (SonarQube Cloud "The last analysis has failed"). */
 export const SCAN_ERROR_TYPE = 'scan_error';
+/** A bot notice about the PR itself (Aikido "Closed by Aikido: a new AutoFix has been created"), not a finding. */
+export const STATUS_UPDATE_TYPE = 'status_update';
 /** Types that are not security findings; metrics and the `findingsOnly` filter skip them. */
-export const NON_FINDING_TYPES: readonly string[] = [ZEN_UPDATE_TYPE, SCAN_PASSED_TYPE, UPGRADE_RISK_TYPE, DEPENDENCY_UPDATE_TYPE, SCAN_ERROR_TYPE];
+export const NON_FINDING_TYPES: readonly string[] = [ZEN_UPDATE_TYPE, SCAN_PASSED_TYPE, UPGRADE_RISK_TYPE, DEPENDENCY_UPDATE_TYPE, SCAN_ERROR_TYPE, STATUS_UPDATE_TYPE];
 /** Comment text of a Zen update PR. Checked before the configurable rules so it wins over AutoFix. */
 const ZEN_UPDATE = /updates aikido zen|update zen firewall/i;
+/** Aikido closing its own AutoFix PR in favour of a newer one. Checked before the rules, like the Zen update. */
+const AUTOFIX_CLOSED = /^\s*closed by aikido\b/i;
 /** Title of a Zen update PR, as in "[Aikido] Update Zen firewall to 1.8.46". */
 const ZEN_UPDATE_TITLE = /\bupdate zen firewall\b/i;
 /** Files that hold infrastructure as code. */
@@ -77,6 +81,7 @@ export function parseFinding(
   const label = SEVERITY_LABEL.exec(text)?.[1]?.toLowerCase() as Severity | undefined;
   const aikido = toolId === 'aikido';
   if (aikido && ZEN_UPDATE.test(text)) return { type: ZEN_UPDATE_TYPE, severity: 'info' };
+  if (aikido && AUTOFIX_CLOSED.test(text)) return { type: STATUS_UPDATE_TYPE, severity: 'info' };
   let type = firstMatch(text, rules.types);
   if (aikido && !type && path && IAC_PATH.test(path)) type = 'iac';
   if (aikido && !type && text.trim() !== '' && !HAS_TITLE.test(text)) type = 'code_quality';

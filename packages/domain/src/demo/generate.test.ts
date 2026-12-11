@@ -43,8 +43,8 @@ describe('generateDemoDataset', () => {
     for (const p of ds.pullRequests) {
       if (p.mergedWithOpenFinding) expect(p.mergedAt).not.toBeNull();
     }
-    // Dependabot comments carry no severity, so only that tool may be unknown.
-    expect(JSON.stringify(ds.threads.filter((t) => t.tool !== 'dependabot'))).not.toMatch(/unknown/);
+    // Every demo thread has a type and severity, Dependabot included.
+    expect(JSON.stringify(ds.threads)).not.toMatch(/unknown/);
   });
   it('has threads for every tool, with a distinct id per (PR, tool) conversation', () => {
     expect(new Set(ds.threads.map((t) => t.tool))).toEqual(new Set(['aikido', 'snyk', 'wiz', 'sonarqube', 'dependabot']));
