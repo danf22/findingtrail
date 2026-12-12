@@ -176,7 +176,7 @@ function ToolTable({ aggregates, range, cost }: { aggregates: ToolAggregate[]; r
           <thead>
             <tr>
               <th>Tool</th><th>Threads</th><th>Severity mix</th><th>With reply</th><th>Median first reply</th><th>Median resolution</th>
-              <th>Resolved by bot</th><th>Resolved by person</th><th>Merged with open</th><th>False positives</th><th>Time lost</th>
+              <th>Resolved <span className="th-sub">bot · person</span></th><th>Merged with open</th><th>False positives</th><th>Time lost</th>
             </tr>
           </thead>
           <tbody>
@@ -188,8 +188,9 @@ function ToolTable({ aggregates, range, cost }: { aggregates: ToolAggregate[]; r
                 <td data-label="With reply" className="num"><a href={link(a.tool, { hasDevReply: true })}>{a.withReplyPct}%</a></td>
                 <td data-label="Median first reply" className="num">{formatDuration(a.medianFirstReplyMs)}</td>
                 <td data-label="Median resolution" className="num">{formatDuration(a.medianResolutionMs)}</td>
-                <td data-label="Resolved by bot" className="num">{a.resolvedByBot}</td>
-                <td data-label="Resolved by person" className="num">{a.resolvedByPerson}</td>
+                <td data-label="Resolved (bot · person)" className="num" aria-label={`${a.resolvedByBot} by bot, ${a.resolvedByPerson} by a person`}>
+                  {a.resolvedByBot} · {a.resolvedByPerson}
+                </td>
                 <td data-label="Merged with open" className="num">
                   <a href={link(a.tool, { resolved: false, prState: 'merged' })}>{a.mergedWithOpenFinding}</a>
                 </td>
@@ -197,7 +198,12 @@ function ToolTable({ aggregates, range, cost }: { aggregates: ToolAggregate[]; r
                   {a.falsePositiveRate === null ? '—' : <a href={link(a.tool, { classification: 'false_positive' })}>{pct(a.falsePositiveRate)}</a>}
                 </td>
                 <td data-label="Time lost" className="num">
-                  {costOf.get(a.tool)?.falsePositives ? `${costOf.get(a.tool)!.hours} h · ${formatCost(costOf.get(a.tool)!.cost, cost.settings.currency)}` : '—'}
+                  {costOf.get(a.tool)?.falsePositives ? (
+                    <span className="time-lost">
+                      <span>{costOf.get(a.tool)!.hours} h</span>
+                      <span className="muted">{formatCost(costOf.get(a.tool)!.cost, cost.settings.currency)}</span>
+                    </span>
+                  ) : '—'}
                 </td>
               </tr>
             ))}

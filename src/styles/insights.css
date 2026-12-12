@@ -36,3 +36,9 @@
 .cost-hours { font-size: 2rem; font-weight: 800; line-height: 1; background: linear-gradient(135deg, var(--text), var(--w-accent, var(--accent))); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .cost-money { font-size: 1.15rem; font-weight: 700; color: var(--text-muted); }
 .cost-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: var(--space-3); margin: var(--space-3) 0; }
+.time-lost { display: inline-grid; justify-items: end; line-height: 1.25; white-space: nowrap; }
+.time-lost .muted { font-size: 0.8rem; }
+.th-sub { display: block; font-weight: 600; text-transform: none; letter-spacing: 0; color: var(--text-muted); font-size: 0.72rem; }
+.insights-table .sevbar-track { min-width: 7rem; }
+.insights-table th, .insights-table td { padding-left: 0.5rem; padding-right: 0.5rem; }
+.insights-table th:first-child, .insights-table td:first-child { padding-left: 0.85rem; }

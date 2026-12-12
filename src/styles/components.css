@@ -75,7 +75,7 @@ button:disabled { cursor: not-allowed; opacity: 0.55; }
 
 /* ---------- Thread list ---------- */
 .count { margin: 0 0 var(--space-2); color: var(--text-muted); font-weight: 600; }
-.table-wrap { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden; }
+.table-wrap { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); overflow-x: auto; overflow-y: hidden; }
 table.threads { width: 100%; border-collapse: collapse; }
 .threads th { text-align: left; padding: 0.65rem 0.75rem; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); background: var(--surface-2); border-bottom: 1px solid var(--border); }
 .threads td { padding: 0.65rem 0.75rem; border-bottom: 1px solid var(--border); vertical-align: top; }
