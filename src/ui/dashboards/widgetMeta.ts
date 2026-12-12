@@ -4,6 +4,9 @@ import {
   TOP_TABLE_LIMIT,
   TREND_WEEKS,
   type BreakdownBy,
+  type ChartStyle,
+  type WidgetColor,
+  type WidgetHeight,
   type KpiMetric,
   type ResponseGroupBy,
   type ResponseMetric,
@@ -59,3 +62,27 @@ export const SIZE_OPTIONS: { value: WidgetSize; label: string }[] = [
   { value: 'wide', label: 'Full width' },
 ];
 export const LIMITS = { breakdown: BREAKDOWN_LIMIT, top_table: TOP_TABLE_LIMIT, merged_open: MERGED_OPEN_LIMIT, weeks: TREND_WEEKS };
+export const COLOR_OPTIONS: { value: WidgetColor; label: string }[] = [
+  { value: 'brand', label: 'Brand' },
+  { value: 'blue', label: 'Blue' },
+  { value: 'violet', label: 'Violet' },
+  { value: 'cyan', label: 'Cyan' },
+  { value: 'green', label: 'Green' },
+  { value: 'orange', label: 'Orange' },
+  { value: 'red', label: 'Red' },
+  { value: 'neutral', label: 'Neutral' },
+];
+export const CHART_LABEL: Record<ChartStyle, string> = {
+  number: 'Number',
+  sparkline: 'Number + trend',
+  bars: 'Bars',
+  donut: 'Donut',
+  pie: 'Pie',
+  area: 'Area',
+  line: 'Line',
+  columns: 'Columns',
+};
+export const HEIGHT_OPTIONS: { value: WidgetHeight; label: string }[] = [
+  { value: 'normal', label: 'Normal' },
+  { value: 'tall', label: 'Tall' },
+];

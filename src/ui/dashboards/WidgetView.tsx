@@ -2,13 +2,17 @@ import type { ReactNode } from 'react';
 import { useMemo } from 'react';
 import {
   computeWidget,
+  TREND_WEEKS,
+  widgetChart,
   widgetSize,
+  type DashboardSpec,
   type DashboardWidget,
+  type ThreadFilters,
   type KpiMetric,
   type ThreadRow,
   type WidgetResult,
 } from '@findingtrail/domain';
-import { BarList, TrendChart } from '../charts';
+import { BarList, DonutChart, Sparkline, TrendChart } from '../charts';
 import { formatDuration } from '../format';
 import { SEVERITY_LABEL, toolLabel, typeLabel } from '../labels';
 import { listHref } from '../router';
@@ -50,7 +54,7 @@ export function widgetTitle(w: DashboardWidget): string {
 const keyLabel = (by: string) => (k: string) =>
   by === 'tool' ? toolLabel(k) : by === 'type' ? typeLabel(k) : by === 'severity' ? (SEVERITY_LABEL[k as keyof typeof SEVERITY_LABEL] ?? k) : k;
 
-function Kpi({ title, result }: { title: string; result: Extract<WidgetResult, { kind: 'kpi' }> }) {
+function Kpi({ title, result, spark }: { title: string; result: Extract<WidgetResult, { kind: 'kpi' }>; spark?: number[] }) {
   const value = result.value === null ? '—' : result.unit === 'pct' ? `${result.value}%` : result.unit === 'ms' ? formatDuration(result.value) : String(result.value);
   const detail = result.unit === 'count' ? undefined : `${result.count} threads`;
   return (
@@ -59,6 +63,7 @@ function Kpi({ title, result }: { title: string; result: Extract<WidgetResult, {
         <span>{title}</span>
         <span className="value">{value}</span>
         {detail ? <span className="muted">{detail}</span> : null}
+        {spark ? <Sparkline values={spark} /> : null}
       </a>
     </section>
   );
@@ -73,21 +78,19 @@ function Panel({ title, children, wide }: { title: string; children: ReactNode; 
   );
 }
 
-function Body({ title, result }: { title: string; result: WidgetResult }) {
+function Body({ title, result, chart, spark }: { title: string; result: WidgetResult; chart: string | null; spark?: number[] }) {
   switch (result.kind) {
     case 'kpi':
-      return <Kpi title={title} result={result} />;
-    case 'buckets':
-      return (
-        <BarList
-          title={title}
-          buckets={result.buckets}
-          label={keyLabel(result.by)}
-          color={result.by === 'severity' ? (k) => `var(--sev-${k in SEVERITY_LABEL ? k : 'unknown'})` : undefined}
-        />
-      );
+      return <Kpi title={title} result={result} spark={chart === 'sparkline' ? spark : undefined} />;
+    case 'buckets': {
+      const color = result.by === 'severity' ? (k: string) => `var(--sev-${k in SEVERITY_LABEL ? k : 'unknown'})` : undefined;
+      if (chart === 'donut' || chart === 'pie') {
+        return <DonutChart title={title} buckets={result.buckets} label={keyLabel(result.by)} color={color} pie={chart === 'pie'} />;
+      }
+      return <BarList title={title} buckets={result.buckets} label={keyLabel(result.by)} color={color} />;
+    }
     case 'trend':
-      return <TrendChart title={title} buckets={result.buckets} />;
+      return <TrendChart title={title} buckets={result.buckets} variant={chart === 'line' || chart === 'columns' ? chart : 'area'} />;
     case 'table':
       return (
         <Panel title={title}>
@@ -224,21 +227,36 @@ function Body({ title, result }: { title: string; result: WidgetResult }) {
   }
 }
 
-export function WidgetView({ widget, rows }: { widget: DashboardWidget; rows: ThreadRow[] }) {
-  const result = useMemo(() => computeWidget(widget, rows, { now: new Date() }), [widget, rows]);
-  return <Body title={widgetTitle(widget)} result={result} />;
+/**
+ * Dashboard-wide filters apply to every widget; a filter the widget sets itself wins, so a widget pinned to one
+ * repository keeps showing that repository.
+ */
+export const withBoardFilters = (w: DashboardWidget, board: ThreadFilters | undefined): DashboardWidget =>
+  board && Object.keys(board).length ? ({ ...w, filters: { ...board, ...w.filters } } as DashboardWidget) : w;
+export function WidgetView({ widget, rows, boardFilters }: { widget: DashboardWidget; rows: ThreadRow[]; boardFilters?: ThreadFilters }) {
+  const chart = widgetChart(widget);
+  const effective = useMemo(() => withBoardFilters(widget, boardFilters), [widget, boardFilters]);
+  const result = useMemo(() => computeWidget(effective, rows, { now: new Date() }), [effective, rows]);
+  // A sparkline is the same filters' weekly trend.
+  const spark = useMemo(() => {
+    if (widget.type !== 'kpi' || chart !== 'sparkline') return undefined;
+    const t = computeWidget({ id: 'spark', type: 'trend', weeks: TREND_WEEKS.default, filters: effective.filters }, rows, { now: new Date() });
+    return t.kind === 'trend' ? t.buckets.map((b) => b.count) : undefined;
+  }, [widget.type, chart, effective, rows]);
+  return <Body title={widgetTitle(widget)} result={result} chart={chart} spark={spark} />;
 }
-
+/** CSS classes of a widget cell: width, height and accent colour. */
+export const cellClass = (w: DashboardWidget) =>
+  `widget-cell widget-${w.type} size-${widgetSize(w)}${w.height === 'tall' ? ' height-tall' : ''}${w.color ? ` wcolor-${w.color}` : ''}`;
 /** The widget grid used by saved dashboards and the chat preview. */
-export function DashboardCanvas({ widgets, rows }: { widgets: DashboardWidget[]; rows: ThreadRow[] }) {
+export function DashboardCanvas({ widgets, rows, theme, boardFilters }: { widgets: DashboardWidget[]; rows: ThreadRow[]; theme?: DashboardSpec['theme']; boardFilters?: ThreadFilters }) {
   return (
-    <div className="widget-grid">
+    <div className={`widget-grid wcolor-${theme ?? 'brand'}`}>
       {widgets.map((w) => (
-        <div key={w.id} className={`widget-cell widget-${w.type} size-${widgetSize(w)}`}>
-          <WidgetView widget={w} rows={rows} />
+        <div key={w.id} className={cellClass(w)}>
+          <WidgetView widget={w} rows={rows} boardFilters={boardFilters} />
         </div>
       ))}
     </div>
   );
 }
-

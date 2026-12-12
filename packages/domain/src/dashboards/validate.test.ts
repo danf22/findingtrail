@@ -35,7 +35,8 @@ describe('parseDashboardSpec', () => {
   it('rejects unknown widget type, keys and foreign options', () => {
     fails(spec([{ id: 'a', type: 'pie' }]), /type must be one of/);
     fails({ ...spec(all), extra: 1 }, /unknown field "extra"/);
-    fails(spec([{ id: 'a', type: 'kpi', metric: 'open', color: 'red' }]), /unknown field "color"/);
+    fails(spec([{ id: 'a', type: 'kpi', metric: 'open', font: 'serif' }]), /unknown field "font"/);
+    fails(spec([{ id: 'a', type: 'kpi', metric: 'open', color: 'pink' }]), /color must be one of/);
     fails(spec([{ id: 'a', type: 'kpi', metric: 'open', weeks: 4 }]), /unknown field "weeks"/);
     fails(spec([{ id: 'a', type: 'trend', limit: 3 }]), /unknown field "limit"/);
   });

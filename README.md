@@ -195,6 +195,8 @@ Saved dashboards appear in Metrics under **My dashboards**. **Shared** lists das
 Dashboards can also be built without the assistant:
 - **New dashboard** starts from a copy of the Overview, a blank board, or a template (Critical risk, Team response, Scanner comparison). **Customize** on the Overview tab makes a copy of the Overview; the Overview itself stays the same for everyone.
 - **Edit dashboard** opens edit mode on a draft: drag widgets (or use the arrows) to reorder them, pick a size (small, medium, large, full width), **+ Add widget** from a gallery with live previews, and **Edit** a widget's title, options and filters (repository, tool, severity, dates) with a live preview. Nothing is stored until **Save**; **Cancel** drops the changes.
+- Each widget can take a **color** (brand, blue, violet, cyan, green, orange, red, neutral), a **style** (numbers with or without a trend line; breakdowns as bars, donut or pie; trends as area, line or columns) and a **height** (normal or tall). A **Theme** colors every widget that sets no color of its own. Severity colors stay fixed. In edit mode the controls appear on hover, a click on a widget opens its editor, and dragging its corner resizes it (width snaps to the nearest size; dragging down makes it tall).
+- **Dashboard filters** (repository and dates) above every dashboard apply to all its widgets and are not saved; a filter a widget sets itself wins.
 - **Use as my start page** makes the Metrics link open that dashboard (kept per browser); the Overview tab still shows the Overview.
 
 ### Widget catalog (spec version 1)
@@ -209,7 +211,7 @@ Dashboards can also be built without the assistant:
 | `response_time` | Median hours per group | `metric`: first_reply, resolution; `group_by`: tool, repo, severity |
 | `merged_open` | Merged PRs that still have open findings | `limit` 1-10 (default 5) |
 
-Every widget also takes `id` (`^[a-z0-9-]{1,24}$`, unique), optional `title`, optional `size` (small, medium, large, wide; the default depends on the type) and optional `filters` (the same filters as the assistant tools; `findingsOnly` is always added by the app). Each number drills down into the Threads explorer.
+Every widget also takes `id` (`^[a-z0-9-]{1,24}$`, unique), optional `title`, optional `size` (small, medium, large, wide; the default depends on the type), `color`, `height` (normal, tall), `chart` (kpi: number, sparkline; breakdown: bars, donut, pie; trend: area, line, columns) and optional `filters`. The spec takes an optional `theme` color (the same filters as the assistant tools; `findingsOnly` is always added by the app). Each number drills down into the Threads explorer.
 ```json
 { "title": "Critical risk", "spec": { "version": 1, "widgets": [
   { "id": "open-crit", "type": "kpi", "metric": "open", "filters": { "severity": "critical" } },

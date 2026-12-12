@@ -50,8 +50,8 @@ export function BarList({
 const W = 640;
 const H = 220;
 const M = { l: 34, r: 14, t: 16, b: 28 };
-/** Weekly trend as an SVG area/line chart. Every point is a link with an accessible name and a hover/focus tooltip. */
-export function TrendChart({ title, buckets }: { title: string; buckets: Bucket[] }) {
+/** Weekly trend as an SVG chart: area (default), line or columns. Every point is a link with an accessible name and a hover/focus tooltip. */
+export function TrendChart({ title, buckets, variant = 'area' }: { title: string; buckets: Bucket[]; variant?: 'area' | 'line' | 'columns' }) {
   const max = Math.max(1, ...buckets.map((b) => b.count));
   const step = max <= 4 ? 1 : Math.ceil(max / 4);
   const top = Math.ceil(max / step) * step;
@@ -70,15 +70,21 @@ export function TrendChart({ title, buckets }: { title: string; buckets: Bucket[
         <p className="panel-note">No data.</p>
       ) : (
         <>
-          <svg className="trend-chart" viewBox={`0 0 ${W} ${H}`} focusable="false">
+          <svg className={`trend-chart trend-${variant}`} viewBox={`0 0 ${W} ${H}`} focusable="false">
             {ticks.map((t) => (
               <g key={t}>
                 <line className="trend-grid" x1={M.l} x2={W - M.r} y1={y(t)} y2={y(t)} />
                 <text x={M.l - 8} y={y(t) + 4} textAnchor="end">{t}</text>
               </g>
             ))}
-            {area ? <path className="trend-area" d={area} /> : null}
-            <path className="trend-line" d={line} />
+            {variant === 'columns'
+              ? buckets.map((b, i) => {
+                  const bw = Math.max(4, Math.min(28, (iw / Math.max(1, buckets.length)) * 0.6));
+                  return <rect key={`c-${b.key}`} className="trend-column" x={x(i) - bw / 2} y={y(b.count)} width={bw} height={Math.max(0, y(0) - y(b.count))} rx={3} />;
+                })
+              : null}
+            {variant === 'area' && area ? <path className="trend-area" d={area} /> : null}
+            {variant !== 'columns' ? <path className="trend-line" d={line} /> : null}
             {buckets.map((b, i) =>
               i % every === 0 || i === buckets.length - 1 ? (
                 <text key={`l-${b.key}`} x={x(i)} y={H - 8} textAnchor="middle">{b.key.slice(-3)}</text>
@@ -110,5 +116,94 @@ export function TrendChart({ title, buckets }: { title: string; buckets: Bucket[
         </>
       )}
     </section>
+  );
+}
+
+/** Series colours of donut and pie slices: the widget accent first, then the brand palette. */
+/** Slice colours: --w-s1..--w-s8 come from the widget colour (its hue first, each hue once); then extra shades. */
+const SLICE_COLORS = [
+  'var(--w-s1, var(--accent))', 'var(--w-s2, #7c5cff)', 'var(--w-s3, #22d3ee)', 'var(--w-s4, #16a34a)',
+  'var(--w-s5, #f59e0b)', 'var(--w-s6, #db2777)', 'var(--w-s7, #64748b)', 'var(--w-s8, #0ea5e9)',
+  '#a855f7', '#84cc16', '#f97316', '#14b8a6', '#e11d48', '#475569', '#8b5cf6',
+];
+function arc(cx: number, cy: number, r: number, inner: number, a0: number, a1: number): string {
+  const p = (rad: number, a: number) => `${(cx + rad * Math.cos(a)).toFixed(2)} ${(cy + rad * Math.sin(a)).toFixed(2)}`;
+  const large = a1 - a0 > Math.PI ? 1 : 0;
+  if (inner <= 0) return `M${cx} ${cy} L${p(r, a0)} A${r} ${r} 0 ${large} 1 ${p(r, a1)} Z`;
+  return `M${p(r, a0)} A${r} ${r} 0 ${large} 1 ${p(r, a1)} L${p(inner, a1)} A${inner} ${inner} 0 ${large} 0 ${p(inner, a0)} Z`;
+}
+/** Counts as a donut (default) or pie chart with a legend; every slice and legend row links to the explorer. */
+export function DonutChart({
+  title,
+  buckets,
+  label = (k: string) => k,
+  color,
+  pie = false,
+}: {
+  title: string;
+  buckets: Bucket[];
+  label?: (key: string) => string;
+  color?: (key: string) => string | undefined;
+  pie?: boolean;
+}) {
+  const total = buckets.reduce((s, b) => s + b.count, 0);
+  const R = 70;
+  const inner = pie ? 0 : 44;
+  let a = -Math.PI / 2;
+  const colorOf = (k: string, i: number) => color?.(k) ?? SLICE_COLORS[i % SLICE_COLORS.length]!;
+  return (
+    <section className="panel donut-panel" aria-label={title}>
+      <h3>{title}</h3>
+      {total === 0 ? (
+        <p className="panel-note">No data.</p>
+      ) : (
+        <div className="donut">
+          <svg viewBox="0 0 160 160" focusable="false" className="donut-chart">
+            {buckets.map((b, i) => {
+              const sweep = (b.count / total) * Math.PI * 2;
+              // A single full slice needs two arcs: an SVG arc cannot draw a whole circle.
+              const a0 = a;
+              const a1 = a + Math.min(sweep, Math.PI * 2 - 0.0001);
+              a += sweep;
+              return (
+                <a key={b.key} href={listHref(b.drillDown)} aria-label={`${label(b.key)}: ${b.count}`}>
+                  <title>{`${label(b.key)}: ${b.count} (${Math.round((b.count / total) * 100)}%)`}</title>
+                  <path className="donut-slice" d={arc(80, 80, R, inner, a0, a1)} style={{ fill: colorOf(b.key, i) }} />
+                </a>
+              );
+            })}
+            {pie ? null : (
+              <text x="80" y="86" textAnchor="middle" className="donut-total">{total}</text>
+            )}
+          </svg>
+          <ul className="donut-legend">
+            {buckets.map((b, i) => (
+              <li key={b.key}>
+                <a href={listHref(b.drillDown)}>
+                  <span className="swatch" aria-hidden="true" style={{ background: colorOf(b.key, i) }} />
+                  <span>{breakAtSlash(label(b.key))}</span>
+                  <span className="num">{b.count}</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </section>
+  );
+}
+
+/** Tiny trend line under a headline number. */
+export function Sparkline({ values }: { values: number[] }) {
+  if (values.length < 2) return null;
+  const w = 120;
+  const h = 28;
+  const max = Math.max(1, ...values);
+  const pts = values.map((v, i) => `${((i / (values.length - 1)) * w).toFixed(1)},${(h - 2 - (v / max) * (h - 4)).toFixed(1)}`);
+  return (
+    <svg className="spark" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" aria-hidden="true" focusable="false">
+      <polygon className="spark-area" points={`0,${h} ${pts.join(' ')} ${w},${h}`} />
+      <polyline className="spark-line" points={pts.join(' ')} />
+    </svg>
   );
 }

@@ -14,7 +14,7 @@ import {
 } from '@findingtrail/domain';
 import { openInEditMode, readStartPage } from './dashboards/startPage';
 import { useDataSource } from '../data/DataProvider';
-import { BarList, TrendChart } from './charts';
+import { BarList, Sparkline, TrendChart } from './charts';
 import { formatDuration } from './format';
 import { formatDate, SEVERITIES, SEVERITY_LABEL, toolLabel, typeLabel } from './labels';
 import type { Role } from '../auth/authClient';
@@ -254,19 +254,6 @@ export function recentChange(trend: Bucket[]): { pct: number; weeks: number } | 
   const prev = inRange(4, 8);
   if (prev === 0) return null;
   return { pct: Math.round(((last - prev) / prev) * 100), weeks: 4 };
-}
-function Sparkline({ values }: { values: number[] }) {
-  if (values.length < 2) return null;
-  const w = 120;
-  const h = 28;
-  const max = Math.max(1, ...values);
-  const pts = values.map((v, i) => `${((i / (values.length - 1)) * w).toFixed(1)},${(h - 2 - (v / max) * (h - 4)).toFixed(1)}`);
-  return (
-    <svg className="spark" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" aria-hidden="true" focusable="false">
-      <polygon className="spark-area" points={`0,${h} ${pts.join(' ')} ${w},${h}`} />
-      <polyline className="spark-line" points={pts.join(' ')} />
-    </svg>
-  );
 }
 function MetricCard({ label, value, detail, href, spark, delta }: { label: string; value: string; detail?: string; href: string; spark?: number[]; delta?: { pct: number; weeks: number } | null }) {
   // More findings is not good news: an increase is shown in the warning color.

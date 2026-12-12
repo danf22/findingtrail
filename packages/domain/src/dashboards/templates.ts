@@ -4,6 +4,8 @@ import {
   MERGED_OPEN_LIMIT,
   TOP_TABLE_LIMIT,
   TREND_WEEKS,
+  WIDGET_CHARTS,
+  type ChartStyle,
   type DashboardSpec,
   type DashboardWidget,
   type WidgetSize,
@@ -129,3 +131,8 @@ export const DASHBOARD_TEMPLATES: readonly DashboardTemplate[] = [
     ]),
   },
 ];
+/** Drawing style of a widget: its own, or the first style of its type. Null for types with one look. */
+export function widgetChart(w: DashboardWidget): ChartStyle | null {
+  const styles = (WIDGET_CHARTS as Partial<Record<WidgetType, readonly ChartStyle[]>>)[w.type];
+  return styles ? (w.chart && styles.includes(w.chart) ? w.chart : styles[0]!) : null;
+}

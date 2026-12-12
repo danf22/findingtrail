@@ -15,7 +15,11 @@ import {
   TOP_TABLE_LIMIT,
   TREND_WEEKS,
   WIDGET_CATALOG,
+  WIDGET_CHARTS,
+  WIDGET_COLORS,
+  WIDGET_HEIGHTS,
   WIDGET_SIZES,
+  type ChartStyle,
   WIDGET_TYPES,
   type DashboardDraft,
   type DashboardSpec,
@@ -60,12 +64,16 @@ function parseWidget(raw: unknown, index: number): DashboardWidget {
   if (!isRecord(raw)) return bad(`${at} must be an object`);
   const type = oneOf<WidgetType>(raw.type, WIDGET_TYPES, `${at}.type`);
   const where = `${at} (${type})`;
-  onlyKeys(raw, ['id', 'type', 'title', 'size', 'filters', ...WIDGET_CATALOG[type].options], where);
+  const charts = (WIDGET_CHARTS as Partial<Record<WidgetType, readonly ChartStyle[]>>)[type];
+  onlyKeys(raw, ['id', 'type', 'title', 'size', 'color', 'height', ...(charts ? ['chart'] : []), 'filters', ...WIDGET_CATALOG[type].options], where);
   if (typeof raw.id !== 'string' || !ID.test(raw.id)) bad(`${where}: id must match ${ID.source}`);
   const base = {
     id: raw.id as string,
     ...(raw.title === undefined ? {} : { title: title(raw.title, `${where}: title`, MAX_WIDGET_TITLE) }),
     ...(raw.size === undefined ? {} : { size: oneOf(raw.size, WIDGET_SIZES, `${where}: size`) }),
+    ...(raw.color === undefined ? {} : { color: oneOf(raw.color, WIDGET_COLORS, `${where}: color`) }),
+    ...(raw.height === undefined ? {} : { height: oneOf(raw.height, WIDGET_HEIGHTS, `${where}: height`) }),
+    ...(raw.chart === undefined || !charts ? {} : { chart: oneOf(raw.chart, charts, `${where}: chart`) }),
     filters: parseToolFilters(raw.filters),
   };
   switch (type) {
@@ -95,7 +103,7 @@ function parseWidget(raw: unknown, index: number): DashboardWidget {
 
 function specOrThrow(raw: unknown): DashboardSpec {
   if (!isRecord(raw)) return bad('spec must be an object');
-  onlyKeys(raw, ['version', 'widgets'], 'spec');
+  onlyKeys(raw, ['version', 'theme', 'widgets'], 'spec');
   if (raw.version !== DASHBOARD_SPEC_VERSION) bad(`spec.version must be ${DASHBOARD_SPEC_VERSION}`);
   if (!Array.isArray(raw.widgets) || raw.widgets.length === 0) return bad('spec.widgets must be a non-empty array');
   if (raw.widgets.length > MAX_WIDGETS) bad(`a dashboard has at most ${MAX_WIDGETS} widgets`);
@@ -106,7 +114,11 @@ function specOrThrow(raw: unknown): DashboardSpec {
     ids.add(parsed.id);
     return parsed;
   });
-  const spec: DashboardSpec = { version: DASHBOARD_SPEC_VERSION, widgets };
+  const spec: DashboardSpec = {
+    version: DASHBOARD_SPEC_VERSION,
+    ...(raw.theme === undefined ? {} : { theme: oneOf(raw.theme, WIDGET_COLORS, 'spec.theme') }),
+    widgets,
+  };
   if (JSON.stringify(spec).length > MAX_SPEC_CHARS) bad(`spec is larger than ${MAX_SPEC_CHARS} characters`);
   return spec;
 }

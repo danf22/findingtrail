@@ -215,6 +215,42 @@ describe('Saved dashboard', () => {
     await waitFor(() => expect(api.items[0].spec.widgets).toHaveLength(4));
     expect(api.items[0].spec.widgets[3]).toMatchObject({ type: 'breakdown', by: 'tool', title: 'Open by tool', size: 'wide', filters: { severity: 'critical' } });
   });
+  it('sets a widget color, chart style and height, the dashboard theme, and opens the editor by clicking the card', async () => {
+    const api = fakeApi([row({})]);
+    const { container } = renderBoards(api, { board: 'mine', dash: 'd1' });
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit dashboard' }));
+    const toolbar = screen.getByRole('toolbar', { name: 'Edit dashboard' });
+    await userEvent.click(within(toolbar).getByRole('radio', { name: 'Cyan' }));
+    expect(container.querySelector('.widget-grid.is-editing')).toHaveClass('wcolor-cyan');
+    // Clicking the card itself opens its editor.
+    await userEvent.click(within(container.querySelector('.widget-breakdown .widget-body') as HTMLElement).getByText('Severity mix'));
+    const editor = await screen.findByRole('complementary', { name: 'Edit Severity mix' });
+    await userEvent.click(within(editor).getByRole('radio', { name: 'Donut' }));
+    await userEvent.click(within(within(editor).getByRole('group', { name: 'Color' })).getByRole('radio', { name: 'Green' }));
+    await userEvent.selectOptions(within(editor).getByLabelText('Height'), 'tall');
+    expect(within(editor).getByLabelText('Preview').querySelector('.donut-chart')).not.toBeNull();
+    await userEvent.click(within(editor).getByRole('button', { name: 'Apply' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(api.items[0].spec.theme).toBe('cyan'));
+    expect(api.items[0].spec.widgets[1]).toMatchObject({ id: 'sev', chart: 'donut', color: 'green', height: 'tall' });
+    expect(container.querySelector('.widget-breakdown')).toHaveClass('wcolor-green', 'height-tall');
+  });
+  it('dashboard filters apply to every widget without being saved; a widget filter wins', async () => {
+    const pinned = specOf({ version: 1, widgets: [
+      { id: 'all', type: 'kpi', metric: 'threads', title: 'All' },
+      { id: 'pin', type: 'kpi', metric: 'threads', title: 'Pinned', filters: { repo: demoRows[0]!.thread.repo } },
+    ] });
+    const api = fakeApi([row({ spec: pinned })]);
+    renderBoards(api, { board: 'mine', dash: 'd1' });
+    const value = async (name: string) => (await screen.findByRole('region', { name })).querySelector('.value')!.textContent;
+    const repos = [...new Set(demoRows.map((r) => r.thread.repo))].sort();
+    const other = repos.find((r) => r !== demoRows[0]!.thread.repo)!;
+    const pinnedBefore = await value('Pinned');
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Repository' }), other);
+    await waitFor(async () => expect(await value('All')).toBe(String(applyFilters(demoRows, { repo: other, findingsOnly: true }).length)));
+    expect(await value('Pinned')).toBe(pinnedBefore);
+    expect(api.items[0].spec).toEqual(pinned);
+  });
   it('creates a dashboard from a template and opens it in edit mode', async () => {
     const api = fakeApi([]);
     renderBoards(api, { board: 'mine' });

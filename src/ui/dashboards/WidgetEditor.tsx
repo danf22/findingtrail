@@ -1,11 +1,27 @@
 import { useMemo, useState } from 'react';
-import { MAX_WIDGET_TITLE, parseDashboardSpec, widgetSize, type DashboardWidget, type Severity, type ThreadFilters, type ThreadRow } from '@findingtrail/domain';
+import {
+  MAX_WIDGET_TITLE,
+  parseDashboardSpec,
+  WIDGET_CHARTS,
+  widgetChart,
+  widgetSize,
+  type ChartStyle,
+  type DashboardWidget,
+  type Severity,
+  type ThreadFilters,
+  type ThreadRow,
+  type WidgetColor,
+  type WidgetType,
+} from '@findingtrail/domain';
 import { SEVERITIES, SEVERITY_LABEL, toolLabel } from '../labels';
-import { WidgetView, widgetTitle } from './WidgetView';
+import { cellClass, WidgetView, widgetTitle } from './WidgetView';
 import {
   BREAKDOWN_OPTIONS,
   KPI_OPTIONS,
   LIMITS,
+  CHART_LABEL,
+  COLOR_OPTIONS,
+  HEIGHT_OPTIONS,
   RESPONSE_GROUP_OPTIONS,
   RESPONSE_METRIC_OPTIONS,
   SIZE_OPTIONS,
@@ -48,14 +64,38 @@ function NumberField({ label, value, range, onChange }: { label: string; value: 
  * Side panel to change one widget: title, size, its own options and the filters, with a live preview computed from
  * the rows the user can read. Nothing changes on the dashboard until Apply.
  */
+/** Accent swatches; "Theme" (no colour) follows the dashboard theme. */
+export function ColorPicker({ label, value, onChange, allowTheme = true }: { label: string; value: WidgetColor | undefined; onChange: (c: WidgetColor | undefined) => void; allowTheme?: boolean }) {
+  return (
+    <fieldset className="color-picker">
+      <legend>{label}</legend>
+      {allowTheme ? (
+        <label className={`color-swatch swatch-theme${value === undefined ? ' is-selected' : ''}`} title="Dashboard theme">
+          <input type="radio" name={`${label}-color`} checked={value === undefined} onChange={() => onChange(undefined)} />
+          <span className="sr-only">Dashboard theme</span>
+        </label>
+      ) : null}
+      {COLOR_OPTIONS.map((c) => (
+        <label key={c.value} className={`color-swatch wcolor-${c.value}${value === c.value ? ' is-selected' : ''}`} title={c.label}>
+          <input type="radio" name={`${label}-color`} checked={value === c.value} onChange={() => onChange(c.value)} />
+          <span className="sr-only">{c.label}</span>
+        </label>
+      ))}
+    </fieldset>
+  );
+}
+
 export function WidgetEditor({
   widget,
   rows,
   onApply,
   onCancel,
+  theme,
 }: {
   widget: DashboardWidget;
   rows: ThreadRow[];
+  /** Dashboard theme, for the preview of a widget without its own colour. */
+  theme?: WidgetColor;
   onApply: (w: DashboardWidget) => void;
   onCancel: () => void;
 }) {
@@ -82,6 +122,7 @@ export function WidgetEditor({
     onApply(parsed.spec.widgets[0]!);
   };
   const f = draft.filters;
+  const styles = (WIDGET_CHARTS as Partial<Record<WidgetType, readonly ChartStyle[]>>)[draft.type];
   return (
     <aside className="widget-editor" aria-label={`Edit ${widgetTitle(widget)}`}>
       <div className="widget-editor-form">
@@ -90,7 +131,22 @@ export function WidgetEditor({
           Title
           <input value={draft.title ?? ''} maxLength={MAX_WIDGET_TITLE} placeholder={widgetTitle({ ...draft, title: undefined } as DashboardWidget)} onChange={(e) => set({ title: e.target.value })} />
         </label>
-        <Select label="Size" value={widgetSize(draft)} options={SIZE_OPTIONS} onChange={(v) => set({ size: v || undefined })} />
+        {styles ? (
+          <fieldset className="chart-picker">
+            <legend>Style</legend>
+            {styles.map((c) => (
+              <label key={c} className={widgetChart(draft) === c ? 'is-selected' : ''}>
+                <input type="radio" name="widget-chart" checked={widgetChart(draft) === c} onChange={() => set({ chart: c })} />
+                {CHART_LABEL[c]}
+              </label>
+            ))}
+          </fieldset>
+        ) : null}
+        <ColorPicker label="Color" value={draft.color} onChange={(color) => set({ color })} />
+        <div className="widget-editor-dates">
+          <Select label="Width" value={widgetSize(draft)} options={SIZE_OPTIONS} onChange={(v) => set({ size: v || undefined })} />
+          <Select label="Height" value={draft.height ?? 'normal'} options={HEIGHT_OPTIONS} onChange={(v) => set({ height: v === 'tall' ? 'tall' : undefined })} />
+        </div>
         {draft.type === 'kpi' ? <Select label="Number" value={draft.metric} options={KPI_OPTIONS} onChange={(v) => v && set({ metric: v })} /> : null}
         {draft.type === 'breakdown' ? (
           <>
@@ -154,7 +210,11 @@ export function WidgetEditor({
       </div>
       <div className="widget-editor-preview" aria-label="Preview">
         <p className="panel-note">Preview with your data</p>
-        <WidgetView widget={draft} rows={rows} />
+        <div className={`widget-grid wcolor-${theme ?? 'brand'}`}>
+          <div className={`${cellClass(draft)} size-wide`}>
+            <WidgetView widget={draft} rows={rows} />
+          </div>
+        </div>
       </div>
     </aside>
   );

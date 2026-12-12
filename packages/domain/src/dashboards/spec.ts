@@ -30,11 +30,27 @@ export const MERGED_OPEN_LIMIT = { min: 1, max: 10, default: 5 } as const;
 /** Width of a widget in the dashboard grid. Absent means the type's default (`defaultWidgetSize`). */
 export const WIDGET_SIZES = ['small', 'medium', 'large', 'wide'] as const;
 export type WidgetSize = (typeof WIDGET_SIZES)[number];
+/** Accent of a widget (bars, numbers, lines); `brand` is the app gradient. Absent: the dashboard theme. */
+export const WIDGET_COLORS = ['brand', 'blue', 'violet', 'cyan', 'green', 'orange', 'red', 'neutral'] as const;
+export type WidgetColor = (typeof WIDGET_COLORS)[number];
+export const WIDGET_HEIGHTS = ['normal', 'tall'] as const;
+export type WidgetHeight = (typeof WIDGET_HEIGHTS)[number];
+/** Drawing styles per widget type; the first one is the default. Types not listed have one look. */
+export const WIDGET_CHARTS = {
+  kpi: ['number', 'sparkline'],
+  breakdown: ['bars', 'donut', 'pie'],
+  trend: ['area', 'line', 'columns'],
+} as const;
+export type ChartStyle = (typeof WIDGET_CHARTS)[keyof typeof WIDGET_CHARTS][number];
 interface WidgetBase {
   /** Unique within the spec; `^[a-z0-9-]{1,24}$`. */
   id: string;
   title?: string;
   size?: WidgetSize;
+  color?: WidgetColor;
+  height?: WidgetHeight;
+  /** Only for the types in `WIDGET_CHARTS`, and one of that type's styles. */
+  chart?: ChartStyle;
   /** Never contains `findingsOnly`: the compute step always adds it. */
   filters: ThreadFilters;
 }
@@ -83,6 +99,8 @@ export type DashboardWidget =
 
 export interface DashboardSpec {
   version: typeof DASHBOARD_SPEC_VERSION;
+  /** Accent of every widget that sets no color of its own. Absent means `brand`. */
+  theme?: WidgetColor;
   widgets: DashboardWidget[];
 }
 /** What the assistant proposes and the client saves: the title lives outside the spec (own column in the database). */
@@ -165,6 +183,9 @@ export function dashboardToolInputSchema(): Record<string, unknown> {
             type: { type: 'string', enum: [...WIDGET_TYPES] },
             title: { type: 'string', maxLength: MAX_WIDGET_TITLE },
             size: { type: 'string', enum: [...WIDGET_SIZES], description: 'Optional width: small, medium, large or wide.' },
+            color: { type: 'string', enum: [...WIDGET_COLORS], description: 'Optional accent color.' },
+            height: { type: 'string', enum: [...WIDGET_HEIGHTS], description: 'Optional height: normal or tall.' },
+            chart: { type: 'string', enum: [...new Set(Object.values(WIDGET_CHARTS).flat())], description: 'Optional style. kpi: number, sparkline. breakdown: bars, donut, pie. trend: area, line, columns.' },
             filters: FILTERS_SCHEMA,
             metric: { type: 'string', enum: [...new Set([...KPI_METRICS, ...RESPONSE_METRICS])], description: 'kpi: a KPI metric. response_time: first_reply or resolution.' },
             by: { type: 'string', enum: [...new Set([...BREAKDOWN_BY, ...TOP_TABLE_BY])], description: 'breakdown and top_table only.' },
