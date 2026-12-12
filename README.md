@@ -29,6 +29,24 @@ How severity is derived when the comment has no severity label:
 
 Live URL: https://findingtrail.amplify.app. Judges: create an account with your @amazon.com email, see [Judge access](#judge-access). Built in Kiro with the AWS Agent Toolkit Amplify skill: see [docs/agent-toolkit.md](docs/agent-toolkit.md).
 
+## Screenshots
+All screenshots use the built-in demo data (synthetic repositories and developers).
+
+| | |
+| --- | --- |
+| ![Public product page with the hero, live demo and sign-in buttons](docs/screenshots/landing.png) | ![Thread explorer with summary cards, severity and tool filters and finding cards](docs/screenshots/explorer.png) |
+| **Product page.** The public landing page with the live demo. | **Thread explorer.** Every finding with its severity, tool, type and reply state. |
+| ![Thread detail: the scanner comment, developer replies and the AI reply label](docs/screenshots/thread.png) | ![Metrics overview with KPI cards and breakdowns by tool, type, severity and repository](docs/screenshots/metrics.png) |
+| **Thread detail.** The conversation in order, with the AI label of the reply. | **Metrics.** Reply and resolution rates and breakdowns; every number drills down. |
+| ![Customized dashboard with colored KPI sparklines, a donut, a pie chart and a column trend](docs/screenshots/dashboard.png) | ![Dashboard edit mode: widget editor with style, color, size and filters and a live preview](docs/screenshots/dashboard-edit.png) |
+| **Custom dashboard.** Colors, sparklines, donut, pie and column charts. | **Dashboard editor.** Style, color, size and filters, with a live preview. |
+| ![AI report on Insights with a rating per scanner, signals, strengths and recommendations](docs/screenshots/insights.png) | ![Assistant panel answering which critical findings were merged while still open, with links](docs/screenshots/chat.png) |
+| **Insights.** Amazon Bedrock rates each scanner and says what to tune. | **Assistant.** Answers questions about the findings with links into the app. |
+
+![Thread explorer in the dark theme](docs/screenshots/explorer-dark.png)
+
+**Dark theme.** Every screen also comes in a dark theme.
+
 ## Features
 - Multi-tool: Aikido, Wiz Code, Snyk, SonarQube Cloud and Dependabot (see [Supported tools](#supported-tools)).
 
@@ -46,7 +64,7 @@ Live URL: https://findingtrail.amplify.app. Judges: create an account with your 
   - **Reply classification**: each thread with a developer reply gets a label (`false_positive`, `fixed`, `risk_accepted`, `question`, `other`) and a confidence; admins can correct it, and the AI never overwrites a correction. The explorer can filter by label.
   - **Admin controls**: model picker, max tokens, "Test model", "Classify replies", "Generate insights" and a scheduled-analysis toggle.
 - **Assistant**: a chat panel for every signed-in user that answers CISO and AppSec questions about the findings and guides you through the app, with in-app links to the matching pages (see [Chat assistant](#chat-assistant)).
-- **Dashboards**: ask the assistant for a custom dashboard, preview it in the chat and save it to Metrics; admins can share it (see [Dashboards](#dashboards)).
+- **Dashboards**: build your own in Metrics from templates or a copy of the Overview, with a visual editor (drag and drop, sizes, colors, chart styles, filters), or ask the assistant for one and save its preview; admins can share them (see [Dashboards](#dashboards)).
 - **Guardrails**: every Bedrock call goes through one Amazon Bedrock guardrail, enforced by IAM (see [Guardrails](#guardrails)).
 - Demo mode with synthetic data and no sign-in. In demo mode the AI screens show deterministic sample output labelled "sample, no model called"; Bedrock is never called from the browser.
 
