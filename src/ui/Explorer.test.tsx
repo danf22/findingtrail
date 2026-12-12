@@ -35,6 +35,17 @@ describe('Explorer', () => {
     expect(window.location.hash).toContain('tool=aikido');
     expect(screen.getByText('Tool: Aikido')).toBeInTheDocument();
   });
+  it('filters by source: GitHub or GitLab', async () => {
+    renderApp(createDemoSource());
+    await screen.findByText(`${demoRows.length} threads`);
+    await userEvent.click(quick('Source', 'GitLab'));
+    expect(window.location.hash).toContain('host=gitlab');
+    expect(screen.getByText('Source: GitLab')).toBeInTheDocument();
+    // The demo data is all on GitHub.
+    expect(await screen.findByText('No threads match the filters.')).toBeInTheDocument();
+    await userEvent.click(quick('Source', 'GitHub'));
+    expect(await screen.findByText(`${demoRows.length} threads`)).toBeInTheDocument();
+  });
   it('filters by free text with debounce', async () => {
     renderApp(createDemoSource());
     await screen.findByText(`${demoRows.length} threads`);

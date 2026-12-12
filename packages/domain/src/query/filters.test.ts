@@ -49,6 +49,15 @@ describe('applyFilters', () => {
     expect(applyFilters([passed], { findingsOnly: true })).toHaveLength(0);
     expect(applyFilters([passed], {})).toHaveLength(1);
   });
+  it('host tells GitHub owner/repo from GitLab host/group/project and round-trips in the URL', () => {
+    const base = rows[0];
+    const gh: ThreadRow = { ...base, thread: { ...base.thread, repo: 'acme/api' } };
+    const gl: ThreadRow = { ...base, thread: { ...base.thread, repo: 'gitlab.com/acme/sub/api' } };
+    expect(applyFilters([gh, gl], { host: 'gitlab' })).toEqual([gl]);
+    expect(applyFilters([gh, gl], { host: 'github' })).toEqual([gh]);
+    expect(filtersFromSearch(filtersToSearch({ host: 'gitlab', tool: 'aikido' }))).toEqual({ host: 'gitlab', tool: 'aikido' });
+    expect(filtersFromSearch('host=bitbucket')).toEqual({});
+  });
   it('unclassified keeps threads with a developer reply and no label', () => {
     const base = rows[0];
     const replied: ThreadRow = { ...base, thread: { ...base.thread, firstDevReplyAt: '2026-01-02T00:00:00Z' }, classification: null };

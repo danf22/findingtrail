@@ -1,6 +1,6 @@
 import { REPLY_LABELS, type ReplyLabel } from '../ai/types';
 import type { DevTrackingSortKey } from '../ai/aggregates';
-import type { ThreadFilters } from '../query/types';
+import { CODE_HOSTS, type CodeHost, type ThreadFilters } from '../query/types';
 import type { Severity } from '../types';
 import { dashboardToolInputSchema } from '../dashboards/spec';
 import { parseDashboardToolInput } from '../dashboards/validate';
@@ -50,6 +50,7 @@ export const FILTER_PROPERTIES = {
   mergedWithOpenFinding: { type: 'boolean', description: 'Open threads of merged PRs that still had an open finding.' },
   classification: { type: 'string', enum: [...REPLY_LABELS], description: 'How developers replied: false_positive, fixed, risk_accepted, question, other.' },
   pr: { type: 'integer', description: 'Pull request number; use together with repo.' },
+  host: { type: 'string', enum: [...CODE_HOSTS], description: 'Code host: github or gitlab. GitLab repos are named host/group/project.' },
 } as const;
 
 export const FILTERS_SCHEMA = {
@@ -160,6 +161,10 @@ export function parseToolFilters(raw: unknown): ThreadFilters {
   if (r.pr !== undefined) {
     if (typeof r.pr !== 'number' || !Number.isInteger(r.pr) || r.pr < 0) bad('pr must be a non-negative integer');
     f.pr = r.pr as number;
+  }
+  if (r.host !== undefined) {
+    if (typeof r.host !== 'string' || !(CODE_HOSTS as readonly string[]).includes(r.host)) bad(`host must be one of ${CODE_HOSTS.join(', ')}`);
+    f.host = r.host as CodeHost;
   }
   return f;
 }

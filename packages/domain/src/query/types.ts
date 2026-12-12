@@ -51,6 +51,10 @@ export interface ThreadRow {
   /** Label of the dev replies of this thread (AI or admin correction). Absent until classified. */
   classification?: ReplyClassification | null;
 }
+export const CODE_HOSTS = ['github', 'gitlab'] as const;
+export type CodeHost = (typeof CODE_HOSTS)[number];
+/** GitLab repos are stored with their host in front (gitlab.com/group/project): three or more parts. */
+export const repoHost = (repo: string): CodeHost => (repo.split('/').length > 2 ? 'gitlab' : 'github');
 export interface ThreadFilters {
   repo?: string;
   /** Scanner tool id ('aikido', 'snyk', ...): exact match. */
@@ -78,6 +82,8 @@ export interface ThreadFilters {
   classification?: ReplyLabel;
   /** Threads with a developer reply that has no classification yet (setup guide counts). Not in URLs. */
   unclassified?: boolean;
+  /** Code host of the repository: GitHub (owner/repo) or GitLab (host/group/project). */
+  host?: CodeHost;
   /** PR number (together with repo). */
   pr?: number;
 }

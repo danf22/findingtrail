@@ -1,6 +1,6 @@
 import type { Severity } from '../types';
 import { REPLY_LABELS, type ReplyLabel } from '../ai/types';
-import type { ThreadFilters } from './types';
+import { CODE_HOSTS, type CodeHost, type ThreadFilters } from './types';
 const STRING_KEYS = ['repo', 'tool', 'from', 'to', 'type', 'prAuthor', 'devResponder', 'text'] as const;
 const BOOL_KEYS = ['resolved', 'hasDevReply', 'mergedWithOpenFinding', 'findingsOnly'] as const;
 const SEVERITIES: Severity[] = ['critical', 'high', 'medium', 'low', 'info', 'unknown'];
@@ -14,6 +14,7 @@ export function filtersToSearch(f: ThreadFilters): string {
   if (f.prState) p.set('prState', f.prState);
   if (f.classification) p.set('classification', f.classification);
   if (f.pr !== undefined) p.set('pr', String(f.pr));
+  if (f.host) p.set('host', f.host);
   return p.toString();
 }
 export function filtersFromSearch(search: string): ThreadFilters {
@@ -36,5 +37,7 @@ export function filtersFromSearch(search: string): ThreadFilters {
   if (cl && (REPLY_LABELS as readonly string[]).includes(cl)) f.classification = cl as ReplyLabel;
   const pr = p.get('pr');
   if (pr && /^\d+$/.test(pr)) f.pr = Number(pr);
+  const host = p.get('host');
+  if (host && (CODE_HOSTS as readonly string[]).includes(host)) f.host = host as CodeHost;
   return f;
 }

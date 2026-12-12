@@ -1,6 +1,6 @@
 import { maskSecrets } from '../masking';
 import { NON_FINDING_TYPES } from '../parser';
-import { isResolvable, type ThreadFilters, type ThreadRow } from './types';
+import { isResolvable, repoHost, type ThreadFilters, type ThreadRow } from './types';
 /** Searches the already-masked body, the path, the type and the PR title. */
 export function searchText(row: ThreadRow, text: string): boolean {
   const terms = text.toLowerCase().split(/\s+/).filter(Boolean);
@@ -19,6 +19,7 @@ export function matchesFilters(row: ThreadRow, f: ThreadFilters): boolean {
   const { thread: t, pr } = row;
   if (f.repo !== undefined && t.repo !== f.repo) return false;
   if (f.tool !== undefined && t.tool !== f.tool) return false;
+  if (f.host !== undefined && repoHost(t.repo) !== f.host) return false;
   const day = t.createdAt.slice(0, 10);
   if (f.from && day < f.from) return false;
   if (f.to && day > f.to) return false;

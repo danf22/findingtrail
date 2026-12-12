@@ -134,3 +134,9 @@
   *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; }
   .tcard:hover, .tcard:focus-within, .kpi-btn:hover:not(:disabled), .qchip:hover:not(:disabled) { transform: none; }
 }
+/* Source chips: the GitHub and GitLab marks as small round dots */
+.q-host::before { content: ''; display: inline-block; width: 0.55rem; height: 0.55rem; margin-right: 0.4rem; border-radius: 50%; background: var(--host-c); }
+.host-github { --host-c: #24292f; }
+.host-gitlab { --host-c: #fc6d26; }
+:root[data-theme='dark'] .host-github { --host-c: #e6edf3; }
+.qchip.q-host[aria-pressed='true'] { background: var(--accent-soft); }

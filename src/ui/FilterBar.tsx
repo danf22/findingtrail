@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { useEffect, useId, useRef, useState } from 'react';
-import { isReplyLabel, type ThreadFilters } from '@findingtrail/domain';
+import { CODE_HOSTS, isReplyLabel, type CodeHost, type ThreadFilters } from '@findingtrail/domain';
 import { CloseIcon, SearchIcon, SlidersIcon } from './icons';
 import { CLASSIFICATION_LABEL, PR_STATE_LABEL, SEVERITIES, SEVERITY_LABEL, TOOL_LABEL, toolLabel, typeLabel } from './labels';
 export interface FilterOptions {
@@ -17,6 +17,7 @@ function activeChips(f: ThreadFilters): { key: keyof ThreadFilters; label: strin
   const chips: { key: keyof ThreadFilters; label: string }[] = [];
   if (f.repo) chips.push({ key: 'repo', label: `Repository: ${f.repo}` });
   if (f.tool) chips.push({ key: 'tool', label: `Tool: ${toolLabel(f.tool)}` });
+  if (f.host) chips.push({ key: 'host', label: `Source: ${HOST_LABEL[f.host]}` });
   if (f.from) chips.push({ key: 'from', label: `From: ${f.from}` });
   if (f.to) chips.push({ key: 'to', label: `To: ${f.to}` });
   if (f.type) chips.push({ key: 'type', label: `Type: ${typeLabel(f.type)}` });
@@ -32,6 +33,7 @@ function activeChips(f: ThreadFilters): { key: keyof ThreadFilters; label: strin
 }
 const MORE_KEYS: (keyof ThreadFilters)[] = ['repo', 'type', 'from', 'to', 'prAuthor', 'devResponder', 'prState', 'classification'];
 const TOOLS = Object.keys(TOOL_LABEL);
+const HOST_LABEL: Record<CodeHost, string> = { github: 'GitHub', gitlab: 'GitLab' };
 
 function Seg({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -114,6 +116,11 @@ export function FilterBar({
         <Seg label="Tool">
           {TOOLS.map((t) => (
             <Quick key={t} on={filters.tool === t} onClick={() => toggle('tool', t)} className={`q-tool tool-${t}`}>{toolLabel(t)}</Quick>
+          ))}
+        </Seg>
+        <Seg label="Source">
+          {CODE_HOSTS.map((h) => (
+            <Quick key={h} on={filters.host === h} onClick={() => toggle('host', h)} className={`q-host host-${h}`}>{HOST_LABEL[h]}</Quick>
           ))}
         </Seg>
         <Seg label="Status">
