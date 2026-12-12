@@ -22,12 +22,15 @@
 .widget-cell.size-medium { grid-column: span 4; }
 .widget-cell.size-large { grid-column: span 6; }
 .widget-cell.size-wide { grid-column: 1 / -1; }
-@media (max-width: 1000px) {
+/* Sizes follow the room the grid has, not the window: the same dashboard stacks inside the narrow chat preview
+   and keeps its layout on Metrics. */
+.widget-grid { container-type: inline-size; }
+@container (max-width: 900px) {
   .widget-cell.size-small { grid-column: span 6; }
   .widget-cell.size-medium, .widget-cell.size-large { grid-column: span 12; }
 }
-@media (max-width: 600px) {
-  .widget-cell.size-small { grid-column: span 12; }
+@container (max-width: 560px) {
+  .widget-cell.size-small, .widget-cell.size-medium, .widget-cell.size-large { grid-column: span 12; }
 }
 .widget-tools { display: flex; gap: var(--space-1); justify-content: flex-end; margin-bottom: var(--space-1); }
 .widget-tools button { min-height: 2rem; padding: 0.1rem 0.6rem; }
@@ -170,3 +173,9 @@
 .wcolor-red { --w-s1: #dc2626; --w-s2: #7c3aed; --w-s3: #0891b2; --w-s4: #16a34a; --w-s5: #d97706; --w-s6: #2563eb; --w-s7: #64748b; --w-s8: #db2777; }
 .wcolor-neutral { --w-s1: #64748b; --w-s2: #2563eb; --w-s3: #7c3aed; --w-s4: #0891b2; --w-s5: #16a34a; --w-s6: #d97706; --w-s7: #db2777; --w-s8: #ea580c; }
 .widget-tools select { padding-right: 1.4rem !important; background-position: right 0.35rem center; background-size: 0.6rem auto; }
+
+/* Full-size preview of a proposed dashboard, opened from the chat */
+.board-fullview { position: fixed; inset: 0; z-index: 60; overflow: auto; padding: clamp(0.75rem, 3vw, 2rem); background: color-mix(in srgb, var(--bg) 82%, transparent); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+.board-fullview-inner { max-width: 1200px; margin: 0 auto; padding: var(--space-5); border-radius: var(--radius-lg); background: var(--gradient) no-repeat, var(--bg); border: 1px solid var(--border); box-shadow: 0 30px 80px -20px rgba(15, 23, 42, 0.35); }
+.board-fullview-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--space-3); margin-bottom: var(--space-3); }
+.board-fullview-head h2 { margin: 0.15rem 0 0; }

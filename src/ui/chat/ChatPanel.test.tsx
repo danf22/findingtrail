@@ -473,6 +473,22 @@ describe('assistant dashboard preview', () => {
     expect(within(card).getByRole('button', { name: 'Save to Metrics' })).toBeEnabled();
     expect(dashboards.create).not.toHaveBeenCalled();
   });
+  it('opens the full-size preview, saves from it and closes with Escape back to the button', async () => {
+    const dashboards = fakeDashboards();
+    render(withDashboards(fakeChat(proposal).api, dashboards));
+    const dialog = await openPanel();
+    const card = await ask(dialog);
+    const opener = await within(card).findByRole('button', { name: 'View full size' });
+    await userEvent.click(opener);
+    const full = await screen.findByRole('dialog', { name: 'Full-size preview: Risk overview' });
+    expect(within(full).getByText('Preview · not saved yet')).toBeInTheDocument();
+    expect(within(full).getByText('Open findings')).toBeInTheDocument();
+    await userEvent.click(within(full).getByRole('button', { name: 'Save to Metrics' }));
+    expect(dashboards.create).toHaveBeenCalledTimes(1);
+    await userEvent.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog', { name: 'Full-size preview: Risk overview' })).toBeNull();
+    expect(screen.getByRole('dialog', { name: 'Assistant' })).toBeInTheDocument();
+  });
   it('saves once with the validated draft on an explicit click and shows the saved state', async () => {
     const dashboards = fakeDashboards();
     render(withDashboards(fakeChat(proposal).api, dashboards));
