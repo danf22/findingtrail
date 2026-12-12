@@ -169,3 +169,4 @@
 .wcolor-orange { --w-s1: #ea580c; --w-s2: #7c3aed; --w-s3: #0891b2; --w-s4: #16a34a; --w-s5: #db2777; --w-s6: #2563eb; --w-s7: #64748b; --w-s8: #d97706; }
 .wcolor-red { --w-s1: #dc2626; --w-s2: #7c3aed; --w-s3: #0891b2; --w-s4: #16a34a; --w-s5: #d97706; --w-s6: #2563eb; --w-s7: #64748b; --w-s8: #db2777; }
 .wcolor-neutral { --w-s1: #64748b; --w-s2: #2563eb; --w-s3: #7c3aed; --w-s4: #0891b2; --w-s5: #16a34a; --w-s6: #d97706; --w-s7: #db2777; --w-s8: #ea580c; }
+.widget-tools select { padding-right: 1.4rem !important; background-position: right 0.35rem center; background-size: 0.6rem auto; }
