@@ -15,6 +15,7 @@ import {
   TOP_TABLE_LIMIT,
   TREND_WEEKS,
   WIDGET_CATALOG,
+  WIDGET_SIZES,
   WIDGET_TYPES,
   type DashboardDraft,
   type DashboardSpec,
@@ -59,11 +60,12 @@ function parseWidget(raw: unknown, index: number): DashboardWidget {
   if (!isRecord(raw)) return bad(`${at} must be an object`);
   const type = oneOf<WidgetType>(raw.type, WIDGET_TYPES, `${at}.type`);
   const where = `${at} (${type})`;
-  onlyKeys(raw, ['id', 'type', 'title', 'filters', ...WIDGET_CATALOG[type].options], where);
+  onlyKeys(raw, ['id', 'type', 'title', 'size', 'filters', ...WIDGET_CATALOG[type].options], where);
   if (typeof raw.id !== 'string' || !ID.test(raw.id)) bad(`${where}: id must match ${ID.source}`);
   const base = {
     id: raw.id as string,
     ...(raw.title === undefined ? {} : { title: title(raw.title, `${where}: title`, MAX_WIDGET_TITLE) }),
+    ...(raw.size === undefined ? {} : { size: oneOf(raw.size, WIDGET_SIZES, `${where}: size`) }),
     filters: parseToolFilters(raw.filters),
   };
   switch (type) {

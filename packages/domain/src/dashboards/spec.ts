@@ -27,10 +27,14 @@ export const TREND_WEEKS = { min: 4, max: 52, default: 12 } as const;
 export const TOP_TABLE_LIMIT = { min: 1, max: 20, default: 5 } as const;
 export const MERGED_OPEN_LIMIT = { min: 1, max: 10, default: 5 } as const;
 
+/** Width of a widget in the dashboard grid. Absent means the type's default (`defaultWidgetSize`). */
+export const WIDGET_SIZES = ['small', 'medium', 'large', 'wide'] as const;
+export type WidgetSize = (typeof WIDGET_SIZES)[number];
 interface WidgetBase {
   /** Unique within the spec; `^[a-z0-9-]{1,24}$`. */
   id: string;
   title?: string;
+  size?: WidgetSize;
   /** Never contains `findingsOnly`: the compute step always adds it. */
   filters: ThreadFilters;
 }
@@ -160,6 +164,7 @@ export function dashboardToolInputSchema(): Record<string, unknown> {
             id: { type: 'string', pattern: '^[a-z0-9-]{1,24}$', description: 'Unique id within the dashboard, lowercase letters, digits and dashes.' },
             type: { type: 'string', enum: [...WIDGET_TYPES] },
             title: { type: 'string', maxLength: MAX_WIDGET_TITLE },
+            size: { type: 'string', enum: [...WIDGET_SIZES], description: 'Optional width: small, medium, large or wide.' },
             filters: FILTERS_SCHEMA,
             metric: { type: 'string', enum: [...new Set([...KPI_METRICS, ...RESPONSE_METRICS])], description: 'kpi: a KPI metric. response_time: first_reply or resolution.' },
             by: { type: 'string', enum: [...new Set([...BREAKDOWN_BY, ...TOP_TABLE_BY])], description: 'breakdown and top_table only.' },

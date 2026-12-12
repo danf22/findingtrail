@@ -38,7 +38,7 @@ export default function App() {
             ) : route.name === 'developers' ? (
               <Developers filters={route.filters} />
             ) : route.name === 'metrics' ? (
-              <Dashboard filters={route.filters} board={route.board} dash={route.dash} role={role} />
+              <Dashboard filters={route.filters} board={route.board} dash={route.dash} role={role} plain={route.plain} />
             ) : (
               <Explorer filters={route.filters} />
             )}

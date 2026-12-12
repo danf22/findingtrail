@@ -1,4 +1,4 @@
-import type { KeyboardEvent } from 'react';
+import { useEffect, useState, type KeyboardEvent } from 'react';
 import {
   aggregateSnapshots,
   type Aggregate,
@@ -10,7 +10,9 @@ import {
   topDevs,
   topRepos,
   type ThreadFilters,
+  OVERVIEW_SPEC,
 } from '@findingtrail/domain';
+import { openInEditMode, readStartPage } from './dashboards/startPage';
 import { useDataSource } from '../data/DataProvider';
 import { BarList, TrendChart } from './charts';
 import { formatDuration } from './format';
@@ -34,9 +36,14 @@ const TABS: { board: Board; label: string }[] = [
   { board: 'mine', label: 'My dashboards' },
   { board: 'shared', label: 'Shared' },
 ];
-export function Dashboard({ filters, board = 'overview', dash, role }: { filters: ThreadFilters; board?: Board; dash?: string; role?: Role }) {
+export function Dashboard({ filters, board = 'overview', dash, role, plain = false }: { filters: ThreadFilters; board?: Board; dash?: string; role?: Role; plain?: boolean }) {
   const source = useDataSource();
   const tabs = source.dashboards !== undefined;
+  // The Metrics nav link opens the user's start dashboard, when one is chosen; the Overview tab always shows Overview.
+  const start = tabs && plain ? readStartPage() : null;
+  useEffect(() => {
+    if (start) navigate(boardHref(start.scope, start.id), true);
+  }, [start?.scope, start?.id]);
   const active: Board = tabs ? board : 'overview';
   const onKeyDown = (e: KeyboardEvent, index: number) => {
     const last = TABS.length - 1;
@@ -69,13 +76,29 @@ export function Dashboard({ filters, board = 'overview', dash, role }: { filters
         </div>
       ) : null}
       <div id="board-panel" role={tabs ? 'tabpanel' : undefined} aria-labelledby={tabs ? `board-tab-${active}` : undefined}>
-        {active === 'overview' ? <Overview filters={filters} /> : <Boards key={active} scope={active} dash={dash} role={role} />}
+        {start ? null : active === 'overview' ? <Overview filters={filters} customizable={tabs} /> : <Boards key={active} scope={active} dash={dash} role={role} />}
       </div>
     </section>
   );
 }
-function Overview({ filters }: { filters: ThreadFilters }) {
+function Overview({ filters, customizable }: { filters: ThreadFilters; customizable: boolean }) {
   const source = useDataSource();
+  const [copyError, setCopyError] = useState<string | null>(null);
+  const [copying, setCopying] = useState(false);
+  const customize = async () => {
+    const api = source.dashboards;
+    if (!api) return;
+    setCopying(true);
+    setCopyError(null);
+    try {
+      const d = await api.create({ title: 'My overview', spec: OVERVIEW_SPEC });
+      openInEditMode(d.id);
+      navigate(boardHref('mine', d.id));
+    } catch (e) {
+      setCopyError(e instanceof Error && e.message ? e.message : 'Could not create the dashboard. Try again.');
+      setCopying(false);
+    }
+  };
   const range = { repo: filters.repo, from: filters.from, to: filters.to };
   const { state, retry } = useAsync(async () => {
     const [snapshots, rows] = await Promise.all([source.getSnapshots({ repo: range.repo }), source.listAllThreadRows()]);
@@ -96,6 +119,13 @@ function Overview({ filters }: { filters: ThreadFilters }) {
   };
   return (
     <>
+      {customizable ? (
+        <div className="overview-customize">
+          <p className="panel-note">This overview is the same for everyone. Make your own copy to add, remove, resize and filter widgets.</p>
+          <button type="button" className="btn-primary" onClick={() => void customize()} disabled={copying}>{copying ? 'Creating…' : 'Customize'}</button>
+          {copyError ? <p role="alert" className="status-error">{copyError}</p> : null}
+        </div>
+      ) : null}
       <div className="filters-card">
       <form className="filters" aria-label="Metrics filters" onSubmit={(e) => e.preventDefault()}>
         <label>

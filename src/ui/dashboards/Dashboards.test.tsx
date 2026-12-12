@@ -95,16 +95,33 @@ describe('Metrics tabs', () => {
     expect(await screen.findByRole('tab', { name: 'Overview', selected: true })).toHaveFocus();
   });
 
+  it('Customize copies the Overview into My dashboards and opens it in edit mode', async () => {
+    renderApp(createDemoSource(), '#/metrics');
+    await userEvent.click(await screen.findByRole('button', { name: 'Customize' }));
+    expect(await screen.findByRole('toolbar', { name: 'Edit dashboard' })).toBeInTheDocument();
+    expect(window.location.hash).toMatch(/^#\/metrics\?board=mine&dash=/);
+    expect(screen.getByText(/12 of 12 widgets/)).toBeInTheDocument();
+  });
+  it('the Metrics link opens the start dashboard; the Overview tab still shows the Overview', async () => {
+    window.localStorage.setItem('findingtrail-metrics-start', JSON.stringify({ scope: 'mine', id: 'gone' }));
+    renderApp(createDemoSource(), '#/metrics');
+    await waitFor(() => expect(window.location.hash).toBe('#/metrics?board=mine&dash=gone'));
+    expect(await screen.findByText('That dashboard is not available.')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('tab', { name: 'Overview' }));
+    expect(await screen.findByRole('region', { name: 'By severity' })).toBeInTheDocument();
+    window.localStorage.removeItem('findingtrail-metrics-start');
+  });
   it('hides the tabs when dashboards are not available', async () => {
     renderBoards(undefined);
     expect(await screen.findByRole('region', { name: 'By severity' })).toBeInTheDocument();
     expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
   });
 
-  it('suggests the assistant when there are no dashboards', async () => {
+  it('suggests New dashboard and the assistant when there are no dashboards', async () => {
     renderBoards(fakeApi([]), { board: 'mine' });
     expect(await screen.findByText('No dashboards yet.')).toBeInTheDocument();
-    expect(screen.getByText(/Ask the assistant: "Build a board-level dashboard with open critical findings and a weekly trend"/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '+ New dashboard' })).toBeInTheDocument();
+    expect(screen.getByText(/ask the assistant: "Build a board-level dashboard with open critical findings and a weekly trend"/)).toBeInTheDocument();
   });
 
   it('lists dashboards with widget count and published badge', async () => {
@@ -161,13 +178,63 @@ describe('Saved dashboard', () => {
     expect(api.items[0].title).toBe('Board report');
   });
 
-  it('reorders widgets up and down and persists the order', async () => {
+  it('reorders widgets in edit mode and stores the order only on Save', async () => {
     const api = fakeApi([row({})]);
     renderBoards(api, { board: 'mine', dash: 'd1' });
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit dashboard' }));
     await userEvent.click(await screen.findByRole('button', { name: 'Move Severity mix up' }));
+    expect(api.items[0].spec.widgets.map((w) => w.id)).toEqual(['total', 'sev', 'age']);
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(api.items[0].spec.widgets.map((w) => w.id)).toEqual(['sev', 'total', 'age']));
-    await userEvent.click(await screen.findByRole('button', { name: 'Move Severity mix down' }));
-    await waitFor(() => expect(api.items[0].spec.widgets.map((w) => w.id)).toEqual(['total', 'sev', 'age']));
+    expect(screen.queryByRole('toolbar', { name: 'Edit dashboard' })).not.toBeInTheDocument();
+  });
+  it('Cancel drops every change of the edit session', async () => {
+    const api = fakeApi([row({})]);
+    renderBoards(api, { board: 'mine', dash: 'd1' });
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit dashboard' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Remove Aging' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(api.items[0].spec.widgets).toHaveLength(3);
+    expect(await screen.findByRole('region', { name: 'Aging' })).toBeInTheDocument();
+  });
+  it('adds a widget from the gallery, edits its options and filters with a preview, resizes it and saves', async () => {
+    const api = fakeApi([row({})]);
+    renderBoards(api, { board: 'mine', dash: 'd1' });
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit dashboard' }));
+    await userEvent.click(screen.getByRole('button', { name: '+ Add widget' }));
+    const gallery = screen.getByRole('region', { name: 'Add a widget' });
+    await userEvent.click(within(gallery).getByRole('button', { name: 'Add Breakdown' }));
+    const editor = await screen.findByRole('complementary', { name: /^Edit / });
+    await userEvent.type(within(editor).getByLabelText('Title'), 'Open by tool');
+    await userEvent.selectOptions(within(editor).getByLabelText('Group by'), 'tool');
+    await userEvent.selectOptions(within(editor).getByLabelText('Severity'), 'critical');
+    expect(within(editor).getByLabelText('Preview')).toHaveTextContent('Open by tool');
+    await userEvent.click(within(editor).getByRole('button', { name: 'Apply' }));
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Size of Open by tool' }), 'wide');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(api.items[0].spec.widgets).toHaveLength(4));
+    expect(api.items[0].spec.widgets[3]).toMatchObject({ type: 'breakdown', by: 'tool', title: 'Open by tool', size: 'wide', filters: { severity: 'critical' } });
+  });
+  it('creates a dashboard from a template and opens it in edit mode', async () => {
+    const api = fakeApi([]);
+    renderBoards(api, { board: 'mine' });
+    await userEvent.click(await screen.findByRole('button', { name: '+ New dashboard' }));
+    const form = screen.getByRole('form', { name: 'New dashboard' });
+    await userEvent.click(within(form).getByRole('radio', { name: /Critical risk/ }));
+    expect(within(form).getByLabelText('Dashboard title')).toHaveValue('Critical risk');
+    await userEvent.click(within(form).getByRole('button', { name: 'Create and edit' }));
+    await waitFor(() => expect(api.items).toHaveLength(1));
+    expect(api.items[0].title).toBe('Critical risk');
+    expect(window.location.hash).toBe(`#/metrics?board=mine&dash=${api.items[0].id}`);
+  });
+  it('remembers a dashboard as the start page of Metrics', async () => {
+    window.localStorage.removeItem('findingtrail-metrics-start');
+    const api = fakeApi([row({})]);
+    renderBoards(api, { board: 'mine', dash: 'd1' });
+    await userEvent.click(await screen.findByRole('button', { name: '☆ Use as my start page' }));
+    expect(JSON.parse(window.localStorage.getItem('findingtrail-metrics-start')!)).toEqual({ scope: 'mine', id: 'd1' });
+    expect(screen.getByRole('button', { name: '★ Start page' })).toHaveAttribute('aria-pressed', 'true');
+    window.localStorage.removeItem('findingtrail-metrics-start');
   });
 
   it('asks for confirmation before deleting', async () => {

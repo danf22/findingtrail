@@ -4,7 +4,8 @@ export type Board = 'overview' | 'mine' | 'shared';
 export type Route =
   | { name: 'list'; filters: ThreadFilters }
   | { name: 'thread'; id: string; back: string }
-  | { name: 'metrics'; filters: ThreadFilters; board: Board; dash?: string }
+  /** `plain`: bare `#/metrics` (the nav link), where a chosen start dashboard may take over. */
+  | { name: 'metrics'; filters: ThreadFilters; board: Board; dash?: string; plain?: boolean }
   | { name: 'insights'; filters: ThreadFilters }
   | { name: 'developers'; filters: ThreadFilters }
   | { name: 'admin' };
@@ -21,7 +22,7 @@ export function parseHash(hash: string): Route {
     const p = new URLSearchParams(search);
     const b = p.get('board');
     const board: Board = b === 'mine' || b === 'shared' ? b : 'overview';
-    return { name: 'metrics', filters: filtersFromSearch(search), board, dash: board === 'overview' ? undefined : p.get('dash') || undefined };
+    return { name: 'metrics', filters: filtersFromSearch(search), board, dash: board === 'overview' ? undefined : p.get('dash') || undefined, ...(search === '' ? { plain: true } : {}) };
   }
   return { name: 'list', filters: filtersFromSearch(search) };
 }
@@ -30,7 +31,7 @@ export const listHref = (f: ThreadFilters = {}) => withSearch('/', filtersToSear
 export const metricsHref = (f: ThreadFilters = {}) => withSearch('/metrics', filtersToSearch(f));
 /** Saved dashboards: the tab (`mine` or `shared`) and optionally one dashboard. */
 export const boardHref = (board: Board, dash?: string) =>
-  board === 'overview' ? '#/metrics' : `#/metrics?board=${board}${dash ? `&dash=${encodeURIComponent(dash)}` : ''}`;
+  board === 'overview' ? '#/metrics?board=overview' : `#/metrics?board=${board}${dash ? `&dash=${encodeURIComponent(dash)}` : ''}`;
 export const insightsHref = (f: ThreadFilters = {}) => withSearch('/insights', filtersToSearch(f));
 export const developersHref = (f: ThreadFilters = {}) => withSearch('/developers', filtersToSearch(f));
 /** `back` keeps the explorer filters so you can return to the same list. */

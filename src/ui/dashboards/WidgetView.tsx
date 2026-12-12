@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { useMemo } from 'react';
 import {
   computeWidget,
+  widgetSize,
   type DashboardWidget,
   type KpiMetric,
   type ThreadRow,
@@ -233,7 +234,7 @@ export function DashboardCanvas({ widgets, rows }: { widgets: DashboardWidget[];
   return (
     <div className="widget-grid">
       {widgets.map((w) => (
-        <div key={w.id} className={`widget-cell widget-${w.type}`}>
+        <div key={w.id} className={`widget-cell widget-${w.type} size-${widgetSize(w)}`}>
           <WidgetView widget={w} rows={rows} />
         </div>
       ))}
