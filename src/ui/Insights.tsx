@@ -5,7 +5,7 @@ import { useDataSource } from '../data/DataProvider';
 import type { AdminApi, InsightsScope } from '../data/types';
 import { formatDuration } from './Dashboard';
 import { formatDateTime, toolLabel } from './labels';
-import { insightsHref, listHref, navigate } from './router';
+import { insightsHref, listHref, navigate, reportHref } from './router';
 import { EmptyState, ErrorState, Loading } from './states';
 import { SeverityBar } from './SeverityBar';
 import { ToolBadge } from './ToolBadge';
@@ -80,6 +80,9 @@ export function Insights({ filters, role }: { filters: ThreadFilters; role?: Rol
           </label>
         </form>
       </div>
+      <p className="insights-report-link">
+        <a className="btn-link" href={reportHref(range)}>Executive report (PDF) →</a>
+      </p>
       {admin ? <RunActions admin={admin} scope={scopeOf(filters)} onDone={() => setVersion((v) => v + 1)} /> : null}
       {state.status === 'loading' ? <Loading label="Loading insights…" rows={5} /> : null}
       {state.status === 'error' ? <ErrorState message="Could not load insights." retry={retry} /> : null}

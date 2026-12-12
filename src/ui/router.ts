@@ -7,6 +7,7 @@ export type Route =
   /** `plain`: bare `#/metrics` (the nav link), where a chosen start dashboard may take over. */
   | { name: 'metrics'; filters: ThreadFilters; board: Board; dash?: string; plain?: boolean }
   | { name: 'insights'; filters: ThreadFilters }
+  | { name: 'report'; filters: ThreadFilters }
   | { name: 'developers'; filters: ThreadFilters }
   | { name: 'admin' };
 export function parseHash(hash: string): Route {
@@ -17,6 +18,7 @@ export function parseHash(hash: string): Route {
   }
   if (path === '/admin') return { name: 'admin' };
   if (path === '/insights') return { name: 'insights', filters: filtersFromSearch(search) };
+  if (path === '/report') return { name: 'report', filters: filtersFromSearch(search) };
   if (path === '/developers') return { name: 'developers', filters: filtersFromSearch(search) };
   if (path === '/metrics') {
     const p = new URLSearchParams(search);
@@ -33,6 +35,8 @@ export const metricsHref = (f: ThreadFilters = {}) => withSearch('/metrics', fil
 export const boardHref = (board: Board, dash?: string) =>
   board === 'overview' ? '#/metrics?board=overview' : `#/metrics?board=${board}${dash ? `&dash=${encodeURIComponent(dash)}` : ''}`;
 export const insightsHref = (f: ThreadFilters = {}) => withSearch('/insights', filtersToSearch(f));
+/** The printable executive report for a scope. */
+export const reportHref = (f: ThreadFilters = {}) => withSearch('/report', filtersToSearch(f));
 export const developersHref = (f: ThreadFilters = {}) => withSearch('/developers', filtersToSearch(f));
 /** `back` keeps the explorer filters so you can return to the same list. */
 export const threadHref = (id: string, back: ThreadFilters = {}) =>

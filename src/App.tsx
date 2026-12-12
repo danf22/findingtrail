@@ -5,6 +5,8 @@ import { AuthGate } from './ui/AuthGate';
 import { Dashboard } from './ui/Dashboard';
 import { Developers } from './ui/Developers';
 import { Insights } from './ui/Insights';
+import { Report } from './ui/Report';
+import './styles/report.css';
 import { Explorer } from './ui/Explorer';
 import { adminHref, hasInstallReturn, navigate, useRoute } from './ui/router';
 import { ThreadDetail } from './ui/ThreadDetail';
@@ -28,13 +30,15 @@ export default function App() {
     <ThemeProvider>
       <AuthGate>
         {(signOut, role, freshSignIn, exitDemo) => (
-          <AppShell active={route.name === 'thread' ? 'list' : route.name} signOut={signOut} role={role} openAssistant={freshSignIn} exitDemo={exitDemo}>
+          <AppShell active={route.name === 'thread' ? 'list' : route.name === 'report' ? 'insights' : route.name} signOut={signOut} role={role} openAssistant={freshSignIn} exitDemo={exitDemo}>
             {route.name === 'admin' ? (
               <Admin role={role} />
             ) : route.name === 'thread' ? (
               <ThreadDetail key={route.id} id={route.id} back={route.back} role={role} />
             ) : route.name === 'insights' ? (
               <Insights filters={route.filters} role={role} />
+            ) : route.name === 'report' ? (
+              <Report filters={route.filters} />
             ) : route.name === 'developers' ? (
               <Developers filters={route.filters} />
             ) : route.name === 'metrics' ? (

@@ -1,0 +1,62 @@
+/* ---------- Executive report: an A4-like page on screen, the same page in print ---------- */
+.insights-report-link { margin: 0 0 var(--space-3); text-align: right; }
+.insights-report-link a { font-weight: 700; }
+.report-actions { display: flex; flex-wrap: wrap; align-items: end; gap: var(--space-3); margin-bottom: var(--space-4); }
+.report-actions > a { align-self: center; margin-right: auto; }
+.report-actions .filters { display: flex; gap: var(--space-2); flex-wrap: wrap; }
+.report-actions .filters label { display: grid; gap: 0.2rem; font-size: 0.8rem; font-weight: 600; }
+.report-actions .panel-note { flex-basis: 100%; text-align: right; font-size: 0.8rem; }
+.report-page {
+  max-width: 60rem; margin: 0 auto; padding: 2.2rem 2.4rem; display: grid; gap: var(--space-4);
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow);
+}
+.report-head { display: flex; justify-content: space-between; gap: var(--space-3); padding-bottom: var(--space-3); border-bottom: 3px solid transparent; border-image: var(--grad-brand, linear-gradient(90deg, var(--accent), #7c5cff)) 1; }
+.report-head h2 { margin: 0.2rem 0; font-size: 1.6rem; letter-spacing: -0.02em; }
+.report-head p { margin: 0; }
+.report-kicker { font-size: 0.75rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); }
+.report-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-2); }
+@media (max-width: 760px) { .report-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.report-kpi { display: grid; gap: 0.15rem; padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius); color: var(--text); text-decoration: none; background: var(--surface-2); }
+.report-kpi:hover { border-color: var(--accent); }
+.report-kpi-label { font-size: 0.7rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--text-muted); }
+.report-kpi-value { font-size: 1.45rem; font-weight: 800; line-height: 1.15; }
+.report-kpi .muted { font-size: 0.78rem; }
+.report-section h3 { margin: 0 0 var(--space-2); font-size: 1.05rem; }
+.report-section h4 { margin: var(--space-3) 0 var(--space-1); font-size: 0.9rem; }
+.report-section p { margin: 0 0 var(--space-2); }
+.report-section ol { margin: 0; padding-left: 1.3rem; }
+.report-note { font-size: 0.78rem; color: var(--text-muted); }
+.report-table td, .report-table th { white-space: nowrap; }
+.report-columns { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-4); }
+@media (max-width: 760px) { .report-columns { grid-template-columns: 1fr; } .report-page { padding: 1.2rem; } }
+.report-trend .panel { box-shadow: none; border: 1px solid var(--border); }
+.report-trend .trend-chart { max-height: 13rem; }
+.report-foot { padding-top: var(--space-3); border-top: 1px solid var(--border); font-size: 0.75rem; color: var(--text-muted); }
+
+@page { size: A4; margin: 12mm; }
+@media print {
+  /* Print is always light, whatever theme is on screen. */
+  :root, :root[data-theme='dark'] {
+    color-scheme: light; --bg: #fff; --surface: #fff; --surface-2: #f4f6fb; --border: #d5dbe6; --text: #0f172a; --text-muted: #475569;
+    --accent: #1d4ed8; --chart-line: #1d4ed8; --chart-grid: #d5dbe6;
+  }
+  html, body { background: #fff !important; }
+  .shell { background: none !important; }
+  .shell::before { display: none; }
+  /* Only the report page is printed: no top bar, banners, assistant, footer or report controls. */
+  .shell > :not(main), .report-actions { display: none !important; }
+  main { padding: 0 !important; max-width: none !important; }
+  .report-page { max-width: none; padding: 0; border: 0; box-shadow: none; background: #fff; color: #0f172a; gap: 10px; }
+  .report-kpi { background: #f4f6fb; border-color: #d5dbe6; color: #0f172a; break-inside: avoid; }
+  .report-section, .report-columns, .report-trend { break-inside: avoid; }
+  /* A4 is narrower than the mobile breakpoint: keep the desktop grid on paper. */
+  .report-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
+  .report-columns { grid-template-columns: 1fr 1fr !important; }
+  .report-kpi-value { font-size: 1.2rem; }
+  /* Glows print as solid blocks. */
+  .report-page .sev, .report-page .pill { box-shadow: none !important; text-shadow: none !important; }
+  .report-page .mini-table td { padding-top: 4px; padding-bottom: 4px; }
+  .report-page a { color: inherit; text-decoration: none; }
+  .report-kpi-value, .report-head h2 { color: #0f172a; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
