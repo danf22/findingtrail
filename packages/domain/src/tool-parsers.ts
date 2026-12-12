@@ -43,7 +43,26 @@ function parseSnyk(body: string): ParsedFinding | null {
     const severity = ORDER[idx]!;
     if (!best || rank(severity) < rank(best.severity)) best = { type, severity };
   }
-  return best ?? { type: 'unknown', severity: 'unknown' };
+  return best ?? parseSnykLegacy(body) ?? { type: 'unknown', severity: 'unknown' };
+}
+
+/** Older layout, one row per severity: `| ![](...severity-high.svg) | **High** | **2** |`. */
+const SNYK_LEGACY_ROW = /^\|[^|]*\|\s*\**(Critical|High|Medium|Low)\**\s*\|\s*\**(\d+)\**\s*\|/gim;
+/** The failing checks of the older layout: `:no_entry: **security/snyk** check is complete. 8 issues have been found.` */
+const SNYK_LEGACY_CHECK = /:no_entry:\s*\**(security|license|code)\/snyk\**\s*check/gi;
+const SNYK_CHECK_TYPES: Record<string, string> = { security: 'dependencies', license: 'licenses', code: 'sast' };
+
+function parseSnykLegacy(body: string): ParsedFinding | null {
+  let severity: Severity | null = null;
+  for (const m of body.matchAll(SNYK_LEGACY_ROW)) {
+    if (Number(m[2]) === 0) continue;
+    const s = m[1]!.toLowerCase() as Severity;
+    if (!severity || rank(s) < rank(severity)) severity = s;
+  }
+  if (!severity) return null;
+  // The first failing check names the type; security/snyk (open source dependencies) when none is named.
+  const check = [...body.matchAll(SNYK_LEGACY_CHECK)].map((m) => m[1]!.toLowerCase())[0];
+  return { type: SNYK_CHECK_TYPES[check ?? 'security']!, severity };
 }
 
 const SONAR_SEVERITY: Record<string, Severity> = {

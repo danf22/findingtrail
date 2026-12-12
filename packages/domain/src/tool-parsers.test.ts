@@ -40,6 +40,15 @@ describe('Snyk', () => {
     const body = '### :no_entry: **Snyk checks have failed. 2 issues have been found so far.**\n\n| Status | Scan Engine | Critical | High | Medium | Low | Total (2) |\n|---|---|---|---|---|---|---|\n| :white_check_mark: | Open Source Security| 0 | 0 | 0 | 0 | [ 0 issues](x) |\n| :no_entry: | Licenses| 0 | 0 | 2 | 0 | [ 2 issues](x) |';
     expect(parseToolComment('snyk', body)).toEqual({ type: 'licenses', severity: 'medium' });
   });
+  it('older layout with one row per severity', () => {
+    const rows = (h: number, m: number) =>
+      `### :no_entry: **Snyk checks have failed. ${h + m} issues have been found so far.**\n| Icon     | Severity | Issues  |\n| -------- | -------- | ------- |\n| ![](https://x/severity-critical.svg) | Critical | 0 |\n| ![](https://x/severity-high.svg) | ${h ? `**High** | **${h}**` : 'High | 0'} |\n| ![](https://x/severity-medium.svg) | ${m ? `**Medium** | **${m}**` : 'Medium | 0'} |\n| ![](https://x/severity-low.svg) | Low | 0 |\n`;
+    const security = ':no_entry: **security/snyk** check is complete. 8 issues have been found. [(View Details)](x)\n:white_check_mark: **license/snyk** check is complete. No issues have been found. [(View Details)](x)';
+    expect(parseToolComment('snyk', rows(2, 6) + security)).toEqual({ type: 'dependencies', severity: 'high' });
+    const license = ':white_check_mark: **security/snyk** check is complete. No issues have been found.\n:no_entry: **license/snyk** check is complete. 3 issues have been found.';
+    expect(parseToolComment('snyk', rows(0, 3) + license)).toEqual({ type: 'licenses', severity: 'medium' });
+    expect(parseToolComment('snyk', rows(0, 0))).toEqual({ type: 'unknown', severity: 'unknown' });
+  });
   it('a Merge Risk review is an upgrade risk, not a finding', () => {
     expect(parse('snyk', snyk, 'snyk-merge-risk')).toEqual({ type: 'upgrade_risk', severity: 'info' });
     for (const level of ['High', 'Medium', 'Low']) {
