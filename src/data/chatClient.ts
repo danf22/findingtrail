@@ -165,7 +165,7 @@ export function createChatApi(client: BackendClientLike, sync: SyncEndpoint): Ch
         res = await fetch(`${base}/chat/message`, {
           method: 'POST',
           headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
-          body: JSON.stringify({ message: input.text, ...(input.conversationId ? { conversationId: input.conversationId } : {}), ...(input.draft ? { draft: input.draft } : {}) }),
+          body: JSON.stringify({ message: input.text, ...(input.conversationId ? { conversationId: input.conversationId } : {}), ...(input.draft ? { draft: input.draft } : {}), ...(input.mode && input.mode !== 'general' ? { mode: input.mode } : {}) }),
           signal,
         });
       } catch (e) {

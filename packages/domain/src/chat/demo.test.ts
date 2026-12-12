@@ -57,3 +57,19 @@ describe('demoChatReply dashboards', () => {
     expect(demoChatReply('Which repositories carry the most open risk?', rows, now).dashboard).toBeUndefined();
   });
 });
+
+describe('demo dashboard builder mode', () => {
+  const rows = datasetToRows(generateDemoDataset());
+  const now = new Date('2025-01-02T00:00:00Z');
+  it('treats a request about a topic as a dashboard request', () => {
+    const r = demoChatReply('Compare our scanners: volume, false positives and response time', rows, now, undefined, 'dashboards');
+    expect(r.dashboard).toBeDefined();
+    expect(r.tools).toContain('propose_dashboard');
+  });
+  it('answers anything else by saying it only builds dashboards', () => {
+    const r = demoChatReply('How do I sign out?', rows, now, undefined, 'dashboards');
+    expect(r.dashboard).toBeUndefined();
+    expect(r.answer).toMatch(/only build dashboards/);
+    expect(r.followUps.length).toBeGreaterThan(0);
+  });
+});

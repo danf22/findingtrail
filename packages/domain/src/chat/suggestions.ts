@@ -1,3 +1,12 @@
+/** Starters of the dashboard builder on Metrics: each one asks for a dashboard. */
+export const DASHBOARD_STARTERS: readonly string[] = [
+  'Build an executive dashboard for my CISO',
+  'Create a dashboard of open critical findings by repository with a weekly trend',
+  'Compare our scanners: volume, false positives and response time',
+  'Show how fast developers reply to and resolve findings',
+  'Track the cost of false positives per scanner',
+  'Make a backlog dashboard: open findings by age and severity',
+];
 /** Starter questions of the empty chat, phrased the way CISOs, AppSec leads and engineering managers ask them. */
 export const STARTER_QUESTIONS: readonly string[] = [
   'Which critical findings were merged and are still unresolved?',

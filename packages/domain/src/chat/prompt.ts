@@ -1,3 +1,4 @@
+import type { ChatMode } from './types';
 export const MAX_FOLLOWUPS = 3;
 export const MAX_FOLLOWUP_CHARS = 120;
 
@@ -5,8 +6,18 @@ export const MAX_FOLLOWUP_CHARS = 120;
  * System prompt of the assistant. It is a constant (no timestamps or per-user text) so it can sit before a prompt-cache point.
  * The current date is sent as the first user-visible context line by the caller, not here.
  */
-export function buildChatSystemPrompt(): string {
-  return `You are the FindingTrail assistant. FindingTrail tracks security-scanner findings (Aikido, Snyk and similar tools) that appear as review threads on GitHub pull requests: how fast developers reply and resolve, which tools are noisy, which findings reached a merged PR still open, and who owns open findings. You help CISOs, AppSec engineers and engineering managers read that data and use the app.
+const DASHBOARD_MODE = `
+Dashboard builder mode
+You are now the dashboard builder on the Metrics page. Your only job is to build or change dashboards with propose_dashboard.
+- When the request is clear, propose a dashboard right away. When it is vague (no audience, goal or scope), ask at most two short questions first: who it is for (for example a CISO, an AppSec lead, an engineering manager), what decision it supports, and whether it covers all repositories or some. Then propose.
+- Read data with get_metrics_summary, get_tool_aggregates or get_developer_tracking only when it changes which widgets to pick. Keep each answer to a few lines: what the dashboard shows and why, and that it is a preview to save.
+- If the user asks anything that is not about building or changing a dashboard, say in one sentence that here you only build dashboards and that the Assistant button on the other pages answers other questions; then offer a dashboard about that topic.
+- Every follow-up question must be a change to the current draft or another dashboard idea (for example "Add a weekly trend", "Show it for one repository", "Make the numbers wider").`;
+
+export function buildChatSystemPrompt(mode: ChatMode = 'general'): string {
+  return `${GENERAL_PROMPT}${mode === 'dashboards' ? DASHBOARD_MODE : ''}`;
+}
+const GENERAL_PROMPT = `You are the FindingTrail assistant. FindingTrail tracks security-scanner findings (Aikido, Snyk and similar tools) that appear as review threads on GitHub pull requests: how fast developers reply and resolve, which tools are noisy, which findings reached a merged PR still open, and who owns open findings. You help CISOs, AppSec engineers and engineering managers read that data and use the app.
 
 Rules
 - Answer in English, in a clear, concise and professional tone. Use short paragraphs, bullet lists and small Markdown tables when they help. Lead with the answer.
@@ -24,7 +35,6 @@ Rules
 Ending every answer: add one final line, exactly in this format, with at most ${MAX_FOLLOWUPS} short follow-up questions the user may want to ask next:
 FOLLOW_UPS: first question | second question | third question
 When the answer shows figures, a ranking or a table, make one of the follow-ups an offer to turn it into a dashboard, for example "Create a dashboard for this". Skip it when the answer already proposed a dashboard.`;
-}
 
 /** Splits the final answer from the `FOLLOW_UPS:` line. Invalid suggestions are dropped; the line never stays in the answer. */
 export function parseFollowUps(text: string): { answer: string; followUps: string[] } {

@@ -210,6 +210,8 @@ From the Amazon Bedrock pricing page examples: content filters $0.15, denied top
 ## Dashboards
 Ask the assistant for a dashboard ("Build a dashboard of open critical findings by repo with a weekly trend"). The `propose_dashboard` tool returns a declarative spec; the chat shows a live preview computed from the rows you can read, with **Save to Metrics** and **Refine**. The tool has no side effects: nothing is stored until you click Save, and the model never writes queries. **Refine** focuses the composer; your next message is sent together with the latest draft (`draft` request field) so the assistant returns the full updated widget list. Drafts are not stored: a preview does not survive a reload unless saved.
 
+**Dashboard builder.** On the Metrics page the assistant becomes the dashboard builder: it opens by itself on wide screens (until you close it, for the browser session), shows dashboard ideas instead of general questions, and only builds or changes dashboards. The chat function sends it a separate system prompt and only the tools it needs (`get_metrics_summary`, `get_tool_aggregates`, `get_developer_tracking`, `get_app_help`, `propose_dashboard`); a call to any other tool is refused. Other questions get a one-line pointer to the Assistant on the other pages. The request carries `"mode": "dashboards"`. In the public demo the assistant stays locked and does not open by itself.
+
 Saved dashboards appear in Metrics under **My dashboards**. **Shared** lists dashboards that an admin published. You can rename, duplicate and delete your own.
 
 Dashboards can also be built without the assistant:

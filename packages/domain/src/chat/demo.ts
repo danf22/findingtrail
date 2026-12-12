@@ -1,7 +1,8 @@
 import type { DashboardDraft } from '../dashboards/spec';
 import type { ThreadRow } from '../query/types';
 import { runTool } from './execute';
-import { STARTER_QUESTIONS } from './suggestions';
+import { DASHBOARD_STARTERS, STARTER_QUESTIONS } from './suggestions';
+import type { ChatMode } from './types';
 
 export interface DemoChatReply {
   /** Tool names "called", in order, so the UI can show the same status text as the live assistant. */
@@ -35,7 +36,7 @@ const SAMPLE_FALLBACK = [
  * runs the same tool executor as the live assistant on the demo rows and writes a templated English answer.
  * No model is called.
  */
-export function demoChatReply(text: string, rows: ThreadRow[], now: Date, draft?: DashboardDraft): DemoChatReply {
+export function demoChatReply(text: string, rows: ThreadRow[], now: Date, draft?: DashboardDraft, mode: ChatMode = 'general'): DemoChatReply {
   const q = text.toLowerCase();
   const tools: string[] = [];
   const call = (name: string, input: Record<string, unknown> = {}): Json => {
@@ -45,12 +46,18 @@ export function demoChatReply(text: string, rows: ThreadRow[], now: Date, draft?
   };
   const reply = (answer: string, followUps: string[] = [], dashboard?: DashboardDraft): DemoChatReply => ({ tools, answer, followUps: followUps.slice(0, 3), ...(dashboard ? { dashboard } : {}) });
   const has = (...words: string[]) => words.some((w) => q.includes(w));
-  if (/\bdashboards?\b|\bboard\b/.test(q) || (draft && /\b(add|remove|drop|delete)\b/.test(q))) {
+  // In the dashboard builder every message asks for a dashboard; elsewhere only messages that say so.
+  const asksDashboard =
+    mode === 'dashboards' ? dashboardWords.test(q) || DASHBOARD_TOPICS.test(q) : /\bdashboards?\b|\bboard\b/.test(q);
+  if (asksDashboard || (draft && /\b(add|remove|drop|delete)\b/.test(q))) {
     const d = demoDashboard(q, draft, call);
     if (d) {
       tools.push('propose_dashboard');
       return reply(d.message, ['Add a weekly trend', 'Remove the table'], d.draft);
     }
+  }
+  if (mode === 'dashboards') {
+    return reply('Here I only build dashboards. Tell me who the dashboard is for and what it should show, or pick one of the ideas below.', DASHBOARD_STARTERS.slice(0, 3));
   }
 
   if (has('connect') && has('github')) {
@@ -134,6 +141,9 @@ const SAMPLE_WIDGETS = [
 ];
 const TABLE_TYPES = ['top_table', 'backlog_age', 'merged_open'];
 /** Deterministic dashboard proposal or refinement for demo mode. It goes through the same validation as the live tool. */
+/** Topics a dashboard can show; in the builder a message about one of them is a dashboard request. */
+const DASHBOARD_TOPICS = /\b(critical|high|severity|scanners?|tools?|trend|backlog|cost|false positives?|repos?|repositor(y|ies)|developers?|teams?|ciso|executive|response|resolution)\b/;
+const dashboardWords = /\bdashboards?\b|\bboard\b|\bbuild\b|\bcreate\b|\bmake\b|\bshow\b|\btrack\b|\bcompare\b/;
 function demoDashboard(
   q: string,
   draft: DashboardDraft | undefined,
@@ -157,7 +167,7 @@ function demoDashboard(
       const next = propose(draft.title, widgets);
       if (next) return { draft: next, message: `${message} This is a sample proposal and it is not saved until you click **Save to Metrics**.` };
     }
-    if (!/\bdashboards?\b|\bboard\b/.test(q)) return null;
+    if (!dashboardWords.test(q)) return null;
   }
   call('get_tool_aggregates');
   const next = propose('Sample risk overview', SAMPLE_WIDGETS);

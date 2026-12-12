@@ -200,3 +200,5 @@
 .chat-lock-secondary { min-height: 2.2rem; border: 0; background: transparent; color: var(--accent); font-size: 0.85rem; }
 .chat-lock-secondary:hover:not(:disabled) { background: var(--accent-soft); border-color: transparent; }
 @media (prefers-reduced-motion: reduce) { .chat-lock-icon, .chat-lock-card { animation: none; } }
+.chat-title h2 { white-space: nowrap; }
+.chat-builder-note { margin: 0 0 var(--space-2); color: var(--text-muted); font-size: 0.9rem; }

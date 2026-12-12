@@ -52,6 +52,8 @@ export interface TurnInput {
   modelId: string;
   maxTokens: number;
   system: string;
+  /** Tools offered to the model; all of them when absent. The dashboard builder gets a smaller set. */
+  tools?: typeof CHAT_TOOL_SPECS;
   runTool(name: string, input: unknown): ToolOutcome;
   history: HistoryMessage[];
   /** Trusted line with the current date. It stays outside the guard. */
@@ -216,7 +218,7 @@ export async function runChatTurn(input: TurnInput, emit: TurnEmit): Promise<Tur
 
   for (let i = 0; i < MAX_ITERATIONS; i++) {
     if (input.now() >= input.deadline || total.in + total.out >= TURN_TOKEN_BUDGET) break;
-    const res = await call(CHAT_TOOL_SPECS, messages);
+    const res = await call(input.tools ?? CHAT_TOOL_SPECS, messages);
     if (res.toolUses.length === 0) return result(false);
 
     const assistant: ContentBlock[] = [];

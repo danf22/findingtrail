@@ -5,6 +5,23 @@ import { BrandMark } from './BrandMark';
 import { ChatPanel } from './chat/ChatPanel';
 import { adminHref, developersHref, insightsHref, listHref, metricsHref, navigate } from './router';
 import { ThemeToggle } from './theme/ThemeToggle';
+const BUILDER_CLOSED = 'findingtrail-dashboard-builder-closed';
+const readBuilderClosed = () => {
+  try {
+    return window.sessionStorage.getItem(BUILDER_CLOSED) === '1';
+  } catch {
+    return false;
+  }
+};
+const writeBuilderClosed = () => {
+  try {
+    window.sessionStorage.setItem(BUILDER_CLOSED, '1');
+  } catch {
+    // storage unavailable: it opens again next time
+  }
+};
+/** The panel covers the page on small screens, so it only opens by itself on wide ones. */
+const wideScreen = () => typeof window.matchMedia !== 'function' || window.matchMedia('(min-width: 1100px)').matches;
 export function AppShell({
   active,
   signOut,
@@ -31,7 +48,26 @@ export function AppShell({
     autoOpened.current = true;
     setChatOpen(true);
   }, [openAssistant, chat]);
+  // On Metrics the assistant is the dashboard builder, and it opens by itself on wide screens until the user
+  // closes it (remembered for the browser session). The public demo shows a locked assistant, so it stays closed.
+  const builder = active === 'metrics';
+  const locked = exitDemo !== undefined;
+  const builderOpened = useRef(false);
+  useEffect(() => {
+    if (!builder) {
+      // Leaving Metrics closes a builder that opened by itself.
+      if (builderOpened.current) setChatOpen(false);
+      builderOpened.current = false;
+      return;
+    }
+    if (!chat || locked || chatOpen || readBuilderClosed() || !wideScreen()) return;
+    builderOpened.current = true;
+    setChatOpen(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [builder, chat, locked]);
   const closeChat = () => {
+    if (builder) writeBuilderClosed();
+    builderOpened.current = false;
     setChatOpen(false);
     launcher.current?.focus();
   };
@@ -71,7 +107,7 @@ export function AppShell({
               aria-haspopup="dialog"
               onClick={() => (chatOpen ? closeChat() : setChatOpen(true))}
             >
-              Assistant
+              {builder ? 'Dashboard builder' : 'Assistant'}
             </button>
           ) : null}
           <ThemeToggle />
@@ -87,7 +123,8 @@ export function AppShell({
           open={chatOpen}
           onClose={closeChat}
           // Public demo visitors see the assistant behind a trial offer instead of a working chat.
-          locked={exitDemo !== undefined}
+          locked={locked}
+          mode={builder ? 'dashboards' : 'general'}
           onSignIn={exitDemo ? () => navigate('#/signin') : undefined}
         />
       ) : null}

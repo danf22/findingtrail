@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import '../../test/setup';
-import { GUARDRAIL_ASSISTANT_BLOCKED_TEXT, STARTER_QUESTIONS, parseDashboardDraft, type ChatEvent } from '@findingtrail/domain';
+import { DASHBOARD_STARTERS, GUARDRAIL_ASSISTANT_BLOCKED_TEXT, STARTER_QUESTIONS, parseDashboardDraft, type ChatEvent } from '@findingtrail/domain';
 import { createDemoSource } from '../../data/demoSource';
 import { DataProvider } from '../../data/DataProvider';
 import type { ChatApi, ChatConversation, ChatMessage, DashboardsApi, DataSource } from '../../data/types';
@@ -62,6 +62,12 @@ async function openPanel() {
   return screen.findByRole('dialog', { name: 'Assistant' });
 }
 
+/** A wide screen for the dashboard builder, which opens by itself only on wide ones. */
+const wide = () => {
+  const real = window.matchMedia;
+  window.matchMedia = ((q: string) => ({ ...real(q), matches: q.includes('min-width') })) as typeof window.matchMedia;
+  return () => (window.matchMedia = real);
+};
 describe('assistant panel: access and focus', () => {
   it.each(['viewer', 'admin'] as const)('opens for the %s role, focuses the input and shows usage', async (role) => {
     render(shell(fakeChat().api, role));
@@ -105,12 +111,42 @@ describe('assistant panel: access and focus', () => {
     expect(screen.queryByRole('button', { name: 'Assistant' })).toBeNull();
   });
   it('opens from every route in the full app', async () => {
-    for (const hash of ['#/', '#/metrics', '#/insights', '#/developers', '#/admin']) {
+    for (const hash of ['#/', '#/insights', '#/developers', '#/admin']) {
       const { unmount } = renderApp(createDemoSource(), hash);
       await userEvent.click(await screen.findByRole('button', { name: 'Assistant' }));
       expect(await screen.findByRole('dialog', { name: 'Assistant' })).toBeInTheDocument();
       unmount();
     }
+  });
+  it('on Metrics opens by itself as the dashboard builder, with dashboard starters, and sends the mode', async () => {
+    window.sessionStorage.removeItem('findingtrail-dashboard-builder-closed');
+    const restore = wide();
+    const source = createDemoSource();
+    const send = vi.spyOn(source.chat!, 'sendMessage');
+    const { unmount } = renderApp(source, '#/metrics');
+    const dialog = await screen.findByRole('dialog', { name: 'Dashboard builder' });
+    const starters = within(dialog).getByRole('list', { name: 'Starter questions' });
+    for (const q of DASHBOARD_STARTERS) expect(within(starters).getByRole('button', { name: q })).toBeInTheDocument();
+    expect(within(starters).queryByRole('button', { name: STARTER_QUESTIONS[0] })).not.toBeInTheDocument();
+    await userEvent.click(within(starters).getByRole('button', { name: DASHBOARD_STARTERS[1] }));
+    expect(send.mock.calls[0]![0]).toMatchObject({ text: DASHBOARD_STARTERS[1], mode: 'dashboards' });
+    expect(await within(dialog).findByRole('button', { name: 'Save to Metrics' })).toBeInTheDocument();
+    unmount();
+    restore();
+  });
+  it('closing the dashboard builder keeps it closed for the session; elsewhere it is the general assistant', async () => {
+    window.sessionStorage.removeItem('findingtrail-dashboard-builder-closed');
+    const restore = wide();
+    const first = renderApp(createDemoSource(), '#/metrics');
+    const dialog = await screen.findByRole('dialog', { name: 'Dashboard builder' });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Close assistant' }));
+    first.unmount();
+    const second = renderApp(createDemoSource(), '#/metrics');
+    expect(await screen.findByRole('button', { name: 'Dashboard builder' })).toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: 'Dashboard builder' })).not.toBeInTheDocument();
+    second.unmount();
+    window.sessionStorage.removeItem('findingtrail-dashboard-builder-closed');
+    restore();
   });
 });
 

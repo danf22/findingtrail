@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactElement } from 'react';
-import { GUARDRAIL_ASSISTANT_BLOCKED_TEXT, MAX_CHAT_MESSAGE_CHARS, STARTER_QUESTIONS, type ChatEvent, type ChatQuota, type DashboardDraft } from '@findingtrail/domain';
+import { DASHBOARD_STARTERS, GUARDRAIL_ASSISTANT_BLOCKED_TEXT, MAX_CHAT_MESSAGE_CHARS, STARTER_QUESTIONS, type ChatEvent, type ChatMode, type ChatQuota, type DashboardDraft } from '@findingtrail/domain';
 import { chatErrorMessage } from '../../data/chatClient';
 import type { ChatApi, ChatConversation } from '../../data/types';
 import { AlertIcon, CheckIcon, ClipboardIcon, ClockIcon, CloseIcon, CopyIcon, FolderIcon, HistoryIcon, InfoIcon, LayersIcon, PlugIcon, PlusIcon, RadarIcon, SendIcon, ShieldIcon, SparkIcon, StopIcon, TrashIcon, TrendIcon, WandIcon } from '../icons';
@@ -76,6 +76,8 @@ const toolStatus = (name: string) => TOOL_STATUS[name] ?? 'Reading data';
 const plain = (md: string) => md.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/[*_`#>]/g, '').replace(/\s+/g, ' ').trim();
 /** One icon per starter question, in the order of STARTER_QUESTIONS: risk, backlog, scanners, AutoFix, response times, repos, trend, summary, audit, help. */
 const STARTER_ICONS: Array<(p: { size?: number }) => ReactElement> = [AlertIcon, LayersIcon, (p) => <RadarIcon {...p} size={16} />, WandIcon, ClockIcon, FolderIcon, TrendIcon, SparkIcon, ClipboardIcon, PlugIcon];
+/** Icons of the dashboard builder starters, in the order of DASHBOARD_STARTERS: executive, critical, scanners, response, cost, backlog. */
+const BUILDER_ICONS: Array<(p: { size?: number }) => ReactElement> = [SparkIcon, AlertIcon, (p) => <RadarIcon {...p} size={16} />, ClockIcon, TrendIcon, LayersIcon];
 const COUNTER_FROM = Math.floor(MAX_CHAT_MESSAGE_CHARS * 0.8);
 const MAX_INPUT_HEIGHT = 160;
 function relativeTime(iso: string, now = Date.now()): string {
@@ -147,7 +149,23 @@ function LockedAssistant({ onSignIn }: { onSignIn?: () => void }) {
   );
 }
 
-export function ChatPanel({ api, open, onClose, locked = false, onSignIn }: { api: ChatApi; open: boolean; onClose: () => void; locked?: boolean; onSignIn?: () => void }) {
+export function ChatPanel({
+  api,
+  open,
+  onClose,
+  locked = false,
+  onSignIn,
+  mode = 'general',
+}: {
+  api: ChatApi;
+  open: boolean;
+  onClose: () => void;
+  locked?: boolean;
+  onSignIn?: () => void;
+  /** `dashboards` on Metrics: the dashboard builder, with its own starters and a model that only builds dashboards. */
+  mode?: ChatMode;
+}) {
+  const builder = mode === 'dashboards';
   const [messages, setMessages] = useState<UiMessage[]>([]);
   const [conversationId, setConversationId] = useState<string | undefined>(undefined);
   const [conversations, setConversations] = useState<ChatConversation[]>([]);
@@ -202,6 +220,22 @@ export function ChatPanel({ api, open, onClose, locked = false, onSignIn }: { ap
     void clip.writeText(m.content).then(() => setCopiedId(m.id), () => {});
   }
 
+  // Switching between the assistant and the dashboard builder starts a fresh conversation.
+  const lastMode = useRef(mode);
+  useEffect(() => {
+    if (lastMode.current === mode) return;
+    lastMode.current = mode;
+    abortRef.current?.abort();
+    setBusy(false);
+    setConversationId(undefined);
+    setMessages([]);
+    setDraft(null);
+    setRefining(false);
+    setFollowUps([]);
+    setError(null);
+    setStatus('');
+    setView('chat');
+  }, [mode]);
   function newChat() {
     if (busy) return;
     setConversationId(undefined);
@@ -314,7 +348,7 @@ export function ChatPanel({ api, open, onClose, locked = false, onSignIn }: { ap
       }
     };
     try {
-      await api.sendMessage({ ...(conversationId ? { conversationId } : {}), text, ...(draft ? { draft } : {}) }, onEvent, controller.signal);
+      await api.sendMessage({ ...(conversationId ? { conversationId } : {}), text, ...(draft ? { draft } : {}), ...(builder ? { mode } : {}) }, onEvent, controller.signal);
     } catch (e) {
       if (isAbort(e) || controller.signal.aborted) {
         patch((m) => ({ ...m, streaming: false, tools: [], stopped: true }));
@@ -352,7 +386,7 @@ export function ChatPanel({ api, open, onClose, locked = false, onSignIn }: { ap
       className="chat-panel"
       style={top > 0 ? { top } : undefined}
       role="dialog"
-      aria-label="Assistant"
+      aria-label={builder ? 'Dashboard builder' : 'Assistant'}
       aria-modal="false"
       hidden={!open}
       onKeyDown={(e) => {
@@ -365,7 +399,7 @@ export function ChatPanel({ api, open, onClose, locked = false, onSignIn }: { ap
       <header className="chat-header">
         <span className="chat-avatar chat-avatar-lg" aria-hidden="true"><SparkIcon size={18} /></span>
         <div className="chat-title">
-          <h2>Assistant</h2>
+          <h2>{builder ? 'Dashboard builder' : 'Assistant'}</h2>
           <p className="chat-subtitle">{locked ? 'Available in a guided trial' : api.sample ? 'Sample mode · no model call' : 'Powered by Amazon Bedrock'}</p>
         </div>
         <span className="chat-protected" title="Bedrock Guardrails check every question and answer">
@@ -425,15 +459,16 @@ export function ChatPanel({ api, open, onClose, locked = false, onSignIn }: { ap
         <div className="chat-body">
           {empty ? (
             <div className="chat-empty">
-              <h3>Ask about your security findings</h3>
+              <h3>{builder ? 'Describe the dashboard you need' : 'Ask about your security findings'}</h3>
+              {builder ? <p className="chat-builder-note">I build dashboards for Metrics from your data. You see a live preview and save it with one click.</p> : null}
               <p className="chat-privacy" title={privacy}>
                 <InfoIcon size={13} />
                 <span aria-hidden="true">Reads data · you save dashboards · stored 30 days</span>
                 <span className="sr-only">{privacy}</span>
               </p>
               <ul className="chat-starters" aria-label="Starter questions">
-                {STARTER_QUESTIONS.map((q, i) => {
-                  const Icon = STARTER_ICONS[i % STARTER_ICONS.length]!;
+                {(builder ? DASHBOARD_STARTERS : STARTER_QUESTIONS).map((q, i) => {
+                  const Icon = (builder ? BUILDER_ICONS : STARTER_ICONS)[i % (builder ? BUILDER_ICONS : STARTER_ICONS).length]!;
                   return (
                     <li key={q}>
                       <button type="button" title={q} onClick={() => void send(q)} disabled={busy || exhausted}>
@@ -549,7 +584,7 @@ export function ChatPanel({ api, open, onClose, locked = false, onSignIn }: { ap
             rows={1}
             maxLength={MAX_CHAT_MESSAGE_CHARS}
             disabled={exhausted}
-            placeholder={exhausted ? "Daily limit reached. It resets at 00:00 UTC." : refining ? 'Describe what to change, e.g. "add Wiz trend"' : 'Ask about findings, tools or developers'}
+            placeholder={exhausted ? "Daily limit reached. It resets at 00:00 UTC." : refining ? 'Describe what to change, e.g. "add Wiz trend"' : builder ? 'Describe a dashboard, e.g. "critical by repo"' : 'Ask about findings, tools or developers'}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={onInputKeyDown}
           />

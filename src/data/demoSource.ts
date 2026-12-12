@@ -79,7 +79,7 @@ function createDemoChat(rows: () => ThreadRow[], state: DemoChatState): ChatApi 
       state.used += 1;
       conv.messages.push({ id: nextId('msg'), role: 'user', content: input.text, createdAt: now.toISOString() });
       onEvent({ type: 'meta', conversationId: conv.id, quota: { used: state.used, limit: state.limit } });
-      const reply = demoChatReply(input.text, rows(), now, input.draft);
+      const reply = demoChatReply(input.text, rows(), now, input.draft, input.mode);
       for (const name of reply.tools) {
         await sleep(10);
         if (signal?.aborted) throw abortError();

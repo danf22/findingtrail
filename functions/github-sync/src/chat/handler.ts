@@ -2,6 +2,11 @@ import { randomUUID } from 'node:crypto';
 import type { Writable } from 'node:stream';
 import {
   buildChatSystemPrompt,
+  CHAT_TOOL_SPECS,
+  DASHBOARD_MODE_TOOLS,
+  isChatMode,
+  type ChatMode,
+  type ChatToolName,
   GUARDRAIL_ASSISTANT_BLOCKED_TEXT,
   hasGuardrailActivity,
   MAX_CHAT_MESSAGE_CHARS,
@@ -72,12 +77,13 @@ const DRAFT_LABEL = 'Current dashboard draft the user wants to change:';
 /** The user's text plus, when refining, the draft as compact JSON. Both go through the guardrail; only the text is stored. */
 const withDraft = (message: string, draft: DashboardDraft | null) => (draft ? `${message}\n\n${DRAFT_LABEL}\n${JSON.stringify(draft)}` : message);
 
-function readBody(event: ChatEvent_): { message: string; conversationId: string | null; draft: DashboardDraft | null } | null {
+function readBody(event: ChatEvent_): { message: string; conversationId: string | null; draft: DashboardDraft | null; mode: ChatMode } | null {
   try {
     const raw = Buffer.from(event.body ?? '', event.isBase64Encoded ? 'base64' : 'utf8').toString('utf8');
     const v = JSON.parse(raw) as unknown;
     if (typeof v !== 'object' || v === null || Array.isArray(v)) return null;
-    const { message, conversationId, draft } = v as Record<string, unknown>;
+    const { message, conversationId, draft, mode } = v as Record<string, unknown>;
+    if (mode !== undefined && !isChatMode(mode)) return null;
     if (typeof message !== 'string') return null;
     const text = message.trim();
     if (text.length < 1 || text.length > MAX_CHAT_MESSAGE_CHARS) return null;
@@ -88,7 +94,7 @@ function readBody(event: ChatEvent_): { message: string; conversationId: string 
       if (!d.ok) return null;
       parsedDraft = d.draft;
     }
-    return { message: text, conversationId: (conversationId as string | null | undefined) ?? null, draft: parsedDraft };
+    return { message: text, conversationId: (conversationId as string | null | undefined) ?? null, draft: parsedDraft, mode: (mode as ChatMode | undefined) ?? 'general' };
   } catch {
     return null;
   }
@@ -165,8 +171,13 @@ export function createChatHandler(deps: ChatDeps) {
             model: deps.model,
             modelId: config.modelId,
             maxTokens: config.maxTokens,
-            system: buildChatSystemPrompt(),
-            runTool: (name, input) => runTool(name, input, { rows: data.rows, insightsRun: data.insightsRun, now }),
+            system: buildChatSystemPrompt(body.mode),
+            tools: body.mode === 'dashboards' ? CHAT_TOOL_SPECS.filter((t) => DASHBOARD_MODE_TOOLS.includes(t.toolSpec.name as ChatToolName)) : CHAT_TOOL_SPECS,
+            // The dashboard builder only offers its tools; a call to any other one is refused, not run.
+            runTool: (name, input) =>
+              body.mode === 'dashboards' && !DASHBOARD_MODE_TOOLS.includes(name as ChatToolName)
+                ? { ok: false, message: `${name} is not available in the dashboard builder`, invalid: true }
+                : runTool(name, input, { rows: data.rows, insightsRun: data.insightsRun, now }),
             history,
             contextLine: `Today (UTC): ${now.toISOString().slice(0, 10)}`,
             userMessage: withDraft(body.message, body.draft),

@@ -212,6 +212,19 @@ describe('chat handler: streaming', () => {
     expect(r.events.map((e) => e.type)).toEqual(['meta', 'tool', 'dashboard', 'delta', 'done']);
     expect(JSON.stringify(s.mem.messages)).not.toContain('"widgets"');
   });
+  it('dashboard builder mode: its own prompt, only its tools, and other tools are refused', async () => {
+    const s = setup({ steps: [{ tools: [{ name: 'search_threads', input: {} }] }, { text: 'Here I only build dashboards.' }] });
+    const r = await s.call({ body: { message: QUESTION, mode: 'dashboards' } });
+    expect(r.meta.statusCode).toBe(200);
+    expect(s.requests[0]!.system).toMatch(/Dashboard builder mode/);
+    expect(s.requests[0]!.tools!.map((t) => t.toolSpec.name).sort()).toEqual(['get_app_help', 'get_developer_tracking', 'get_metrics_summary', 'get_tool_aggregates', 'propose_dashboard']);
+    expect(JSON.stringify(s.requests[1]!.messages.at(-1))).toContain('not available in the dashboard builder');
+    const general = setup();
+    await general.call();
+    expect(general.requests[0]!.system).not.toMatch(/Dashboard builder mode/);
+    expect(general.requests[0]!.tools!.length).toBeGreaterThan(5);
+    expect((await setup().call({ body: { message: QUESTION, mode: 'admin' } })).meta.statusCode).toBe(400);
+  });
   it('passes a draft to the model inside the guarded block and does not store it', async () => {
     const draft = { title: 'Old board', spec: { version: 1, widgets: [{ id: 'trend', type: 'trend', weeks: 12, filters: {} }] } };
     const s = setup();

@@ -31,3 +31,13 @@ describe('parseFollowUps', () => {
     expect(parseFollowUps('A\n**FOLLOW_UPS:** Q1 | Q2\n\n')).toEqual({ answer: 'A', followUps: ['Q1', 'Q2'] });
   });
 });
+
+describe('dashboard builder prompt', () => {
+  it('adds the builder rules only in dashboards mode and stays constant per mode', async () => {
+    const { buildChatSystemPrompt } = await import('./prompt');
+    expect(buildChatSystemPrompt('dashboards')).toMatch(/Your only job is to build or change dashboards/);
+    expect(buildChatSystemPrompt()).not.toMatch(/Dashboard builder mode/);
+    expect(buildChatSystemPrompt('dashboards')).toBe(buildChatSystemPrompt('dashboards'));
+    expect(buildChatSystemPrompt('dashboards').startsWith(buildChatSystemPrompt('general'))).toBe(true);
+  });
+});

@@ -14,6 +14,14 @@ export const CHAT_TOOL_NAMES = [
   'propose_dashboard',
 ] as const;
 export type ChatToolName = (typeof CHAT_TOOL_NAMES)[number];
+/**
+ * `general` answers questions about the findings; `dashboards` is the dashboard builder on the Metrics page: it only
+ * builds and changes dashboards, with the read tools it needs to pick widgets and propose_dashboard.
+ */
+export const CHAT_MODES = ['general', 'dashboards'] as const;
+export type ChatMode = (typeof CHAT_MODES)[number];
+export const isChatMode = (v: unknown): v is ChatMode => typeof v === 'string' && (CHAT_MODES as readonly string[]).includes(v);
+export const DASHBOARD_MODE_TOOLS: readonly ChatToolName[] = ['get_metrics_summary', 'get_tool_aggregates', 'get_developer_tracking', 'get_app_help', 'propose_dashboard'];
 export const isChatToolName = (v: unknown): v is ChatToolName => typeof v === 'string' && (CHAT_TOOL_NAMES as readonly string[]).includes(v);
 
 export const MAX_CHAT_MESSAGE_CHARS = 2000;

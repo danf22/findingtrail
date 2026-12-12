@@ -1,4 +1,4 @@
-import type { ChatEvent, ChatQuota, CostSettings, DashboardDraft, DashboardSpec, InsightsRun, MetricsSnapshot, ReplyLabel, ThreadFilters, ThreadRow, ToolConfig } from '@findingtrail/domain';
+import type { ChatEvent, ChatMode, ChatQuota, CostSettings, DashboardDraft, DashboardSpec, InsightsRun, MetricsSnapshot, ReplyLabel, ThreadFilters, ThreadRow, ToolConfig } from '@findingtrail/domain';
 export type DataMode = 'demo' | 'amplify';
 export interface PageRequest {
   /** Base 0. */
@@ -125,6 +125,8 @@ export interface ChatSendInput {
   text: string;
   /** The dashboard draft the user is refining; sent so the assistant can change it. */
   draft?: DashboardDraft;
+  /** `dashboards` on the Metrics page: the assistant only builds dashboards. */
+  mode?: ChatMode;
 }
 /** Chat assistant for any signed-in user. Rows are read under RLS; sending streams NDJSON events from the chat Lambda. */
 export interface ChatApi {
