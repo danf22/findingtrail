@@ -8,6 +8,7 @@ import {
   mapComment,
   mapPullRequest,
   mapThread,
+  resolveCostSettings,
   resolveModelId,
   resolveTools,
 } from '@findingtrail/domain';
@@ -276,6 +277,8 @@ function createAdminApi(client: BackendClientLike, sync: SyncEndpoint): AdminApi
     },
     setTools: (tools) => updateRow(client, 'app_config', { tools }, 'id', 'singleton'),
     setDemoMode: (on) => updateRow(client, 'app_config', { demo_mode: on }, 'id', 'singleton'),
+    setCostSettings: (cost) =>
+      updateRow(client, 'app_config', { cost_minutes_per_fp: cost.minutesPerFalsePositive, cost_hourly_rate: cost.hourlyRate, cost_currency: cost.currency }, 'id', 'singleton'),
     async getAiSettings(): Promise<AiSettings> {
       const c = await config();
       return {
@@ -414,7 +417,12 @@ export function createBackendSource(client: BackendClientLike, sync?: SyncEndpoi
     async loadAppConfig() {
       const { data, error } = await client.from('app_config').select('*').eq('id', 'singleton').range(0, 0);
       if (error || !data) loadFailed(error);
-      return { demoMode: data[0]?.demo_mode === true };
+      const c = data[0] ?? {};
+      return {
+        demoMode: c.demo_mode === true,
+        // numeric columns arrive as strings from PostgREST.
+        cost: resolveCostSettings({ minutes: c.cost_minutes_per_fp, rate: c.cost_hourly_rate === undefined ? undefined : Number(c.cost_hourly_rate), currency: c.cost_currency }),
+      };
     },
     async auditExport(filters) {
       const { error } = await client.rpc('log_export', { filters });

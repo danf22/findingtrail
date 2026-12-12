@@ -12,6 +12,7 @@ const all = [
   { id: 'fp1', type: 'false_positive_rate', filters: { tool: 'aikido' } },
   { id: 'rt1', type: 'response_time', metric: 'resolution', group_by: 'tool' },
   { id: 'mo1', type: 'merged_open' },
+  { id: 'fc1', type: 'false_positive_cost' },
 ];
 const spec = (widgets: unknown[]) => ({ version: 1, widgets });
 const fails = (raw: unknown, re: RegExp) => {
@@ -21,7 +22,7 @@ const fails = (raw: unknown, re: RegExp) => {
 };
 
 describe('parseDashboardSpec', () => {
-  it('accepts all 8 widget types and applies defaults', () => {
+  it('accepts every widget type and applies defaults', () => {
     const r = parseDashboardSpec(spec(all));
     expect(r.ok).toBe(true);
     if (!r.ok) return;

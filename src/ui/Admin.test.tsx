@@ -54,6 +54,7 @@ function fakeAdmin(repos: RepoSetting[], over: Partial<AdminApi> = {}) {
     setChatLimit: vi.fn(async () => {}),
     getChatUsage: vi.fn(async () => ({ messagesToday: 12, usersToday: 3, inputTokens30d: 5000, outputTokens30d: 900 })),
     getGuardrail: vi.fn(async () => ({ configured: true, id: 'gr-abc123', version: '2', tier: 'CLASSIC' })),
+    setCostSettings: vi.fn(async () => {}),
     ...over,
   };
   return api;
@@ -236,6 +237,21 @@ describe('Admin sync and settings', () => {
     cleanup();
     renderAdmin(fakeAdmin([repo({ included: true, syncState: 'error', lastError: 'rate_limited' })]));
     expect(await screen.findByText('rate_limited')).toBeInTheDocument();
+  });
+  it('saves the cost assumptions and validates them', async () => {
+    const api = fakeAdmin([]);
+    renderAdmin(api);
+    const section = await screen.findByRole('region', { name: 'Cost assumptions' });
+    const minutes = await within(section).findByLabelText('Minutes per false positive');
+    await userEvent.clear(minutes);
+    await userEvent.type(minutes, '0');
+    expect(within(section).getByRole('alert')).toHaveTextContent('whole number from 1 to 480');
+    expect(within(section).getByRole('button', { name: 'Save cost assumptions' })).toBeDisabled();
+    await userEvent.clear(minutes);
+    await userEvent.type(minutes, '20');
+    await userEvent.selectOptions(within(section).getByLabelText('Currency'), 'EUR');
+    await userEvent.click(within(section).getByRole('button', { name: 'Save cost assumptions' }));
+    await waitFor(() => expect(api.setCostSettings).toHaveBeenCalledWith({ minutesPerFalsePositive: 20, hourlyRate: 75, currency: 'EUR' }));
   });
   it('lists the scanner tools; every default tool is verified', async () => {
     renderAdmin(fakeAdmin([]));

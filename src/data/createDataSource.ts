@@ -38,9 +38,11 @@ export interface DataLoader {
 export function createDataSource(loader: DataLoader): DataSource {
   let cache: Promise<ThreadRow[]> | null = null;
   let hiddenCache: Promise<Set<string>> | null = null;
+  let configCache: Promise<AppSettings> | null = null;
   const reset = () => {
     cache = null;
     hiddenCache = null;
+    configCache = null;
   };
   /** Repos whose data is hidden: demo-sourced repos while "Show demo data" is off. */
   const hidden = () => {
@@ -77,6 +79,10 @@ export function createDataSource(loader: DataLoader): DataSource {
     async setDemoMode(on) {
       await loader.admin!.setDemoMode(on);
       reset();
+    },
+    async setCostSettings(cost) {
+      await loader.admin!.setCostSettings(cost);
+      configCache = null;
     },
     async syncRepos() {
       const r = await loader.admin!.syncRepos();
@@ -137,7 +143,11 @@ export function createDataSource(loader: DataLoader): DataSource {
       const snapshots = stored.length > 0 ? stored : buildSnapshots((await rows()).map((r) => r.thread));
       return filters.repo ? snapshots.filter((s) => s.repo === filters.repo) : snapshots;
     },
-    getAppConfig: () => loader.loadAppConfig(),
+    // Read by every widget and screen that shows a cost: one request until a setting changes.
+    getAppConfig: () => (configCache ??= loader.loadAppConfig().catch((e) => {
+      configCache = null;
+      throw e;
+    })),
     listInsightsRuns: async () => (loader.loadInsightsRuns ? loader.loadInsightsRuns() : []),
     async exportCsv(filters) {
       await loader.auditExport?.(filters);

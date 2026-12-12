@@ -29,6 +29,7 @@ const PREFIX: Record<WidgetType, string> = {
   false_positive_rate: 'fp-rate',
   response_time: 'response',
   merged_open: 'merged',
+  false_positive_cost: 'fp-cost',
 };
 /** An id for a new widget of `type` that no widget in `taken` uses, such as `kpi-3`. */
 export function nextWidgetId(type: WidgetType, taken: Iterable<string>): string {
@@ -58,6 +59,8 @@ export function newWidget(type: WidgetType, taken: Iterable<string> = []): Dashb
       return { ...base, type, metric: 'first_reply', group_by: 'tool' };
     case 'merged_open':
       return { ...base, type, limit: MERGED_OPEN_LIMIT.default };
+    case 'false_positive_cost':
+      return { ...base, type };
   }
 }
 
@@ -126,6 +129,7 @@ export const DASHBOARD_TEMPLATES: readonly DashboardTemplate[] = [
     spec: spec([
       { id: 'by-tool', type: 'breakdown', by: 'tool', limit: BREAKDOWN_LIMIT.default, filters: {} },
       { id: 'fp-rate', type: 'false_positive_rate', filters: {} },
+      { id: 'fp-cost', type: 'false_positive_cost', filters: {} },
       { id: 'response-tool', type: 'response_time', metric: 'first_reply', group_by: 'tool', filters: {} },
       { id: 'resolution-tool', type: 'response_time', metric: 'resolution', group_by: 'tool', filters: {} },
     ]),

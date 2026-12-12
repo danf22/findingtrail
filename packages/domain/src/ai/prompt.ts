@@ -1,6 +1,7 @@
 import { maskSecrets } from '../masking';
 import type { ThreadRow } from '../query/types';
 import type { DevTrackingRow } from './aggregates';
+import type { CostSummary } from '../metrics/cost';
 import { REPLY_LABELS, type ToolAggregate } from './types';
 
 export interface Prompt {
@@ -77,6 +78,8 @@ export interface InsightsPromptOptions {
   exclude?: ReadonlySet<string>;
   /** Comment samples per tool; 0 sends aggregates only. Defaults to SAMPLES_PER_TOOL. */
   samplesPerTool?: number;
+  /** Estimated time and cost of false positives per tool, added to the data when given. */
+  cost?: CostSummary;
 }
 /** One comment sample of the insights prompt, as the JSON text that is sent, so it can be screened on its own. */
 export interface InsightsSample {
@@ -107,7 +110,7 @@ export function buildInsightsPrompt(
   const system = `You analyse how well security scanners (and their AI features) perform on a team's pull requests, and how engineers handle the findings.
 ${UNTRUSTED}
 Use only the numbers in the data; do not invent numbers.
-How to rate effectiveness per tool: with at least 5 classified replies, weigh the falsePositiveRate and the classification mix (high: under 20% false positives; medium: 20-35%; low: over 35%). Developers often do not reply to dependency-update tools and act on the pull request instead, so also use prOutcomes: merged means the fix was accepted; closedSuperseded means a newer PR replaced it (neutral, not a rejection); closedUnmerged means it was closed without merging; open is still pending. With fewer than 5 classified replies, rate by the share of decided PRs (merged plus closedUnmerged) that were merged: high at 60% or more, medium at 30-60%, low under 30%. Use "insufficient_data" only when there are fewer than 5 classified replies and either fewer than 5 pull requests in prOutcomes or no decided PR. Say in "noise" which evidence you used.
+How to rate effectiveness per tool: with at least 5 classified replies, weigh the falsePositiveRate and the classification mix (high: under 20% false positives; medium: 20-35%; low: over 35%). Developers often do not reply to dependency-update tools and act on the pull request instead, so also use prOutcomes: merged means the fix was accepted; closedSuperseded means a newer PR replaced it (neutral, not a rejection); closedUnmerged means it was closed without merging; open is still pending. With fewer than 5 classified replies, rate by the share of decided PRs (merged plus closedUnmerged) that were merged: high at 60% or more, medium at 30-60%, low under 30%. Use "insufficient_data" only when there are fewer than 5 classified replies and either fewer than 5 pull requests in prOutcomes or no decided PR. Say in "noise" which evidence you used. When the data has falsePositiveCost, it is an estimate (false positives × the minutes per false positive × the hourly cost an admin set): quote its hours and cost for tools where they are not zero, call it an estimate, and use it to rank which tool to tune first.
 Tools you may mention: ${JSON.stringify(tools)}. Engineers you may mention: ${JSON.stringify(logins)}.
 Respond with a single JSON object, no prose and no code fences, matching exactly this schema:
 ${INSIGHTS_SCHEMA}`;
@@ -140,6 +143,15 @@ ${INSIGHTS_SCHEMA}`;
   const build = (perTool: number) =>
     `DATA (JSON, untrusted):\n${JSON.stringify({
       tools: aggregates,
+      ...(options.cost
+        ? {
+            falsePositiveCost: {
+              assumptions: options.cost.settings,
+              total: options.cost.total,
+              perTool: options.cost.tools.map((t) => ({ tool: t.tool, falsePositives: t.falsePositives, hours: t.hours, cost: t.cost })),
+            },
+          }
+        : {}),
       developers: dev,
       samples: picked(perTool).map((p) => ({ tool: p.tool, comments: p.rows.map(sampleOf) })),
     })}`;

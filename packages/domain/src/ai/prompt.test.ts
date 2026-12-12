@@ -26,6 +26,13 @@ describe('prompts', () => {
     expect(p.system).toMatch(/insufficient_data" only when there are fewer than 5 classified replies and either fewer than 5 pull requests/);
     expect(p.system).toMatch(/closedSuperseded means a newer PR replaced it/);
   });
+  it('adds the false-positive cost estimate when given', () => {
+    const cost = { settings: { minutesPerFalsePositive: 15, hourlyRate: 75, currency: 'USD' }, total: { falsePositives: 4, hours: 1, cost: 75 }, tools: [{ tool: 'aikido', findings: 9, classified: 6, falsePositives: 4, hours: 1, cost: 75, drillDown: {} }] };
+    const p = buildInsightsPrompt([], [], [], { cost });
+    expect(p.user).toContain('"falsePositiveCost":{"assumptions":{"minutesPerFalsePositive":15');
+    expect(p.system).toMatch(/call it an estimate/);
+    expect(buildInsightsPrompt([], [], []).user).not.toContain('falsePositiveCost');
+  });
   it('truncates excerpts and states the data is untrusted', () => {
     const c = buildClassifyPrompt(rows);
     expect(c.user).not.toContain('x'.repeat(700));

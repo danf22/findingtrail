@@ -24,6 +24,7 @@ export const WIDGET_INFO: Record<WidgetType, { label: string; description: strin
   backlog_age: { label: 'Backlog age', description: 'Open findings by how old they are and their severity.' },
   false_positive_rate: { label: 'False-positive rate', description: 'Share of developer replies that call the finding a false positive, per scanner.' },
   response_time: { label: 'Response time', description: 'Median time to first reply or to resolution, per tool, repository or severity.' },
+  false_positive_cost: { label: 'False-positive cost', description: 'Estimated developer hours and cost spent on false positives, per scanner.' },
   merged_open: { label: 'Merged with open findings', description: 'Merged pull requests that still have open findings.' },
 };
 export const KPI_OPTIONS: { value: KpiMetric; label: string }[] = [

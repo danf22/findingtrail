@@ -53,6 +53,17 @@ describe('Insights', () => {
     expect(screen.getByRole('region', { name: 'AI report' })).toHaveTextContent('Sample data (no model called)');
     expect(screen.queryByRole('button', { name: 'Generate analysis' })).toBeNull();
   });
+  it('shows the estimated cost of false positives with the assumptions, and the time lost per tool', async () => {
+    const source = createDemoSource();
+    await source.admin!.setCostSettings({ minutesPerFalsePositive: 30, hourlyRate: 100, currency: 'USD' });
+    renderApp(source, '#/insights');
+    const panel = await screen.findByRole('region', { name: 'Cost of false positives' });
+    expect(panel).toHaveTextContent('30 min per false positive at $100/h');
+    const fp = (await source.listAllThreadRows({ findingsOnly: true, classification: 'false_positive' })).length;
+    expect(panel).toHaveTextContent(`${Math.round(fp * 0.5 * 10) / 10} h`);
+    expect(panel).toHaveTextContent(`$${(fp * 50).toLocaleString('en-US')}`);
+    expect(screen.getByRole('columnheader', { name: 'Time lost' })).toBeInTheDocument();
+  });
   it('drill-down links open the explorer with the same count', async () => {
     renderApp(createDemoSource(), '#/insights');
     const table = await screen.findByRole('table', { name: 'Tool comparison' });

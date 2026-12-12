@@ -8,7 +8,7 @@ export const MAX_DASHBOARD_TITLE = 80;
 export const MAX_WIDGET_TITLE = 80;
 export const MAX_SPEC_CHARS = 16_384;
 
-export const WIDGET_TYPES = ['kpi', 'breakdown', 'trend', 'top_table', 'backlog_age', 'false_positive_rate', 'response_time', 'merged_open'] as const;
+export const WIDGET_TYPES = ['kpi', 'breakdown', 'trend', 'top_table', 'backlog_age', 'false_positive_rate', 'response_time', 'merged_open', 'false_positive_cost'] as const;
 export type WidgetType = (typeof WIDGET_TYPES)[number];
 
 export const KPI_METRICS = ['threads', 'open', 'with_reply_pct', 'resolved_pct', 'median_first_reply', 'median_resolution', 'merged_with_open'] as const;
@@ -87,6 +87,9 @@ export interface MergedOpenWidget extends WidgetBase {
   type: 'merged_open';
   limit: number;
 }
+export interface FalsePositiveCostWidget extends WidgetBase {
+  type: 'false_positive_cost';
+}
 export type DashboardWidget =
   | KpiWidget
   | BreakdownWidget
@@ -95,7 +98,8 @@ export type DashboardWidget =
   | BacklogAgeWidget
   | FalsePositiveRateWidget
   | ResponseTimeWidget
-  | MergedOpenWidget;
+  | MergedOpenWidget
+  | FalsePositiveCostWidget;
 
 export interface DashboardSpec {
   version: typeof DASHBOARD_SPEC_VERSION;
@@ -150,6 +154,11 @@ export const WIDGET_CATALOG: Record<WidgetType, WidgetCatalogEntry> = {
     label: 'Response time',
     description: `Median hours per group. metric: ${RESPONSE_METRICS.join(', ')}; group_by: ${RESPONSE_GROUP_BY.join(', ')}.`,
     options: ['metric', 'group_by'],
+  },
+  false_positive_cost: {
+    label: 'False-positive cost',
+    description: 'Estimated developer hours and cost spent on findings that developers called false positives, per scanner, from the minutes and hourly cost set in Admin.',
+    options: [],
   },
   merged_open: {
     label: 'Merged with open findings',

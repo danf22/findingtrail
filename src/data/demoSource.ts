@@ -1,5 +1,6 @@
 import {
   DEFAULT_AI_MAX_TOKENS,
+  DEFAULT_COST,
   DEFAULT_CHAT_DAILY_LIMIT,
   MAX_CHAT_DAILY_LIMIT,
   MAX_DASHBOARDS_PER_USER,
@@ -17,6 +18,7 @@ import {
   generateDemoDataset,
   resolveTools,
   withClassifications,
+  type CostSettings,
   type DemoOptions,
   type InsightsRun,
   type ReplyClassification,
@@ -154,7 +156,7 @@ function createDemoDashboards(): DashboardsApi {
 const CONNECT_DISABLED = 'Connecting GitHub is disabled in demo mode.';
 
 /** In-memory admin API over the synthetic repos. GitHub connection is unavailable. */
-function createDemoAdmin(repos: RepoSetting[], ai: DemoAi, chat: DemoChatState): AdminApi {
+function createDemoAdmin(repos: RepoSetting[], ai: DemoAi, chat: DemoChatState, cost: { value: CostSettings }): AdminApi {
   const settings = { tools: resolveTools(null), demoMode: true };
   let aiSettings: AiSettings = { modelId: DEFAULT_AI_MODEL_ID, maxTokens: DEFAULT_AI_MAX_TOKENS, scheduleEnabled: false };
   return {
@@ -252,6 +254,9 @@ function createDemoAdmin(repos: RepoSetting[], ai: DemoAi, chat: DemoChatState):
       chat.limit = Math.min(MAX_CHAT_DAILY_LIMIT, Math.max(MIN_CHAT_DAILY_LIMIT, Math.round(limit)));
     },
     // Demo mode has no model, so there is no guardrail either.
+    async setCostSettings(next) {
+      cost.value = { ...next };
+    },
     async getGuardrail() {
       return null;
     },
@@ -280,6 +285,8 @@ export function createDemoSource(options: DemoOptions = {}): DataSource {
     cursor: null,
   }));
   const chat: DemoChatState = { limit: DEFAULT_CHAT_DAILY_LIMIT, used: 0 };
+  // Cost assumptions live in memory, like every demo setting.
+  const cost = { value: { ...DEFAULT_COST } };
   return createDataSource({
     mode: 'demo',
     chat: createDemoChat(() => ai.rows(), chat),
@@ -287,7 +294,7 @@ export function createDemoSource(options: DemoOptions = {}): DataSource {
     loadRows: async () => ai.rows(),
     loadInsightsRuns: async () => ai.runs.map((r) => ({ ...r })),
     loadSnapshots: async () => [],
-    loadAppConfig: async () => ({ demoMode: true }),
-    admin: createDemoAdmin(repos, ai, chat),
+    loadAppConfig: async () => ({ demoMode: true, cost: { ...cost.value } }),
+    admin: createDemoAdmin(repos, ai, chat, cost),
   });
 }

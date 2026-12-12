@@ -65,6 +65,7 @@ All screenshots use the built-in demo data (synthetic repositories and developer
   - **Admin controls**: model picker, max tokens, "Test model", "Classify replies", "Generate insights" and a scheduled-analysis toggle.
 - **Assistant**: a chat panel for every signed-in user that answers CISO and AppSec questions about the findings and guides you through the app, with in-app links to the matching pages (see [Chat assistant](#chat-assistant)).
 - **Dashboards**: build your own in Metrics from templates or a copy of the Overview, with a visual editor (drag and drop, sizes, colors, chart styles, filters), or ask the assistant for one and save its preview; admins can share them (see [Dashboards](#dashboards)).
+- **Cost of false positives**: an estimate of the developer hours and money spent on findings that developers called false positives, per scanner: false positives × minutes per false positive × hourly cost. An admin sets the assumptions under Advanced options → **Cost assumptions** (defaults: 15 minutes, USD 75 per hour; stored in `app_config`, migration `20260118000000_false_positive_cost.sql`). It shows on Insights (total and a **Time lost** column), as the `false_positive_cost` dashboard widget, and in the data of the AI analysis, which must call it an estimate. GitHub does not record how long anyone spent on a finding, so the number is only as good as the assumptions.
 - **Guardrails**: every Bedrock call goes through one Amazon Bedrock guardrail, enforced by IAM (see [Guardrails](#guardrails)).
 - Demo mode with synthetic data and no sign-in. In demo mode the AI screens show deterministic sample output labelled "sample, no model called"; Bedrock is never called from the browser.
 
@@ -228,6 +229,7 @@ Dashboards can also be built without the assistant:
 | `false_positive_rate` | False-positive share of classified replies, per scanner | none |
 | `response_time` | Median hours per group | `metric`: first_reply, resolution; `group_by`: tool, repo, severity |
 | `merged_open` | Merged PRs that still have open findings | `limit` 1-10 (default 5) |
+| `false_positive_cost` | Estimated hours and cost of false positives, per scanner | none (uses the cost assumptions in Admin) |
 
 Every widget also takes `id` (`^[a-z0-9-]{1,24}$`, unique), optional `title`, optional `size` (small, medium, large, wide; the default depends on the type), `color`, `height` (normal, tall), `chart` (kpi: number, sparkline; breakdown: bars, donut, pie; trend: area, line, columns) and optional `filters`. The spec takes an optional `theme` color (the same filters as the assistant tools; `findingsOnly` is always added by the app). Each number drills down into the Threads explorer.
 ```json

@@ -4,7 +4,9 @@ import {
   mapComment,
   mapPullRequest,
   mapThread,
+  resolveCostSettings,
   resolveModelId,
+  type CostSettings,
   type RowComment,
   type ThreadRow,
 } from '@findingtrail/domain';
@@ -16,6 +18,7 @@ export interface AiConfig {
   maxTokens: number;
   demoMode: boolean;
   scheduleEnabled: boolean;
+  cost: CostSettings;
 }
 export interface StoredClassification {
   source: string;
@@ -35,6 +38,7 @@ export async function loadConfig(ctx: Pick<Ctx, 'service'>): Promise<AiConfig> {
     maxTokens: clampMaxTokens(r.ai_max_tokens),
     demoMode: r.demo_mode === true,
     scheduleEnabled: r.ai_schedule_enabled === true,
+    cost: resolveCostSettings({ minutes: r.cost_minutes_per_fp, rate: r.cost_hourly_rate === undefined || r.cost_hourly_rate === null ? undefined : Number(r.cost_hourly_rate), currency: r.cost_currency }),
   };
 }
 const byCreated = (a: RowComment, b: RowComment) => a.createdAt.localeCompare(b.createdAt) || a.githubId - b.githubId;

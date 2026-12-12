@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { buildToolAggregates, DEMO_MODEL_ID, EFFECTIVENESS_GUIDE, type InsightsReport, type InsightsRun, type ThreadFilters, type ToolAggregate, type ToolInsight } from '@findingtrail/domain';
+import { buildToolAggregates, DEFAULT_COST, DEMO_MODEL_ID, EFFECTIVENESS_GUIDE, falsePositiveCost, formatCost, type CostSummary, type InsightsReport, type InsightsRun, type ThreadFilters, type ToolAggregate, type ToolInsight } from '@findingtrail/domain';
 import type { Role } from '../auth/authClient';
 import { useDataSource } from '../data/DataProvider';
 import type { AdminApi, InsightsScope } from '../data/types';
@@ -31,17 +31,23 @@ interface InsightsData {
   repos: string[];
   aggregates: ToolAggregate[];
   runs: InsightsRun[];
+  cost: CostSummary;
 }
 export function Insights({ filters, role }: { filters: ThreadFilters; role?: Role }) {
   const source = useDataSource();
   const [version, setVersion] = useState(0);
   const range: ThreadFilters = { repo: filters.repo, from: filters.from, to: filters.to };
   const { state, retry } = useAsync<InsightsData>(async () => {
-    const [rows, runs] = await Promise.all([source.listAllThreadRows(), source.listInsightsRuns()]);
+    const [rows, runs, config] = await Promise.all([
+      source.listAllThreadRows(),
+      source.listInsightsRuns(),
+      source.getAppConfig().catch(() => ({ demoMode: false, cost: DEFAULT_COST })),
+    ]);
     return {
       repos: [...new Set(rows.map((r) => r.thread.repo))].sort(),
       aggregates: buildToolAggregates(rows, range),
       runs,
+      cost: falsePositiveCost(rows, config.cost ?? DEFAULT_COST, range),
     };
   }, `${JSON.stringify(range)}:${version}`);
   const set = (patch: Partial<ThreadFilters>) => {
@@ -124,13 +130,39 @@ function Body({ data, range }: { data: InsightsData; range: ThreadFilters }) {
   const run = pickRun(data.runs, scope);
   return (
     <>
-      <ToolTable aggregates={data.aggregates} range={range} />
+      <CostPanel cost={data.cost} />
+      <ToolTable aggregates={data.aggregates} range={range} cost={data.cost} />
       <ReportPanel run={run} scope={scope} />
       <RunHistory runs={data.runs} />
     </>
   );
 }
-function ToolTable({ aggregates, range }: { aggregates: ToolAggregate[]; range: ThreadFilters }) {
+/** Estimated developer time and money spent on findings developers called false positives. */
+function CostPanel({ cost }: { cost: CostSummary }) {
+  const { settings, total, tools } = cost;
+  const worst = tools.find((t) => t.falsePositives > 0);
+  return (
+    <section className="panel cost-panel" aria-label="Cost of false positives">
+      <div className="cost-panel-head">
+        <h3>Cost of false positives</h3>
+        <span className="muted">Estimate: {settings.minutesPerFalsePositive} min per false positive at {formatCost(settings.hourlyRate, settings.currency)}/h, set in Admin</span>
+      </div>
+      <div className="cost-panel-body">
+        <p className="cost-total">
+          <span className="cost-hours">{total.hours} h</span>
+          <span className="cost-money">{formatCost(total.cost, settings.currency)}</span>
+        </p>
+        <p>
+          {total.falsePositives === 0
+            ? 'No reply has been classified as a false positive in this scope.'
+            : `Developers called ${total.falsePositives} findings false positives.${worst ? ` ${toolLabel(worst.tool)} accounts for ${Math.round((worst.falsePositives / total.falsePositives) * 100)}% of that time.` : ''}`}
+        </p>
+      </div>
+    </section>
+  );
+}
+function ToolTable({ aggregates, range, cost }: { aggregates: ToolAggregate[]; range: ThreadFilters; cost: CostSummary }) {
+  const costOf = new Map(cost.tools.map((t) => [t.tool, t]));
   if (aggregates.length === 0) return <EmptyState message="No findings for the selected scope." />;
   const link = (tool: string, extra: ThreadFilters = {}) => listHref({ ...range, tool, findingsOnly: true, ...extra });
   return (
@@ -141,7 +173,7 @@ function ToolTable({ aggregates, range }: { aggregates: ToolAggregate[]; range: 
           <thead>
             <tr>
               <th>Tool</th><th>Threads</th><th>Severity mix</th><th>With reply</th><th>Median first reply</th><th>Median resolution</th>
-              <th>Resolved by bot</th><th>Resolved by person</th><th>Merged with open</th><th>False positives</th>
+              <th>Resolved by bot</th><th>Resolved by person</th><th>Merged with open</th><th>False positives</th><th>Time lost</th>
             </tr>
           </thead>
           <tbody>
@@ -160,6 +192,9 @@ function ToolTable({ aggregates, range }: { aggregates: ToolAggregate[]; range: 
                 </td>
                 <td data-label="False positives" className="num">
                   {a.falsePositiveRate === null ? '—' : <a href={link(a.tool, { classification: 'false_positive' })}>{pct(a.falsePositiveRate)}</a>}
+                </td>
+                <td data-label="Time lost" className="num">
+                  {costOf.get(a.tool)?.falsePositives ? `${costOf.get(a.tool)!.hours} h · ${formatCost(costOf.get(a.tool)!.cost, cost.settings.currency)}` : '—'}
                 </td>
               </tr>
             ))}

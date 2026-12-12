@@ -2,6 +2,7 @@ import { buildToolAggregates } from '../ai/aggregates';
 import { aggregateSnapshots, median, type Bucket } from '../metrics/aggregate';
 import { buildMergedWithOpenFinding, topDevs, topRepos, type MergedOpenPr } from '../metrics/lists';
 import { buildSnapshots } from '../metrics/snapshots';
+import { DEFAULT_COST, falsePositiveCost, type CostSettings, type CostSummary } from '../metrics/cost';
 import { applyFilters } from '../query/filters';
 import { isResolvable, type ThreadFilters, type ThreadRow } from '../query/types';
 import type { Severity } from '../types';
@@ -9,6 +10,8 @@ import type { BreakdownBy, DashboardWidget, KpiMetric, ResponseGroupBy, Response
 
 export interface ComputeContext {
   now: Date;
+  /** Cost assumptions for `false_positive_cost`; the defaults when absent. */
+  cost?: CostSettings;
 }
 
 export const BACKLOG_AGE_BUCKETS = [
@@ -50,7 +53,8 @@ export type WidgetResult =
   | { kind: 'matrix'; ages: string[]; severities: Severity[]; cells: BacklogCell[]; total: number; drillDown: ThreadFilters }
   | { kind: 'rates'; rows: RateRow[] }
   | { kind: 'times'; metric: ResponseMetric; groupBy: ResponseGroupBy; rows: TimeRow[] }
-  | { kind: 'merged'; count: number; drillDown: ThreadFilters; prs: MergedOpenPr[] };
+  | { kind: 'merged'; count: number; drillDown: ThreadFilters; prs: MergedOpenPr[] }
+  | { kind: 'cost'; summary: CostSummary };
 
 const DAY = 86_400_000;
 const ymd = (ms: number) => new Date(ms).toISOString().slice(0, 10);
@@ -195,6 +199,8 @@ export function computeWidget(widget: DashboardWidget, rows: ThreadRow[], ctx: C
       return falsePositiveRate(widget, rows);
     case 'response_time':
       return responseTime(widget, rows);
+    case 'false_positive_cost':
+      return { kind: 'cost', summary: falsePositiveCost(rows, ctx.cost ?? DEFAULT_COST, widget.filters) };
     case 'merged_open': {
       const m = buildMergedWithOpenFinding(rows, widget.filters);
       return { kind: 'merged', count: m.count, drillDown: m.drillDown, prs: m.prs.slice(0, widget.limit) };

@@ -7,12 +7,14 @@ import {
   widgetSize,
   type DashboardSpec,
   type DashboardWidget,
+  formatCost,
   type ThreadFilters,
   type KpiMetric,
   type ThreadRow,
   type WidgetResult,
 } from '@findingtrail/domain';
 import { BarList, DonutChart, Sparkline, TrendChart } from '../charts';
+import { useCostSettings } from '../useCostSettings';
 import { formatDuration } from '../format';
 import { SEVERITY_LABEL, toolLabel, typeLabel } from '../labels';
 import { listHref } from '../router';
@@ -48,6 +50,8 @@ export function widgetTitle(w: DashboardWidget): string {
       return `${w.metric === 'first_reply' ? 'Time to first reply' : 'Time to resolution'} by ${w.group_by}`;
     case 'merged_open':
       return 'Merged PRs with open finding';
+    case 'false_positive_cost':
+      return 'Time lost to false positives';
   }
 }
 
@@ -203,6 +207,37 @@ function Body({ title, result, chart, spark }: { title: string; result: WidgetRe
           )}
         </Panel>
       );
+    case 'cost': {
+      const { settings, tools, total } = result.summary;
+      return (
+        <Panel title={title}>
+          <p className="cost-total">
+            <span className="cost-hours">{total.hours} h</span>
+            <span className="cost-money">{formatCost(total.cost, settings.currency)}</span>
+          </p>
+          <p className="panel-note">
+            {total.falsePositives} false positives × {settings.minutesPerFalsePositive} min at {formatCost(settings.hourlyRate, settings.currency)}/h. An estimate from the assumptions in Admin.
+          </p>
+          {tools.length === 0 ? null : (
+            <table className="mini-table">
+              <thead>
+                <tr><th>Scanner</th><th>False positives</th><th>Hours</th><th>Cost</th></tr>
+              </thead>
+              <tbody>
+                {tools.map((t) => (
+                  <tr key={t.tool}>
+                    <td>{toolLabel(t.tool)}</td>
+                    <td className="num">{t.falsePositives ? <a href={listHref(t.drillDown)}>{t.falsePositives}</a> : 0} <span className="muted">of {t.classified}</span></td>
+                    <td className="num">{t.hours}</td>
+                    <td className="num">{formatCost(t.cost, settings.currency)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </Panel>
+      );
+    }
     case 'merged':
       return (
         <Panel title={title}>
@@ -236,7 +271,8 @@ export const withBoardFilters = (w: DashboardWidget, board: ThreadFilters | unde
 export function WidgetView({ widget, rows, boardFilters }: { widget: DashboardWidget; rows: ThreadRow[]; boardFilters?: ThreadFilters }) {
   const chart = widgetChart(widget);
   const effective = useMemo(() => withBoardFilters(widget, boardFilters), [widget, boardFilters]);
-  const result = useMemo(() => computeWidget(effective, rows, { now: new Date() }), [effective, rows]);
+  const cost = useCostSettings();
+  const result = useMemo(() => computeWidget(effective, rows, { now: new Date(), cost }), [effective, rows, cost]);
   // A sparkline is the same filters' weekly trend.
   const spark = useMemo(() => {
     if (widget.type !== 'kpi' || chart !== 'sparkline') return undefined;

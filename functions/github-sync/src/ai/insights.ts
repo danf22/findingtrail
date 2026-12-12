@@ -2,6 +2,7 @@ import {
   applyFilters,
   buildDevTracking,
   buildInsightsPrompt,
+  falsePositiveCost,
   addPolicies,
   buildToolAggregates,
   effectiveMaxTokens,
@@ -94,8 +95,9 @@ export async function runInsights(ctx: Ctx, bedrock: BedrockInvoker, opts: RunOp
     const aggregates = buildToolAggregates(rows, filters);
     if (aggregates.length === 0) return await fail('no_data');
     const dev = buildDevTracking(rows, filters, new Date(ctx.now()));
+    const cost = falsePositiveCost(rows, config.cost, filters);
     const scoped = applyFilters(rows, { ...filters, findingsOnly: true });
-    let prompt = buildInsightsPrompt(scoped, aggregates, dev);
+    let prompt = buildInsightsPrompt(scoped, aggregates, dev, { cost });
     const allowed = { tools: prompt.tools, logins: prompt.logins };
     const maxTokens = effectiveMaxTokens(config.modelId, config.maxTokens, ERGO_INSIGHTS_MIN_TOKENS);
     // On a blocked input: first leave out the comment samples the guardrail refuses, then, if it still blocks,
@@ -119,14 +121,14 @@ export async function runInsights(ctx: Ctx, bedrock: BedrockInvoker, opts: RunOp
               samplesLeftOut = 'refused';
               guardrail.blockedInput += refused.length;
               for (const r of refused) addPolicies(guardrail, r.policies);
-              prompt = buildInsightsPrompt(scoped, aggregates, dev, { exclude: new Set(refused.map((r) => r.thread)) });
+              prompt = buildInsightsPrompt(scoped, aggregates, dev, { cost, exclude: new Set(refused.map((r) => r.thread)) });
             } else {
               // The samples could not be screened one by one, or the prompt still blocks: aggregate numbers only.
               stage = 'aggregates';
               samplesLeftOut = 'all';
               guardrail.blockedInput++;
               addPolicies(guardrail, e.policies);
-              prompt = buildInsightsPrompt(scoped, aggregates, dev, { samplesPerTool: 0 });
+              prompt = buildInsightsPrompt(scoped, aggregates, dev, { cost, samplesPerTool: 0 });
             }
             continue;
           }

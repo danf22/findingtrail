@@ -1,4 +1,4 @@
-import type { ChatEvent, ChatQuota, DashboardDraft, DashboardSpec, InsightsRun, MetricsSnapshot, ReplyLabel, ThreadFilters, ThreadRow, ToolConfig } from '@findingtrail/domain';
+import type { ChatEvent, ChatQuota, CostSettings, DashboardDraft, DashboardSpec, InsightsRun, MetricsSnapshot, ReplyLabel, ThreadFilters, ThreadRow, ToolConfig } from '@findingtrail/domain';
 export type DataMode = 'demo' | 'amplify';
 export interface PageRequest {
   /** Base 0. */
@@ -22,6 +22,8 @@ export type ExportResult = { kind: 'download'; filename: string; csv: string };
 
 export interface AppSettings {
   demoMode: boolean;
+  /** Cost assumptions for the false-positive estimate; the defaults when absent. */
+  cost?: CostSettings;
 }
 /** `not_public`: a public repository GitHub no longer shows (deleted or made private). */
 export type AccessState = 'ok' | 'no_access' | 'not_public';
@@ -197,6 +199,7 @@ export interface AdminApi {
   getChatUsage(): Promise<ChatAdminUsage>;
   /** Read-only guardrail the model calls must pass; null in demo mode (no model, no guardrail). */
   getGuardrail(): Promise<GuardrailInfo | null>;
+  setCostSettings(cost: CostSettings): Promise<void>;
 }
 /** Single contract used by the UI and the tests; implemented by demoSource and postgrestSource. */
 export interface DataSource {

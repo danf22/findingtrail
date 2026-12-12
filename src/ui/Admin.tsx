@@ -10,6 +10,11 @@ import {
   MIN_CHAT_DAILY_LIMIT,
   MAX_AI_MAX_TOKENS,
   MIN_AI_MAX_TOKENS,
+  COST_CURRENCIES,
+  COST_MINUTES,
+  COST_RATE,
+  DEFAULT_COST,
+  type CostSettings,
   type InsightsRun,
   type ToolConfig,
 } from '@findingtrail/domain';
@@ -154,6 +159,9 @@ function AdminPanel({
           </Section>
           <Section title="Settings">
             <SettingsPanel api={api} onChanged={reload} readOnly={readOnly} />
+          </Section>
+          <Section title="Cost assumptions">
+            <CostSection api={api} readOnly={readOnly} />
           </Section>
           <Section title="AI analysis">
             <AiSection api={api} readOnly={readOnly} />
@@ -664,6 +672,65 @@ function AiSection({ api, readOnly }: { api: AdminApi; readOnly: boolean }) {
       ) : null}
       {source.mode === 'demo' ? <p className="panel-note">Demo mode: results are sample data and no model is called.</p> : null}
       {runs.state.status === 'ready' && runs.state.data.length > 0 ? <AiRunList runs={runs.state.data} /> : null}
+    </>
+  );
+}
+function CostSection({ api, readOnly }: { api: AdminApi; readOnly: boolean }) {
+  const source = useDataSource();
+  const [version, setVersion] = useState(0);
+  const config = useAsync(() => source.getAppConfig(), `cost:${version}`);
+  const [draft, setDraft] = useState<CostSettings | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
+  if (config.state.status === 'loading') return <Loading label="Loading cost assumptions" rows={1} />;
+  if (config.state.status === 'error') return <ErrorState message="Could not load the cost assumptions." retry={config.retry} />;
+  const value = draft ?? config.state.data.cost ?? DEFAULT_COST;
+  const minutesOk = Number.isInteger(value.minutesPerFalsePositive) && value.minutesPerFalsePositive >= COST_MINUTES.min && value.minutesPerFalsePositive <= COST_MINUTES.max;
+  const rateOk = Number.isFinite(value.hourlyRate) && value.hourlyRate >= COST_RATE.min && value.hourlyRate <= COST_RATE.max;
+  async function save() {
+    setBusy(true);
+    setNotice(null);
+    try {
+      await api.setCostSettings(value);
+      setDraft(null);
+      setNotice({ ok: true, text: 'Cost assumptions saved. Insights, dashboards and the report use them from now on.' });
+      setVersion((v) => v + 1);
+    } catch (e) {
+      setNotice({ ok: false, text: message(e) });
+    } finally {
+      setBusy(false);
+    }
+  }
+  const set = (patch: Partial<CostSettings>) => setDraft({ ...value, ...patch });
+  return (
+    <>
+      <p className="panel-note">
+        GitHub does not record how long a developer spends on a finding, so the cost of false positives is an estimate: findings whose reply is labelled false positive × the minutes below × the hourly cost.
+      </p>
+      <div className="cost-fields">
+        <div className="admin-field">
+          <label htmlFor="cost-minutes">Minutes per false positive</label>
+          <input id="cost-minutes" type="number" min={COST_MINUTES.min} max={COST_MINUTES.max} value={Number.isFinite(value.minutesPerFalsePositive) ? value.minutesPerFalsePositive : ''} disabled={readOnly} aria-invalid={!minutesOk} onChange={(e) => set({ minutesPerFalsePositive: e.target.value === '' ? NaN : Number(e.target.value) })} />
+          {!minutesOk ? <p role="alert" className="status-error">Enter a whole number from {COST_MINUTES.min} to {COST_MINUTES.max}.</p> : null}
+        </div>
+        <div className="admin-field">
+          <label htmlFor="cost-rate">Cost of a developer hour</label>
+          <input id="cost-rate" type="number" min={COST_RATE.min} max={COST_RATE.max} step="0.01" value={Number.isFinite(value.hourlyRate) ? value.hourlyRate : ''} disabled={readOnly} aria-invalid={!rateOk} onChange={(e) => set({ hourlyRate: e.target.value === '' ? NaN : Number(e.target.value) })} />
+          {!rateOk ? <p role="alert" className="status-error">Enter an amount from {COST_RATE.min} to {COST_RATE.max}.</p> : null}
+        </div>
+        <div className="admin-field">
+          <label htmlFor="cost-currency">Currency</label>
+          <select id="cost-currency" value={value.currency} disabled={readOnly} onChange={(e) => set({ currency: e.target.value })}>
+            {COST_CURRENCIES.map((c) => <option key={c} value={c}>{c}</option>)}
+          </select>
+        </div>
+      </div>
+      {readOnly ? null : (
+        <p>
+          <button type="button" className="btn-primary" onClick={() => void save()} disabled={busy || !draft || !minutesOk || !rateOk}>{busy ? 'Saving…' : 'Save cost assumptions'}</button>
+        </p>
+      )}
+      {notice ? <p role={notice.ok ? 'status' : 'alert'} className={notice.ok ? 'status-ok' : 'status-error'}>{notice.text}</p> : null}
     </>
   );
 }

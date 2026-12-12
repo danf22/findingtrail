@@ -98,6 +98,8 @@ function parseWidget(raw: unknown, index: number): DashboardWidget {
       };
     case 'merged_open':
       return { ...base, type, limit: int(raw.limit, `${where}: limit`, MERGED_OPEN_LIMIT) };
+    case 'false_positive_cost':
+      return { ...base, type };
   }
 }
 
