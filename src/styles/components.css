@@ -380,3 +380,6 @@ table.threads { width: 100%; border-collapse: collapse; }
 .latest-run p { margin: 0 0 var(--space-2); }
 .latest-run p:last-child { margin-bottom: 0; }
 .latest-run-meta { font-size: 0.85rem; color: var(--text-muted); }
+.pill-gitlab { background: #fde8dc; color: #9a3412; border: 1px solid #fb923c; }
+:root[data-theme='dark'] .pill-gitlab { background: #3b1d0c; color: #fdba74; border-color: #c2410c; }
+.gitlab-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: var(--space-3); align-items: end; margin-bottom: var(--space-3); }

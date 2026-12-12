@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useDataSource } from '../data/DataProvider';
 import { filtersFromSearch, isReplyLabel, type ReplyClassification } from '@findingtrail/domain';
 import type { Role } from '../auth/authClient';
-import { CLASSIFICATION_LABEL, formatDateTime, toolLabel, PR_STATE_LABEL, SEVERITY_LABEL, safeUrl, typeLabel } from './labels';
+import { CLASSIFICATION_LABEL, formatDateTime, isGitlabRepo, providerName, toolLabel, PR_STATE_LABEL, SEVERITY_LABEL, safeUrl, typeLabel } from './labels';
 import { ToolBadge } from './ToolBadge';
 import { Markdown } from './Markdown';
 import { ResolutionPill } from './ResolutionPill';
@@ -92,7 +92,7 @@ export function ThreadDetail({ id, back, role }: { id: string; back: string; rol
         ) : null}
         {prUrl ? (
           <p>
-            <a href={prUrl} target="_blank" rel="noopener noreferrer">View PR on GitHub</a>
+            <a href={prUrl} target="_blank" rel="noopener noreferrer">{isGitlabRepo(row.thread.repo) ? 'View merge request on GitLab' : 'View PR on GitHub'}</a>
           </p>
         ) : null}
       </div>
@@ -112,7 +112,7 @@ export function ThreadDetail({ id, back, role }: { id: string; back: string; rol
                   <strong>{c.author}</strong> <span className="role-tag">{roleLabel(c.role)}</span>
                   <time className="muted" dateTime={c.createdAt}>{formatDateTime(c.createdAt)}</time>
                   {url ? (
-                    <a href={url} target="_blank" rel="noopener noreferrer">View comment on GitHub</a>
+                    <a href={url} target="_blank" rel="noopener noreferrer">View comment on {providerName(row.thread.repo)}</a>
                   ) : null}
                 </header>
                 {c.deleted ? <p className="muted deleted">Comment deleted.</p> : <Markdown>{c.body}</Markdown>}

@@ -3,6 +3,12 @@ import type { GuardrailRef } from './ai/guardrail';
 import type { AppSecrets } from './config';
 import type { Db } from './db';
 import type { GithubClient } from './github/client';
+import type { GitlabClient } from './gitlab/client';
+/** The GitLab access token in SSM Parameter Store; absent in deployments and tests without GitLab. */
+export interface GitlabTokenStore {
+  get(): Promise<string | null>;
+  put(token: string): Promise<void>;
+}
 
 /** Everything a route needs; built once per invocation by the handler (and by tests). */
 export interface Ctx {
@@ -20,6 +26,11 @@ export interface Ctx {
   guardrail?: GuardrailRef | null;
   now(): number;
   log(entry: Record<string, unknown>): void;
+  gitlabToken?: GitlabTokenStore;
+  /** fetch for clients built inside routes (GitLab); the global one when absent. */
+  fetch?: typeof fetch;
+  /** Client for the connected GitLab host, or null when GitLab is not connected. */
+  gitlab?(): Promise<GitlabClient | null>;
 }
 
 export interface Reply {

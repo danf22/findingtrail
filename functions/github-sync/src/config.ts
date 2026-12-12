@@ -34,3 +34,25 @@ export function ssmParamGetter(): ParamGetter {
     return value;
   };
 }
+/**
+ * The GitLab access token as one SSM SecureString parameter. `get` answers null while none is stored. The SDK is
+ * imported lazily so tests never load it.
+ */
+export function ssmTokenStore(name: string): { get(): Promise<string | null>; put(token: string): Promise<void> } {
+  return {
+    async get() {
+      const { SSMClient, GetParameterCommand } = await import('@aws-sdk/client-ssm');
+      try {
+        const out = await new SSMClient({}).send(new GetParameterCommand({ Name: name, WithDecryption: true }));
+        return out.Parameter?.Value || null;
+      } catch (e) {
+        if (e instanceof Error && e.name === 'ParameterNotFound') return null;
+        throw e;
+      }
+    },
+    async put(token) {
+      const { SSMClient, PutParameterCommand } = await import('@aws-sdk/client-ssm');
+      await new SSMClient({}).send(new PutParameterCommand({ Name: name, Value: token, Type: 'SecureString', Overwrite: true, Tier: 'Standard' }));
+    },
+  };
+}

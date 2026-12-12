@@ -36,6 +36,9 @@ export const TOOL_LABEL: Record<string, string> = {
   dependabot: 'Dependabot',
 };
 export const toolLabel = (id: string) => TOOL_LABEL[id] ?? id;
+/** GitLab repos are stored as host/group/project (three or more parts); GitHub repos as owner/repo. */
+export const isGitlabRepo = (repo: string) => repo.split('/').length > 2;
+export const providerName = (repo: string) => (isGitlabRepo(repo) ? 'GitLab' : 'GitHub');
 export const typeLabel = (t: string) => TYPE_LABEL[t] ?? t;
 
 export const formatDate = (iso: string) =>

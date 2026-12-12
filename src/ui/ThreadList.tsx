@@ -2,7 +2,7 @@ import type { KeyboardEvent } from 'react';
 import type { Page } from '../data';
 import { isResolvable, type ThreadFilters, type ThreadRow } from '@findingtrail/domain';
 import { CheckCircleIcon, DashCircleIcon, ExternalIcon, FileIcon, NoReplyIcon, OpenCircleIcon, PrIcon, ReplyIcon } from './icons';
-import { CLASSIFICATION_LABEL, formatDate, PR_STATE_LABEL, relativeTime, safeUrl, SEVERITY_LABEL, typeLabel } from './labels';
+import { CLASSIFICATION_LABEL, formatDate, isGitlabRepo, PR_STATE_LABEL, providerName, relativeTime, safeUrl, SEVERITY_LABEL, typeLabel } from './labels';
 import { ToolBadge } from './ToolBadge';
 import { ResolutionPill } from './ResolutionPill';
 import { threadHref } from './router';
@@ -58,9 +58,9 @@ function GithubLink({ row }: { row: ThreadRow }) {
   const url = safeUrl(row.pr?.url);
   if (!url) return null;
   return (
-    <a className="gh-link" href={url} target="_blank" rel="noopener noreferrer" title="Open on GitHub">
+    <a className="gh-link" href={url} target="_blank" rel="noopener noreferrer" title={`Open on ${providerName(row.thread.repo)}`}>
       <ExternalIcon />
-      <span className="sr-only">Open on GitHub: {row.thread.repo} PR {row.thread.prNumber}</span>
+      <span className="sr-only">Open on {providerName(row.thread.repo)}: {row.thread.repo} {isGitlabRepo(row.thread.repo) ? 'MR' : 'PR'} {row.thread.prNumber}</span>
     </a>
   );
 }

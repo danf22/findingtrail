@@ -55,6 +55,10 @@ function fakeAdmin(repos: RepoSetting[], over: Partial<AdminApi> = {}) {
     getChatUsage: vi.fn(async () => ({ messagesToday: 12, usersToday: 3, inputTokens30d: 5000, outputTokens30d: 900 })),
     getGuardrail: vi.fn(async () => ({ configured: true, id: 'gr-abc123', version: '2', tier: 'CLASSIC' })),
     setCostSettings: vi.fn(async () => {}),
+    getGitlabStatus: vi.fn(async () => ({ configured: true, connected: false, host: null, account: null })),
+    connectGitlab: vi.fn(async (host: string) => ({ host: host || 'https://gitlab.com', account: 'reader' })),
+    syncGitlabProjects: vi.fn(async () => ({ accessible: 3, added: 2, lost: 0 })),
+    addGitlabProject: vi.fn(async (p: string) => `gitlab.com/${p}`),
     ...over,
   };
   return api;
@@ -237,6 +241,31 @@ describe('Admin sync and settings', () => {
     cleanup();
     renderAdmin(fakeAdmin([repo({ included: true, syncState: 'error', lastError: 'rate_limited' })]));
     expect(await screen.findByText('rate_limited')).toBeInTheDocument();
+  });
+  it('connects GitLab with a token, never keeps the token on screen, and loads the projects', async () => {
+    let connected = false;
+    const api = fakeAdmin([], {
+      getGitlabStatus: vi.fn(async () => ({ configured: true, connected, host: connected ? 'https://gitlab.com' : null, account: connected ? 'reader' : null })),
+      connectGitlab: vi.fn(async () => {
+        connected = true;
+        return { host: 'https://gitlab.com', account: 'reader' };
+      }),
+    });
+    renderAdmin(api);
+    const card = await screen.findByRole('region', { name: 'GitLab connection' });
+    expect(await within(card).findByText(/Not connected/)).toBeInTheDocument();
+    await userEvent.type(within(card).getByLabelText('Access token'), 'glpat-aaaaaaaaaaaaaaaaaaaa');
+    await userEvent.click(within(card).getByRole('button', { name: 'Connect GitLab' }));
+    await waitFor(() => expect(api.connectGitlab).toHaveBeenCalledWith('https://gitlab.com', 'glpat-aaaaaaaaaaaaaaaaaaaa'));
+    expect(await within(card).findByText(/Connected to https:\/\/gitlab.com as reader\. Load the projects/)).toBeInTheDocument();
+    expect(within(card).getByLabelText('Replace the access token')).toHaveValue('');
+    await userEvent.click(within(card).getByRole('button', { name: 'Load GitLab projects' }));
+    expect(await within(card).findByText(/3 accessible, 2 new/)).toBeInTheDocument();
+  });
+  it('shows GitLab projects with a GitLab label and lets the admin remove them', async () => {
+    renderAdmin(fakeAdmin([repo({ fullName: 'gitlab.com/acme/api', source: 'gitlab', included: true })]));
+    expect(await screen.findByText('GitLab', { selector: '.pill' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Remove gitlab.com/acme/api' })).toBeInTheDocument();
   });
   it('saves the cost assumptions and validates them', async () => {
     const api = fakeAdmin([]);

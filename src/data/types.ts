@@ -31,7 +31,7 @@ export type RepoSyncState = 'pending' | 'running' | 'done' | 'error';
 /** A repository as the admin sees it. */
 export interface RepoSetting {
   fullName: string;
-  source: 'demo' | 'github';
+  source: 'demo' | 'github' | 'gitlab';
   /** Public repository outside the App installation, added by an admin. */
   external: boolean;
   archived: boolean;
@@ -42,6 +42,13 @@ export interface RepoSetting {
   lastError: string | null;
   /** Backfill checkpoint: pull requests updated before this time are already synced. */
   cursor: string | null;
+}
+export interface GitlabStatus {
+  /** false when the deployment has no GitLab support (no sync endpoint, or the demo). */
+  configured: boolean;
+  connected: boolean;
+  host: string | null;
+  account: string | null;
 }
 export interface GithubInstallationInfo {
   installationId: number;
@@ -200,6 +207,13 @@ export interface AdminApi {
   /** Read-only guardrail the model calls must pass; null in demo mode (no model, no guardrail). */
   getGuardrail(): Promise<GuardrailInfo | null>;
   setCostSettings(cost: CostSettings): Promise<void>;
+  getGitlabStatus(): Promise<GitlabStatus>;
+  /** Checks and stores a read-only GitLab token for the host (default https://gitlab.com). */
+  connectGitlab(host: string, token: string): Promise<{ host: string; account: string }>;
+  /** Mirrors the projects the token can read into the repository list, not included. */
+  syncGitlabProjects(): Promise<{ accessible: number; added: number; lost: number }>;
+  /** Adds one project by path or URL, included; resolves with its repo name. */
+  addGitlabProject(project: string): Promise<string>;
 }
 /** Single contract used by the UI and the tests; implemented by demoSource and postgrestSource. */
 export interface DataSource {

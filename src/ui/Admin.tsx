@@ -97,6 +97,7 @@ function AdminPanel({
   const reload = () => setVersion((v) => v + 1);
   const repos = useAsync(() => api.listRepoSettings(), `repos:${version}`);
   const [adding, setAdding] = useState(false);
+  const gitlab = useAsync(() => api.getGitlabStatus(), `gitlab-panel:${version}`);
   const openWizard = () => {
     setAdding(true);
     window.setTimeout(() => document.getElementById(WIZARD_ID)?.scrollIntoView?.({ behavior: 'smooth', block: 'start' }), 0);
@@ -135,7 +136,7 @@ function AdminPanel({
       />
       {adding && !readOnly && repoList ? (
         <div id={WIZARD_ID}>
-          <AddReposWizard api={api} repos={repoList} onChanged={reload} onClose={() => setAdding(false)} />
+          <AddReposWizard api={api} repos={repoList} onChanged={reload} onClose={() => setAdding(false)} gitlab={gitlab.state.status === 'ready' && gitlab.state.data.connected} />
         </div>
       ) : null}
       <LatestAiRuns listRuns={listRuns} version={version} />
@@ -146,6 +147,7 @@ function AdminPanel({
         </summary>
         <div className="admin">
           <ConnectionCard api={api} onChanged={reload} readOnly={readOnly} />
+          <GitlabCard api={api} onChanged={reload} readOnly={readOnly} />
           <Section title="Repositories" id={REPOS_SECTION_ID}>
             {readOnly || adding ? null : (
               <p>
@@ -240,6 +242,83 @@ function ConnectionCard({ api, onChanged, readOnly }: { api: AdminApi; onChanged
   );
 }
 
+/** GitLab: one host and one read-only token, kept in SSM by the sync function. */
+function GitlabCard({ api, onChanged, readOnly }: { api: AdminApi; onChanged: () => void; readOnly: boolean }) {
+  const [version, setVersion] = useState(0);
+  const status = useAsync(() => api.getGitlabStatus(), `gitlab:${version}`);
+  const [host, setHost] = useState('https://gitlab.com');
+  const [token, setToken] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
+  async function run(fn: () => Promise<string>) {
+    setBusy(true);
+    setNotice(null);
+    try {
+      setNotice({ ok: true, text: await fn() });
+      setVersion((v) => v + 1);
+      onChanged();
+    } catch (e) {
+      setNotice({ ok: false, text: message(e) });
+    } finally {
+      setBusy(false);
+    }
+  }
+  const connect = (e: FormEvent) => {
+    e.preventDefault();
+    void run(async () => {
+      const r = await api.connectGitlab(host.trim(), token.trim());
+      setToken('');
+      return `Connected to ${r.host} as ${r.account}. Load the projects, then include the ones to track.`;
+    });
+  };
+  const load = () =>
+    run(async () => {
+      const r = await api.syncGitlabProjects();
+      return `GitLab projects updated: ${r.accessible} accessible, ${r.added} new, ${r.lost} without access.`;
+    });
+  if (status.state.status === 'loading') return <Section title="GitLab connection"><Loading label="Loading the GitLab connection" rows={1} /></Section>;
+  if (status.state.status === 'error') return <Section title="GitLab connection"><ErrorState message="Could not load the GitLab connection." retry={status.retry} /></Section>;
+  const s = status.state.data;
+  return (
+    <Section title="GitLab connection">
+      {!s.configured ? (
+        <p className="panel-note">GitLab is not set up for this deployment. GitHub keeps working.</p>
+      ) : (
+        <>
+          {s.connected ? (
+            <p>Connected to <strong>{s.host}</strong> as <strong>{s.account}</strong>.</p>
+          ) : (
+            <p className="panel-note">Not connected. GitLab merge request comments are read with an access token.</p>
+          )}
+          {readOnly ? null : (
+            <>
+              {s.connected ? (
+                <p><button type="button" onClick={() => void load()} disabled={busy}>{busy ? 'Working…' : 'Load GitLab projects'}</button></p>
+              ) : null}
+              <form className="gitlab-form" onSubmit={connect} aria-label="Connect GitLab">
+                <div className="admin-field">
+                  <label htmlFor="gitlab-host">GitLab address</label>
+                  <input id="gitlab-host" type="url" value={host} onChange={(e) => setHost(e.target.value)} placeholder="https://gitlab.com" />
+                </div>
+                <div className="admin-field">
+                  <label htmlFor="gitlab-token">{s.connected ? 'Replace the access token' : 'Access token'}</label>
+                  <input id="gitlab-token" type="password" autoComplete="off" value={token} onChange={(e) => setToken(e.target.value)} placeholder="glpat-…" />
+                </div>
+                <button type="submit" className="btn-primary" disabled={busy || token.trim() === ''}>{busy ? 'Checking…' : s.connected ? 'Replace token' : 'Connect GitLab'}</button>
+              </form>
+              <p className="panel-note">
+                Create a personal, group or project access token with only the <code>read_api</code> scope (role Reporter or higher for project and group tokens). It is checked
+                against GitLab, stored encrypted in AWS Systems Manager Parameter Store, and never shown again. A token with the <code>api</code> scope is refused. GitLab projects
+                are refreshed every 6 hours; there are no GitLab webhooks yet.
+              </p>
+            </>
+          )}
+        </>
+      )}
+      {notice ? <p role={notice.ok ? 'status' : 'alert'} className={notice.ok ? 'status-ok' : 'status-error'}>{notice.text}</p> : null}
+    </Section>
+  );
+}
 function RepositoriesTable({
   api,
   state,
@@ -345,6 +424,7 @@ function RepositoriesTable({
                     {r.archived ? <span className="pill pill-muted">Archived</span> : null}{' '}
                     {r.source === 'demo' ? <span className="pill pill-muted">Demo</span> : null}
                     {r.external ? <span className="pill pill-public">Public</span> : null}
+                    {r.source === 'gitlab' ? <span className="pill pill-gitlab">GitLab</span> : null}
                   </td>
                   <td data-label="Access">
                     <span className={`pill ${r.accessState === 'ok' ? 'pill-ok' : 'pill-open'}`}>{ACCESS_LABEL[r.accessState]}</span>
@@ -359,7 +439,7 @@ function RepositoriesTable({
                       disabled={readOnly || (r.accessState !== 'ok' && !(overrides[r.fullName] ?? r.included))}
                       onChange={(e) => void toggle(r, e.target.checked)}
                     />
-                    {r.external && !readOnly ? (
+                    {(r.external || r.source === 'gitlab') && !readOnly ? (
                       <button type="button" className="btn-link" aria-label={`Remove ${r.fullName}`} onClick={() => void remove(r)}>Remove</button>
                     ) : null}
                   </td>
@@ -410,7 +490,7 @@ function SyncPanel({ api, repos, onChanged, version, readOnly }: { api: AdminApi
   const runs = useAsync(() => api.listSyncRuns(), `runs:${version}`);
   const settings = useAsync(() => api.getAdminSettings(), 'sync-settings');
   const historyStart = settings.state.status === 'ready' ? settings.state.data.historyStart ?? null : null;
-  const eligible = (busy && live ? live : repos).filter((r) => r.source === 'github' && r.included && r.accessState === 'ok');
+  const eligible = (busy && live ? live : repos).filter((r) => (r.source === 'github' || r.source === 'gitlab') && r.included && r.accessState === 'ok');
   useEffect(() => {
     if (!busy) {
       setLive(null);

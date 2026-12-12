@@ -254,6 +254,19 @@ function createDemoAdmin(repos: RepoSetting[], ai: DemoAi, chat: DemoChatState, 
       chat.limit = Math.min(MAX_CHAT_DAILY_LIMIT, Math.max(MIN_CHAT_DAILY_LIMIT, Math.round(limit)));
     },
     // Demo mode has no model, so there is no guardrail either.
+    // The demo has no sync endpoint, so GitLab is not available in it.
+    async getGitlabStatus() {
+      return { configured: false, connected: false, host: null, account: null };
+    },
+    async connectGitlab() {
+      throw new Error('GitLab is not available in demo mode.');
+    },
+    async syncGitlabProjects() {
+      throw new Error('GitLab is not available in demo mode.');
+    },
+    async addGitlabProject() {
+      throw new Error('GitLab is not available in demo mode.');
+    },
     async setCostSettings(next) {
       cost.value = { ...next };
     },

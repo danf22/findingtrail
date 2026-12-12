@@ -103,6 +103,26 @@ describe('AddReposWizard', () => {
     expect(api.startBackfill).toHaveBeenCalledWith(['encoredev/encore']);
   });
 
+  it('adds GitLab projects from the list and by URL when GitLab is connected', async () => {
+    const api = fakeApi({
+      syncGitlabProjects: vi.fn(async () => ({ accessible: 2, added: 1, lost: 0 })),
+      addGitlabProject: vi.fn(async (p: string) => `gitlab.com/${p.replace('https://gitlab.com/', '')}`),
+    });
+    render(<AddReposWizard api={api} repos={[...REPOS, repo('gitlab.com/acme/web', { source: 'gitlab' })]} onChanged={vi.fn()} onClose={vi.fn()} gitlab />);
+    const w = screen.getByRole('region', { name: 'Add repositories' });
+    await userEvent.click(within(w).getByRole('radio', { name: /A GitLab project/ }));
+    await userEvent.click(within(w).getByRole('button', { name: 'Next' }));
+    expect(within(within(w).getByRole('list', { name: 'Repositories to add' })).getAllByRole('checkbox')).toHaveLength(1);
+    await userEvent.click(within(w).getByRole('button', { name: 'Refresh list' }));
+    expect(api.syncGitlabProjects).toHaveBeenCalled();
+    await userEvent.type(within(w).getByLabelText('GitLab projects by path or URL, one per line'), 'https://gitlab.com/acme/ops');
+    await userEvent.click(within(w).getByRole('button', { name: 'Add by URL' }));
+    expect(await within(w).findByRole('list', { name: 'Results' })).toHaveTextContent('Added gitlab.com/acme/ops');
+  });
+  it('offers GitLab only when it is connected', () => {
+    render(<AddReposWizard api={fakeApi()} repos={REPOS} onChanged={vi.fn()} onClose={vi.fn()} />);
+    expect(screen.queryByRole('radio', { name: /A GitLab project/ })).not.toBeInTheDocument();
+  });
   it('continues a paused import with the repositories still left', async () => {
     const startBackfill = vi
       .fn()

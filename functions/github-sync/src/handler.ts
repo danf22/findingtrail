@@ -2,13 +2,15 @@ import { randomUUID } from 'node:crypto';
 import { defaultBedrock, type BedrockInvoker } from './ai/bedrock';
 import { guardrailFromEnv, type GuardrailRef } from './ai/guardrail';
 import { bearerToken, tokenSubject } from './auth';
-import { createConfigLoader, ssmParamGetter, type AppSecrets } from './config';
-import { reply, type Ctx, type Reply } from './context';
+import { createConfigLoader, ssmParamGetter, ssmTokenStore, type AppSecrets } from './config';
+import { reply, type Ctx, type GitlabTokenStore, type Reply } from './context';
+import { createGitlabClient } from './gitlab/client';
 import { serviceDb, userDb, type Db } from './db';
 import { createAppJwt, createInstallationTokens } from './github/auth';
 import { createGithubClient } from './github/client';
 import { aiClassify, aiGuardrail, aiInsights, aiScheduled, aiTest } from './routes/ai';
 import { connectComplete, connectStart, connectStatus } from './routes/connect';
+import { gitlabAddProject, gitlabConnect, gitlabProjectsSync, gitlabStatus } from './routes/gitlab';
 import { addPublicRepo, listInstallationIds, removePublicRepo, reposSync, syncInstallationRepos } from './routes/repos';
 import { reparseThreads } from './routes/reparse';
 import { syncBackfill, syncReconcile } from './routes/sync';
@@ -45,6 +47,7 @@ export interface Deps {
   guardrail?: GuardrailRef | null;
   now(): number;
   log(entry: Record<string, unknown>): void;
+  gitlabToken?: GitlabTokenStore;
 }
 
 const json = (r: Reply) => ({
@@ -75,6 +78,15 @@ function buildCtx(deps: Deps, secrets: AppSecrets, service: Db): Ctx {
     guardrail: deps.guardrail,
     now: deps.now,
     log: deps.log,
+    gitlabToken: deps.gitlabToken,
+    fetch: deps.fetch,
+    gitlab: async () => {
+      if (!deps.gitlabToken) return null;
+      const res = await service.from('app_config').select('gitlab_host').eq('id', 'singleton');
+      const host = typeof res.data?.[0]?.gitlab_host === 'string' ? (res.data[0].gitlab_host as string) : null;
+      const token = host ? await deps.gitlabToken.get() : null;
+      return host && token ? createGitlabClient({ fetch: deps.fetch, now: deps.now, baseUrl: host, token }) : null;
+    },
   };
 }
 
@@ -133,9 +145,9 @@ async function route(event: FunctionUrlEvent, deps: Deps, deadline: number): Pro
     return handleWebhook(buildCtx(deps, secrets, await deps.service()), headers['x-github-event'], headers['x-github-delivery'], raw);
   }
 
-  const known = ['/connect/start', '/connect/complete', '/connect/status', '/repos/sync', '/repos/public', '/repos/public/remove', '/sync/backfill', '/ai/test', '/ai/classify', '/ai/insights', '/ai/guardrail'];
+  const known = ['/connect/start', '/connect/complete', '/connect/status', '/repos/sync', '/repos/public', '/repos/public/remove', '/sync/backfill', '/ai/test', '/ai/classify', '/ai/insights', '/ai/guardrail', '/gitlab/status', '/gitlab/connect', '/gitlab/projects', '/gitlab/projects/sync'];
   if (!known.includes(path)) return reply(404, { error: 'not_found' });
-  const expected = path === '/connect/status' || path === '/ai/guardrail' ? 'GET' : 'POST';
+  const expected = path === '/connect/status' || path === '/ai/guardrail' || path === '/gitlab/status' ? 'GET' : 'POST';
   if (method !== expected) return reply(405, { error: 'method_not_allowed' });
 
   const token = bearerToken(headers['authorization']);
@@ -157,6 +169,16 @@ async function route(event: FunctionUrlEvent, deps: Deps, deadline: number): Pro
       return connectStatus(ctx);
     case '/ai/guardrail':
       return aiGuardrail(ctx);
+    case '/gitlab/status':
+      return gitlabStatus(ctx);
+    case '/gitlab/projects/sync':
+      return gitlabProjectsSync(ctx);
+    case '/gitlab/connect':
+    case '/gitlab/projects': {
+      const input = parseBody(raw);
+      if (!input) return reply(400, { error: 'invalid_request' });
+      return path === '/gitlab/connect' ? gitlabConnect(ctx, input) : gitlabAddProject(ctx, input);
+    }
     case '/repos/sync':
       return reposSync(ctx);
     case '/repos/public':
@@ -203,5 +225,6 @@ function defaultDeps(): Deps {
     guardrail: guardrailFromEnv(env),
     now: Date.now,
     log: (entry) => console.log(JSON.stringify(entry)),
+    gitlabToken: ssmTokenStore(`${(env.SSM_PREFIX ?? '/aikido-pr-insights/production/github').replace(/\/+$/, '')}/gitlab-token`),
   };
 }

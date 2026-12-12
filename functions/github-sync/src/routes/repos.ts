@@ -142,12 +142,15 @@ export async function addPublicRepo(ctx: Ctx, input: { repo?: unknown }): Promis
   return reply(200, { fullName });
 }
 /** POST /repos/public/remove (admin). Deletes an external repo and everything synced from it. Installed repos are refused. */
+/** A GitLab repo name as stored: host, then the project path (`gitlab.com/group/sub/project`). */
+const GITLAB_NAME = /^[A-Za-z0-9.-]+(\/[A-Za-z0-9_][A-Za-z0-9_.-]*){2,20}$/;
 export async function removePublicRepo(ctx: Ctx, input: { repo?: unknown }): Promise<Reply> {
-  const repo = parsePublicRepo(input.repo);
+  const repo = parsePublicRepo(input.repo) ?? (typeof input.repo === 'string' && GITLAB_NAME.test(input.repo) && !input.repo.includes('..') ? input.repo : null);
   if (!repo) return reply(400, { error: 'invalid_repo' });
-  const rows = (await ok(ctx.service.from('repos').select('full_name,external').eq('full_name', repo))) ?? [];
+  const rows = (await ok(ctx.service.from('repos').select('full_name,external,source').eq('full_name', repo))) ?? [];
   if (!rows.length) return reply(404, { error: 'repo_not_found' });
-  if (rows[0]!.external !== true) return reply(403, { error: 'not_external' });
+  // External public GitHub repos and GitLab projects can be removed; repos of the GitHub App installation cannot.
+  if (rows[0]!.external !== true && rows[0]!.source !== 'gitlab') return reply(403, { error: 'not_external' });
   const threads = (await ok(ctx.service.from('threads').select('id').eq('repo', repo))) ?? [];
   for (const t of threads) await ok(ctx.service.from('comments').delete().eq('thread_id', String(t.id)));
   for (const table of ['threads', 'pull_requests', 'metrics_snapshots', 'sync_runs']) await ok(ctx.service.from(table).delete().eq('repo', repo));

@@ -29,8 +29,10 @@ type Rec = Record<string, unknown>;
 export interface IngestInput {
   inline: ApiInlineComment[];
   issue: ApiIssueComment[];
-  /** PR payloads already in hand (webhooks); other PRs are fetched once. */
+  /** PR payloads already in hand (webhooks, GitLab); other PRs are fetched once. */
   pulls?: Map<number, ApiPull>;
+  /** Comments already mapped (GitLab): every thread root is in the list, so nothing is fetched from GitHub. */
+  comments?: GithubComment[];
   /**
    * Called after each pull request is stored, in processing order. `safeSince` is a timestamp such that every
    * comment of the input updated before it is already stored, so it can be saved as the resume cursor.
@@ -106,10 +108,10 @@ export async function ingestComments(ctx: Ctx, repo: string, input: IngestInput,
   const delta = [
     ...input.inline.map((c) => mapInline(repo, c)),
     ...input.issue.map((c) => mapIssue(repo, c)),
+    ...(input.comments ?? []),
   ].filter((c): c is GithubComment => c !== null);
   let maxUpdated: string | null = null;
-  for (const c of [...input.inline, ...input.issue]) {
-    const u = c.updated_at ?? c.created_at;
+  for (const u of [...input.inline, ...input.issue].map((c) => c.updated_at ?? c.created_at).concat((input.comments ?? []).map((c) => c.updatedAt ?? c.createdAt))) {
     if (!maxUpdated || u > maxUpdated) maxUpdated = u;
   }
   const byPr = new Map<number, GithubComment[]>();

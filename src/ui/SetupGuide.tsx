@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import type { InsightsRun } from '@findingtrail/domain';
-import type { AdminApi, GithubStatus, RepoSetting } from '../data/types';
+import type { AdminApi, GithubStatus, GitlabStatus, RepoSetting } from '../data/types';
 import { insightsHref } from './router';
 import { ErrorState, Loading } from './states';
 import { useAsync } from './useAsync';
@@ -17,13 +17,15 @@ export interface SetupStep {
 }
 interface SetupInput {
   status: GithubStatus;
+  /** Connected GitLab account, if any: it also completes the connect step. */
+  gitlab?: string | null;
   repos: RepoSetting[];
   runs: InsightsRun[];
   /** Developer replies with no classification yet, not counting ones the guardrail refused in the last run. */
   unclassified?: number;
 }
 /** Repositories the backfill reads: GitHub repos that are included and still accessible. */
-export const syncableRepos = (repos: RepoSetting[]) => repos.filter((r) => r.source === 'github' && r.included && r.accessState === 'ok');
+export const syncableRepos = (repos: RepoSetting[]) => repos.filter((r) => (r.source === 'github' || r.source === 'gitlab') && r.included && r.accessState === 'ok');
 const okRuns = (runs: InsightsRun[], kind: InsightsRun['kind']) => runs.filter((r) => r.kind === kind && (r.status === 'succeeded' || r.status === 'partial'));
 const latest = (runs: InsightsRun[]) => runs.reduce<string | null>((m, r) => (m === null || r.createdAt > m ? r.createdAt : m), null);
 /** Thread ids the guardrail refused in the most recent classify run: they stay unclassified on purpose. */
@@ -41,7 +43,7 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
 const repoCount = (n: number) => plural(n, 'repository', 'repositories');
 
 /** The setup steps in order, with their state derived from what is already stored. */
-export function setupSteps({ status, repos, runs, unclassified = 0 }: SetupInput): SetupStep[] {
+export function setupSteps({ status, repos, runs, unclassified = 0, gitlab = null }: SetupInput): SetupStep[] {
   const classifyRuns = okRuns(runs, 'classify');
   const lastClassify = latest(classifyRuns);
   // The analysis is current when it ran after the last classification.
@@ -54,11 +56,12 @@ export function setupSteps({ status, repos, runs, unclassified = 0 }: SetupInput
   return [
     {
       id: 'connect',
-      title: 'Connect GitHub',
-      done: status.connected,
-      detail: status.connected
-        ? `Connected to ${accounts.length ? accounts.join(', ') : 'GitHub'}.`
-        : 'Install the read-only FindingTrail GitHub App on your account or organization. It reads pull request comments only.',
+      title: 'Connect GitHub or GitLab',
+      done: status.connected || Boolean(gitlab),
+      detail:
+        status.connected || gitlab
+          ? `Connected to ${[...(status.connected ? [accounts.length ? accounts.join(', ') : 'GitHub'] : []), ...(gitlab ? [`GitLab (${gitlab})`] : [])].join(' and ')}.`
+          : 'Install the read-only FindingTrail GitHub App on your account or organization. It reads pull request comments only. For GitLab, add a read-only token under Advanced options.',
     },
     {
       id: 'repos',
@@ -132,11 +135,11 @@ export function SetupGuide({
   reposFailed?: boolean;
   retryRepos?: () => void;
 }) {
-  const loaded = useAsync(() => Promise.all([api.getGithubStatus(), listRuns()]), `setup:${version}`);
+  const loaded = useAsync(() => Promise.all([api.getGithubStatus(), listRuns(), (api.getGitlabStatus?.() ?? Promise.resolve(null)).catch(() => null)]), `setup:${version}`);
   // The unclassified count reads every thread: loaded on its own so a slow or failed read never hides the guide.
   const pendingIds = useAsync(() => listUnclassified(), `setup-pending:${version}`);
   // Keep the last answer while a reload runs, so the card does not flash after every action.
-  const [data, setData] = useState<[GithubStatus, InsightsRun[]] | null>(null);
+  const [data, setData] = useState<[GithubStatus, InsightsRun[], GitlabStatus | null] | null>(null);
   const [unclassifiedIds, setUnclassifiedIds] = useState<string[]>([]);
   useEffect(() => {
     if (loaded.state.status === 'ready') setData(loaded.state.data);
@@ -165,8 +168,8 @@ export function SetupGuide({
       </section>
     );
   }
-  const [status, runs] = data;
-  const steps = setupSteps({ status, repos, runs, unclassified: pendingReplies(unclassifiedIds, runs) });
+  const [status, runs, gl] = data;
+  const steps = setupSteps({ status, repos, runs, unclassified: pendingReplies(unclassifiedIds, runs), gitlab: gl?.connected ? gl.account : null });
   const doneCount = steps.filter((s) => s.done).length;
   const current = steps.find((s) => !s.done) ?? null;
 

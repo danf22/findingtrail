@@ -6,6 +6,8 @@ import { ok } from './db';
 import { getPull, ingestComments } from './ingest';
 import { prRow, type ApiInlineComment, type ApiIssueComment, type ApiPull } from './map';
 import { refreshResolution, savePullRequests } from './resolution';
+import type { GitlabClient } from '../gitlab/client';
+import { syncGitlabRepo } from '../gitlab/sync';
 type Rec = Record<string, unknown>;
 /** Stop starting repos when less than this is left of the invocation. */
 export const RESERVE_MS = 30_000;
@@ -200,7 +202,7 @@ export async function runSync(ctx: Ctx, opts: RunOptions): Promise<RunResult> {
   const eligible = all
     .filter(
       (r) =>
-        r.source === 'github' &&
+        (r.source === 'github' || r.source === 'gitlab') &&
         r.included === true &&
         r.access_state === 'ok' &&
         (opts.includeArchived === true || r.archived !== true) &&
@@ -211,9 +213,26 @@ export async function runSync(ctx: Ctx, opts: RunOptions): Promise<RunResult> {
   const result: RunResult = { status: 'ok', repos: [], remaining: [] };
   // Public repos outside the installation are read with a token of any connected installation.
   const installs = ((await ok(ctx.service.from('github_installations').select('installation_id'))) ?? []).map((r) => Number(r.installation_id));
+  // The GitLab client is built once, and only when a GitLab project is due.
+  let gl: GitlabClient | null | undefined;
   for (const row of eligible) {
     if (opts.deadline - ctx.now() < RESERVE_MS) {
       result.remaining.push(String(row.full_name));
+      continue;
+    }
+    if (row.source === 'gitlab') {
+      if (gl === undefined) gl = ctx.gitlab ? await ctx.gitlab() : null;
+      if (!gl) {
+        const error = { code: 'gitlab_not_connected', message: 'gitlab_not_connected' };
+        await ok(ctx.service.from('repos').update({ sync_state: 'error', last_error: error.code }).eq('full_name', String(row.full_name)));
+        result.repos.push({ repo: String(row.full_name), status: 'error', comments: 0, threads: 0, error });
+        continue;
+      }
+      const slice = { ...opts, deadline: Math.min(opts.deadline, ctx.now() + (opts.repoSliceMs ?? REPO_SLICE_MS)) };
+      const advisories = installs[0] !== undefined ? ctx.installationClient(installs[0]) : undefined;
+      const out = await syncGitlabRepo(ctx, row, cfg, slice, gl, advisories);
+      if (out.status === 'partial') result.remaining.push(out.repo);
+      result.repos.push(out);
       continue;
     }
     const own = Number(row.installation_id);

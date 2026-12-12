@@ -1,0 +1,195 @@
+import { describe, expect, it } from 'vitest';
+import type { Ctx } from '../context';
+import { fakeDb } from '../testing/fakeDb';
+import { jsonRes } from '../testing/fakeGithub';
+import { runSync } from '../sync/repo';
+import { gitlabAddProject, gitlabConnect, gitlabProjectsSync, gitlabStatus, parseGitlabProject } from '../routes/gitlab';
+import { createGitlabClient, normalizeGitlabHost, type GitlabClient } from './client';
+import { discussionStates, discussionsToComments, gitlabRepoName, mergeRequestToPull, type GlDiscussion, type GlMergeRequest } from './map';
+
+type Rec = Record<string, unknown>;
+const NOW = Date.parse('2026-02-01T00:00:00Z');
+const HOST = 'https://gitlab.com';
+const REPO = 'gitlab.com/acme/api';
+const BOT = { username: 'aikido-security', bot: true };
+const DEV = { username: 'ana', bot: false };
+const mr = (iid: number, over: Partial<GlMergeRequest> = {}): GlMergeRequest => ({
+  iid,
+  title: `MR ${iid}`,
+  description: '',
+  state: 'merged',
+  author: DEV,
+  created_at: '2026-01-05T00:00:00Z',
+  updated_at: `2026-01-1${iid}T00:00:00Z`,
+  merged_at: '2026-01-09T00:00:00Z',
+  web_url: `https://gitlab.com/acme/api/-/merge_requests/${iid}`,
+  target_branch: 'main',
+  source_branch: 'feature',
+  ...over,
+});
+const diff = (id: number, body: string, author = BOT, over: Rec = {}) => ({
+  id,
+  type: 'DiffNote',
+  body,
+  author,
+  created_at: `2026-01-06T0${id % 10}:00:00Z`,
+  resolvable: true,
+  resolved: false,
+  position: { new_path: 'src/db.ts', new_line: 42 },
+  ...over,
+});
+const note = (id: number, body: string, author = BOT, over: Rec = {}) => ({ id, type: null, body, author, created_at: `2026-01-06T0${id % 10}:00:00Z`, ...over });
+const SECRET = '**Hardcoded secret in config** - high severity\nA token is committed.';
+const discussions: GlDiscussion[] = [
+  { id: 'd1', notes: [diff(101, SECRET, BOT, { resolved: true, resolved_by: DEV }), diff(102, 'Rotated, thanks', DEV)] },
+  { id: 'd2', notes: [diff(103, SECRET), diff(104, 'False positive: test fixture', DEV)] },
+  { id: 'd3', individual_note: true, notes: [note(105, "Aikido's automated cron job opened a newer AutoFix.")] },
+  { id: 'd4', individual_note: true, notes: [note(106, 'added 2 commits', DEV, { system: true })] },
+];
+
+describe('GitLab mapping', () => {
+  it('turns diff discussions into inline threads and other notes into conversation comments', () => {
+    const c = discussionsToComments(REPO, mr(1), discussions);
+    expect(c.map((x) => [x.id, x.kind, x.inReplyToId, x.authorType])).toEqual([
+      [101, 'inline', null, 'Bot'],
+      [102, 'inline', 101, 'User'],
+      [103, 'inline', null, 'Bot'],
+      [104, 'inline', 103, 'User'],
+      [105, 'conversation', null, 'Bot'],
+    ]);
+    expect(c[0]).toMatchObject({ path: 'src/db.ts', line: 42, prNumber: 1, url: 'https://gitlab.com/acme/api/-/merge_requests/1#note_101' });
+    expect(c[1]).toMatchObject({ path: null, line: null });
+  });
+  it('reads resolution from the root note of diff discussions', () => {
+    expect([...discussionStates(discussions)]).toEqual([
+      [101, { resolved: true, outdated: false, resolvedBy: 'ana' }],
+      [103, { resolved: false, outdated: false, resolvedBy: null }],
+    ]);
+  });
+  it('maps merge request states to the PR fields', () => {
+    expect(mergeRequestToPull(mr(1))).toMatchObject({ number: 1, state: 'closed', merged_at: '2026-01-09T00:00:00Z', base: { ref: 'main' } });
+    expect(mergeRequestToPull(mr(2, { state: 'opened', merged_at: null }))).toMatchObject({ state: 'open', merged_at: null, closed_at: null });
+    expect(mergeRequestToPull(mr(3, { state: 'merged', merged_at: null, closed_at: null }))).toMatchObject({ merged_at: '2026-01-13T00:00:00Z' });
+    expect(mergeRequestToPull(mr(4, { state: 'closed', merged_at: null, closed_at: '2026-01-10T00:00:00Z' }))).toMatchObject({ state: 'closed', merged_at: null });
+  });
+  it('names projects by host and path', () => {
+    expect(gitlabRepoName('https://gitlab.com', { path_with_namespace: 'acme/sub/api' })).toBe('gitlab.com/acme/sub/api');
+    expect(gitlabRepoName('https://code.example.com/gitlab', { path_with_namespace: 'a/b' })).toBe('code.example.com/gitlab/a/b');
+  });
+  it('accepts only https hosts and project paths or URLs on the connected host', () => {
+    expect(normalizeGitlabHost('')).toBe('https://gitlab.com');
+    expect(normalizeGitlabHost('code.example.com/gitlab/')).toBe('https://code.example.com/gitlab');
+    expect(normalizeGitlabHost('http://gitlab.example.com')).toBeNull();
+    expect(normalizeGitlabHost('https://user:pw@gitlab.com')).toBeNull();
+    expect(parseGitlabProject('acme/sub/api', HOST)).toBe('acme/sub/api');
+    expect(parseGitlabProject('https://gitlab.com/acme/api/-/merge_requests/3', HOST)).toBe('acme/api');
+    expect(parseGitlabProject('https://gitlab.com/acme/api.git', HOST)).toBe('acme/api');
+    expect(parseGitlabProject('https://evil.example/acme/api', HOST)).toBeNull();
+    expect(parseGitlabProject('acme', HOST)).toBeNull();
+    expect(parseGitlabProject('acme/../x', HOST)).toBeNull();
+  });
+});
+
+/** fetch double for the GitLab API: routes by path prefix, records calls and checks the token header. */
+function fakeGitlab(routes: Record<string, (url: URL) => Response>) {
+  const calls: string[] = [];
+  const fetch: typeof globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+    const url = new URL(String(input));
+    calls.push(url.pathname + url.search);
+    if ((init?.headers as Record<string, string>)['private-token'] !== 'glpat-aaaaaaaaaaaaaaaaaaaa') return new Response('{}', { status: 401 });
+    const key = Object.keys(routes).find((k) => `${url.pathname}${url.search}`.startsWith(`/api/v4${k}`));
+    return key ? routes[key]!(url) : new Response('{}', { status: 404 });
+  }) as typeof fetch;
+  return { fetch, calls };
+}
+const TOKEN = 'glpat-aaaaaaaaaaaaaaaaaaaa';
+
+function setup(seed: Record<string, Rec[]> = {}, routes: Record<string, (url: URL) => Response> = {}) {
+  const db = fakeDb({ app_config: [{ id: 'singleton', history_start: '2026-01-01T00:00:00Z', gitlab_host: HOST, gitlab_account: 'reader' }], repos: [], ...seed });
+  const gl = fakeGitlab({
+    '/projects/77/merge_requests?': (u) => jsonRes(u.searchParams.get('updated_after') === '2026-01-12T00:00:00Z' ? [mr(2)] : [mr(1), mr(2)]),
+    '/projects/77/merge_requests/1/discussions': () => jsonRes(discussions),
+    '/projects/77/merge_requests/2/discussions': () => jsonRes([{ id: 'x', notes: [diff(201, SECRET)] }]),
+    ...routes,
+  });
+  let stored: string | null = TOKEN;
+  const logs: Rec[] = [];
+  const client = (): GitlabClient => createGitlabClient({ fetch: gl.fetch, baseUrl: HOST, token: stored!, sleep: async () => undefined, now: () => NOW });
+  const ctx = {
+    service: db.db,
+    now: () => NOW,
+    log: (e: Rec) => logs.push(e),
+    fetch: gl.fetch,
+    installationClient: () => {
+      throw new Error('no GitHub here');
+    },
+    gitlabToken: { get: async () => stored, put: async (t: string) => void (stored = t) },
+    gitlab: async () => (stored ? client() : null),
+  } as unknown as Ctx;
+  return { ctx, db, gl, logs, token: () => stored };
+}
+const PROJECT: Rec = { full_name: REPO, source: 'gitlab', external: false, included: true, access_state: 'ok', archived: false, provider_project_id: 77 };
+
+describe('GitLab sync', () => {
+  it('stores threads, comments, PRs and resolution from merge request discussions and saves the cursor', async () => {
+    const s = setup({ repos: [{ ...PROJECT }] });
+    const r = await runSync(s.ctx, { type: 'backfill', deadline: NOW + 300_000 });
+    expect(r).toMatchObject({ status: 'ok', repos: [{ repo: REPO, status: 'ok' }] });
+    const threads = s.db.rows('threads');
+    expect(threads.map((t) => t.id).sort()).toEqual([`${REPO}#1:conversation`, `${REPO}#1:inline:101`, `${REPO}#1:inline:103`, `${REPO}#2:inline:201`]);
+    expect(threads.find((t) => t.id === `${REPO}#1:inline:101`)).toMatchObject({ tool: 'aikido', finding_type: 'secrets', severity: 'high', resolved: true, resolved_by: 'ana', path: 'src/db.ts', line: 42 });
+    expect(threads.find((t) => t.id === `${REPO}#1:inline:103`)).toMatchObject({ resolved: false, first_dev_reply_at: '2026-01-06T04:00:00Z' });
+    expect(s.db.rows('pull_requests').find((p) => p.number === 1)).toMatchObject({ repo: REPO, state: 'merged', merged_with_open_finding: true, url: 'https://gitlab.com/acme/api/-/merge_requests/1' });
+    expect(s.db.rows('repos')[0]).toMatchObject({ sync_state: 'done', cursor: '2026-01-12T00:00:00Z', last_error: null });
+    expect(s.gl.calls[0]).toContain('updated_after=2026-01-01T00%3A00%3A00Z');
+    expect(JSON.stringify(s.logs)).not.toContain('Hardcoded secret');
+  });
+  it('a second run reads from the cursor and leaves the rows unchanged', async () => {
+    const s = setup({ repos: [{ ...PROJECT }] });
+    await runSync(s.ctx, { type: 'backfill', deadline: NOW + 300_000 });
+    const before = JSON.stringify(s.db.rows('threads'));
+    s.gl.calls.length = 0;
+    await runSync(s.ctx, { type: 'reconcile', deadline: NOW + 300_000 });
+    expect(s.gl.calls[0]).toContain('updated_after=2026-01-12T00%3A00%3A00Z');
+    expect(JSON.stringify(s.db.rows('threads'))).toBe(before);
+  });
+  it('records an error when GitLab is not connected, and marks a deleted project as no access', async () => {
+    const off = setup({ repos: [{ ...PROJECT }] });
+    off.ctx.gitlab = async () => null;
+    expect((await runSync(off.ctx, { type: 'backfill', deadline: NOW + 300_000 })).repos[0]).toMatchObject({ status: 'error', error: { code: 'gitlab_not_connected' } });
+    const gone = setup({ repos: [{ ...PROJECT }] }, { '/projects/77/merge_requests?': () => new Response('{}', { status: 404 }) });
+    await runSync(gone.ctx, { type: 'backfill', deadline: NOW + 300_000 });
+    expect(gone.db.rows('repos')[0]).toMatchObject({ access_state: 'no_access', last_error: 'gitlab_not_found' });
+  });
+});
+
+describe('GitLab routes', () => {
+  it('connect checks the token, refuses a token that can write, and stores a read-only one', async () => {
+    const s = setup({}, {
+      '/user': () => jsonRes({ username: 'reader' }),
+      '/personal_access_tokens/self': () => jsonRes({ scopes: ['read_api'] }),
+    });
+    expect((await gitlabConnect(s.ctx, { host: 'gitlab.com', token: 'short' })).statusCode).toBe(400);
+    expect((await gitlabConnect(s.ctx, { host: 'http://gitlab.com', token: TOKEN })).statusCode).toBe(400);
+    const r = await gitlabConnect(s.ctx, { host: 'https://gitlab.com/', token: TOKEN });
+    expect(r).toEqual({ statusCode: 200, body: { host: HOST, account: 'reader' } });
+    expect(s.db.rows('app_config')[0]).toMatchObject({ gitlab_host: HOST, gitlab_account: 'reader' });
+    expect(JSON.stringify(await gitlabStatus(s.ctx))).not.toContain(TOKEN);
+    const writer = setup({}, { '/user': () => jsonRes({ username: 'x' }), '/personal_access_tokens/self': () => jsonRes({ scopes: ['api'] }) });
+    expect((await gitlabConnect(writer.ctx, { token: TOKEN })).body).toEqual({ error: 'token_can_write' });
+    const bad = setup();
+    expect((await gitlabConnect(bad.ctx, { token: 'glpat-bbbbbbbbbbbbbbbbbbbb' })).body).toEqual({ error: 'gitlab_token_rejected' });
+  });
+  it('lists member projects as not included and adds one project by URL', async () => {
+    const s = setup({ repos: [{ ...PROJECT, full_name: 'gitlab.com/acme/old', provider_project_id: 5 }] }, {
+      '/projects?membership=true': () => jsonRes([{ id: 77, path_with_namespace: 'acme/api', visibility: 'private' }, { id: 78, path_with_namespace: 'acme/web', visibility: 'public' }]),
+      '/projects/acme%2Fweb': () => jsonRes({ id: 78, path_with_namespace: 'acme/web', visibility: 'public' }),
+    });
+    expect((await gitlabProjectsSync(s.ctx)).body).toEqual({ accessible: 2, added: 2, lost: 1 });
+    expect(s.db.rows('repos').find((r) => r.full_name === REPO)).toMatchObject({ source: 'gitlab', included: false, provider_project_id: 77, private: true });
+    expect(s.db.rows('repos').find((r) => r.full_name === 'gitlab.com/acme/old')).toMatchObject({ access_state: 'no_access' });
+    expect((await gitlabAddProject(s.ctx, { project: 'https://gitlab.com/acme/web/-/merge_requests/9' })).body).toEqual({ fullName: 'gitlab.com/acme/web' });
+    expect(s.db.rows('repos').find((r) => r.full_name === 'gitlab.com/acme/web')).toMatchObject({ included: true });
+    expect((await gitlabAddProject(s.ctx, { project: 'https://evil.example/a/b' })).statusCode).toBe(400);
+  });
+});

@@ -112,10 +112,18 @@ export function mapSnapshot(r: Rec): MetricsSnapshot {
     resolutionDurations: json(r.resolution_durations, []),
   };
 }
+/** Fixed messages for the GitLab routes: the body of a failed call is never shown. */
+const GITLAB_MESSAGES: Record<number, string> = {
+  400: 'Check the GitLab address and the token: the token is 20 to 200 letters, digits, dots, dashes or underscores.',
+  412: 'Connect GitLab first.',
+  422: 'GitLab refused the token, or it can write (scope api). Use a token with only the read_api scope.',
+  502: 'Could not reach that GitLab instance. Check the address.',
+  503: 'GitLab is not set up for this deployment.',
+};
 export function mapRepoSetting(r: Rec): RepoSetting {
   return {
     fullName: str(r.full_name),
-    source: r.source === 'demo' ? 'demo' : 'github',
+    source: r.source === 'demo' ? 'demo' : r.source === 'gitlab' ? 'gitlab' : 'github',
     external: r.external === true,
     archived: r.archived === true,
     included: r.included === true,
@@ -219,6 +227,23 @@ function createAdminApi(client: BackendClientLike, sync: SyncEndpoint): AdminApi
       return (await listAll(client, 'repos', ['full_name'])).map(mapRepoSetting);
     },
     setRepoIncluded: (fullName, included) => updateRow(client, 'repos', { included }, 'full_name', fullName),
+    async getGitlabStatus() {
+      if (!sync.url) return { configured: false, connected: false, host: null, account: null };
+      const r = await call<Rec>('GET', '/gitlab/status');
+      return { configured: r.configured === true, connected: r.connected === true, host: strOrNull(r.host), account: strOrNull(r.account) };
+    },
+    async connectGitlab(host, token) {
+      const r = await call<Rec>('POST', '/gitlab/connect', { host, token }, GITLAB_MESSAGES);
+      return { host: str(r.host), account: str(r.account) };
+    },
+    async syncGitlabProjects() {
+      const r = await call<Rec>('POST', '/gitlab/projects/sync', {}, GITLAB_MESSAGES);
+      return { accessible: Number(r.accessible ?? 0), added: Number(r.added ?? 0), lost: Number(r.lost ?? 0) };
+    },
+    async addGitlabProject(project) {
+      const r = await call<Rec>('POST', '/gitlab/projects', { project }, { ...GITLAB_MESSAGES, 400: 'Enter a project path (group/project) or a project URL on the connected GitLab host.', 404: 'That project was not found, or the token cannot read it.', 409: 'A repository with that name is already listed.' });
+      return str(r.fullName);
+    },
     async getGithubStatus() {
       if (!sync.url) return { configured: false, connected: false, installations: [] };
       const r = await call<{ connected?: boolean; installations?: Rec[] }>('GET', '/connect/status');

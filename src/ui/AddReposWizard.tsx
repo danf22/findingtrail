@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import type { AdminApi, RepoSetting } from '../data/types';
 import { insightsHref } from './router';
 
-type Source = 'installation' | 'public';
+type Source = 'installation' | 'public' | 'gitlab';
 type Step = 'source' | 'pick' | 'import' | 'done';
 interface LineResult {
   input: string;
@@ -14,8 +14,10 @@ export const MAX_CLASSIFY_PASSES = 5;
 const message = (e: unknown) => (e instanceof Error ? e.message : 'Something went wrong. Try again.');
 const repoCount = (n: number) => `${n} ${n === 1 ? 'repository' : 'repositories'}`;
 /** Repositories of the installation the admin can still add: accessible and not tracked yet. */
-export const addableRepos = (repos: RepoSetting[]) =>
-  repos.filter((r) => r.source === 'github' && !r.external && !r.included && r.accessState === 'ok').sort((a, b) => a.fullName.localeCompare(b.fullName));
+export const addableRepos = (repos: RepoSetting[], source: 'github' | 'gitlab' = 'github') =>
+  repos
+    .filter((r) => r.source === source && !r.external && !r.included && r.accessState === 'ok')
+    .sort((a, b) => a.fullName.localeCompare(b.fullName));
 /** One entry per non-empty line or comma-separated item, duplicates removed. */
 export const parseRepoList = (text: string) => [...new Set(text.split(/[\n,]+/).map((s) => s.trim()).filter(Boolean))];
 
@@ -23,7 +25,20 @@ export const parseRepoList = (text: string) => [...new Set(text.split(/[\n,]+/).
  * Guided flow to track more repositories: choose where they come from, pick them, then import their history.
  * Only the repositories added in this flow are imported, so tracked ones are not read again.
  */
-export function AddReposWizard({ api, repos, onChanged, onClose }: { api: AdminApi; repos: RepoSetting[]; onChanged: () => void; onClose: () => void }) {
+export function AddReposWizard({
+  api,
+  repos,
+  onChanged,
+  onClose,
+  gitlab = false,
+}: {
+  api: AdminApi;
+  repos: RepoSetting[];
+  onChanged: () => void;
+  onClose: () => void;
+  /** GitLab is connected: offer its projects as a third source. */
+  gitlab?: boolean;
+}) {
   const [step, setStep] = useState<Step>('source');
   const [source, setSource] = useState<Source>('installation');
   const [busy, setBusy] = useState(false);
@@ -38,7 +53,7 @@ export function AddReposWizard({ api, repos, onChanged, onClose }: { api: AdminA
   const [progress, setProgress] = useState<string | null>(null);
   const [analyzed, setAnalyzed] = useState<string | null>(null);
 
-  const candidates = addableRepos(repos).filter((r) => r.fullName.toLowerCase().includes(filter.trim().toLowerCase()));
+  const candidates = addableRepos(repos, source === 'gitlab' ? 'gitlab' : 'github').filter((r) => r.fullName.toLowerCase().includes(filter.trim().toLowerCase()));
   const stepNo = { source: 1, pick: 2, import: 3, done: 3 }[step];
 
   async function run(fn: () => Promise<void>) {
@@ -54,7 +69,7 @@ export function AddReposWizard({ api, repos, onChanged, onClose }: { api: AdminA
   }
   const refresh = () =>
     run(async () => {
-      const r = await api.syncRepos();
+      const r = source === 'gitlab' ? await api.syncGitlabProjects() : await api.syncRepos();
       setNote(`Repository list updated: ${r.accessible} accessible, ${r.added} new.`);
       onChanged();
     });
@@ -73,7 +88,7 @@ export function AddReposWizard({ api, repos, onChanged, onClose }: { api: AdminA
       const names: string[] = [];
       for (const input of parseRepoList(publicText)) {
         try {
-          const name = await api.addPublicRepo(input);
+          const name = source === 'gitlab' ? await api.addGitlabProject(input) : await api.addPublicRepo(input);
           names.push(name);
           results.push({ input, ok: true, text: `Added ${name}` });
         } catch (err) {
@@ -158,21 +173,34 @@ export function AddReposWizard({ api, repos, onChanged, onClose }: { api: AdminA
               <span className="panel-note">Any public repository on GitHub, even from other owners. Read-only, refreshed every 6 hours.</span>
             </span>
           </label>
+          {gitlab ? (
+            <label className={`wizard-choice${source === 'gitlab' ? ' is-selected' : ''}`}>
+              <input type="radio" name="repo-source" checked={source === 'gitlab'} onChange={() => setSource('gitlab')} />
+              <span>
+                <strong>A GitLab project</strong>
+                <span className="panel-note">Projects your GitLab token can read: pick from the list or paste a project URL. Refreshed every 6 hours.</span>
+              </span>
+            </label>
+          ) : null}
           <div className="setup-actions">
             <button type="button" className="btn-primary" onClick={() => setStep('pick')}>Next</button>
           </div>
         </fieldset>
       ) : null}
 
-      {step === 'pick' && source === 'installation' ? (
+      {step === 'pick' && (source === 'installation' || source === 'gitlab') ? (
         <div className="wizard-body">
-          <p>Pick the repositories to track. Missing one? Give the App access to it on GitHub, then refresh the list.</p>
+          <p>
+            {source === 'gitlab'
+              ? 'Pick the GitLab projects to track. Missing one? Paste its URL below, or give the token access to it on GitLab and refresh the list.'
+              : 'Pick the repositories to track. Missing one? Give the App access to it on GitHub, then refresh the list.'}
+          </p>
           <div className="setup-actions">
             <input type="search" aria-label="Filter repositories" placeholder="Filter by name" value={filter} onChange={(e) => setFilter(e.target.value)} />
             <button type="button" onClick={() => void refresh()} disabled={busy}>Refresh list</button>
           </div>
           {candidates.length === 0 ? (
-            <p className="panel-note">{filter ? 'No repository matches the filter.' : 'Every repository of the installation is already tracked.'}</p>
+            <p className="panel-note">{filter ? 'No repository matches the filter.' : source === 'gitlab' ? 'No untracked GitLab project in the list. Press Refresh list to load them.' : 'Every repository of the installation is already tracked.'}</p>
           ) : (
             <ul className="wizard-list" aria-label="Repositories to add">
               {candidates.map((r) => (
@@ -206,17 +234,17 @@ export function AddReposWizard({ api, repos, onChanged, onClose }: { api: AdminA
         </div>
       ) : null}
 
-      {step === 'pick' && source === 'public' ? (
+      {step === 'pick' && (source === 'public' || source === 'gitlab') ? (
         <form className="wizard-body" onSubmit={addPublic}>
-          <label htmlFor="wizard-public">Public repositories, one per line</label>
+          <label htmlFor="wizard-public">{source === 'gitlab' ? 'GitLab projects by path or URL, one per line' : 'Public repositories, one per line'}</label>
           <textarea
             id="wizard-public"
             rows={4}
-            placeholder={'owner/repo\nhttps://github.com/owner/repo'}
+            placeholder={source === 'gitlab' ? 'group/project\nhttps://gitlab.com/group/sub/project' : 'owner/repo\nhttps://github.com/owner/repo'}
             value={publicText}
             onChange={(e) => setPublicText(e.target.value)}
           />
-          <p className="panel-note">Use the name shown on GitHub (owner/repo) or paste the repository URL.</p>
+          <p className="panel-note">{source === 'gitlab' ? 'Use the project path shown on GitLab, or paste the project URL.' : 'Use the name shown on GitHub (owner/repo) or paste the repository URL.'}</p>
           {lines.length ? (
             <ul className="wizard-results" aria-label="Results">
               {lines.map((l) => (
@@ -225,8 +253,8 @@ export function AddReposWizard({ api, repos, onChanged, onClose }: { api: AdminA
             </ul>
           ) : null}
           <div className="setup-actions">
-            <button type="button" onClick={() => setStep('source')}>Back</button>
-            <button type="submit" className="btn-primary" disabled={busy || parseRepoList(publicText).length === 0}>{busy ? 'Adding…' : 'Add'}</button>
+            {source === 'public' ? <button type="button" onClick={() => setStep('source')}>Back</button> : null}
+            <button type="submit" className="btn-primary" disabled={busy || parseRepoList(publicText).length === 0}>{busy ? 'Adding…' : source === 'gitlab' ? 'Add by URL' : 'Add'}</button>
             {added.length ? <button type="button" onClick={() => setStep('import')}>Next: import {repoCount(added.length)}</button> : null}
           </div>
         </form>

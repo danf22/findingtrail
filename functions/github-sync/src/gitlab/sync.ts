@@ -1,0 +1,138 @@
+import { randomUUID } from 'node:crypto';
+import type { Ctx } from '../context';
+import { GithubError, type GithubClient } from '../github/client';
+import type { SyncConfig, SyncEnv } from '../sync/config';
+import { ok } from '../sync/db';
+import { ingestComments } from '../sync/ingest';
+import type { RepoOutcome, RunOptions } from '../sync/repo';
+import { applyResolution, savePullRequests } from '../sync/resolution';
+import { GitlabError, type GitlabClient } from './client';
+import { discussionStates, discussionsToComments, mergeRequestToPull, type GlDiscussion, type GlMergeRequest } from './map';
+
+type Rec = Record<string, unknown>;
+const GUARD_MS = 10_000;
+/** Merge requests read per page; each one then costs one or more discussion requests. */
+const MR_PAGE = 50;
+const MAX_DISCUSSION_PAGES = 20;
+
+/** The ingest and Dependabot paths call GitHub only for PRs and roots they lack; GitLab passes both in. */
+const noGithub: GithubClient = {
+  request: async () => {
+    throw new GithubError('not_github', 404);
+  },
+  paginate: async () => {
+    throw new GithubError('not_github', 404);
+  },
+  paginateChunk: async () => {
+    throw new GithubError('not_github', 404);
+  },
+  graphql: async () => {
+    throw new GithubError('not_github', 404);
+  },
+};
+
+/** True when GitLab answers 404 for the project itself, so one missing merge request never hides a project. */
+async function projectGone(gl: GitlabClient, projectId: number): Promise<boolean> {
+  try {
+    await gl.get(`/projects/${projectId}`);
+    return false;
+  } catch (e) {
+    return e instanceof GitlabError && e.code === 'gitlab_not_found';
+  }
+}
+const errorInfo = (e: unknown): { code: string; message: string } =>
+  e instanceof GitlabError || e instanceof GithubError
+    ? { code: e.code, message: e.code }
+    : e instanceof Error && (e.message === 'db_error' || e.message === 'time_budget')
+      ? { code: e.message, message: e.message }
+      : { code: 'sync_failed', message: 'unexpected error' };
+
+/**
+ * Syncs one GitLab project: merge requests updated since the cursor (oldest first), each with all its
+ * discussions. Notes become the same thread, comment and PR rows as GitHub comments; diff discussions carry their
+ * resolution. The cursor (the last merge request's updated_at) is saved after every page, so a run cut by the time
+ * budget resumes there.
+ */
+export async function syncGitlabRepo(ctx: Ctx, row: Rec, cfg: SyncConfig, opts: RunOptions, gl: GitlabClient, advisories?: GithubClient): Promise<RepoOutcome> {
+  const repo = String(row.full_name);
+  const projectId = Number(row.provider_project_id);
+  const runId = randomUUID();
+  const started = new Date(ctx.now()).toISOString();
+  await ok(ctx.service.from('sync_runs').insert({ id: runId, type: opts.type, repo, started_at: started, status: 'running', progress: {} }));
+  await ok(ctx.service.from('repos').update({ sync_state: 'running' }).eq('full_name', repo));
+  let outcome: RepoOutcome = { repo, status: 'ok', comments: 0, threads: 0 };
+  let cursor = (row.cursor as string | null) ?? null;
+  let gone = false;
+  try {
+    if (!Number.isSafeInteger(projectId) || projectId <= 0) throw new GitlabError('gitlab_no_project_id');
+    const env: SyncEnv = {
+      ...cfg,
+      // Advisory lookups for Dependabot threads go to GitHub's public advisory data when a GitHub client exists.
+      gh: advisories ?? noGithub,
+      guard: () => {
+        if (ctx.now() > opts.deadline - GUARD_MS) throw new Error('time_budget');
+      },
+    };
+    const since = cursor ?? cfg.historyStart;
+    for (;;) {
+      env.guard();
+      const q = `/projects/${projectId}/merge_requests?scope=all&state=all&order_by=updated_at&sort=asc&per_page=${MR_PAGE}${since || cursor ? `&updated_after=${encodeURIComponent((cursor ?? since)!)}` : ''}`;
+      const { items: mrs, more } = await gl.pages<GlMergeRequest>(q, 1);
+      let progressed = false;
+      for (const mr of mrs) {
+        env.guard();
+        const { items: discussions } = await gl.pages<GlDiscussion>(`/projects/${projectId}/merge_requests/${mr.iid}/discussions?per_page=100`, MAX_DISCUSSION_PAGES);
+        const comments = discussionsToComments(repo, mr, discussions);
+        if (comments.length) {
+          const pull = mergeRequestToPull(mr);
+          const ing = await ingestComments(ctx, repo, { inline: [], issue: [], comments, pulls: new Map([[mr.iid, pull]]) }, env);
+          outcome = { ...outcome, comments: outcome.comments + ing.comments, threads: outcome.threads + ing.threads };
+          const rowOf = ing.prs.get(mr.iid);
+          if (rowOf) {
+            const states = discussionStates(discussions);
+            const threads = (await ok(ctx.service.from('threads').select('*').eq('repo', repo).eq('pr_number', mr.iid))) ?? [];
+            for (const t of threads) {
+              const rootId = Number(/:inline:(\d+)$/.exec(String(t.id))?.[1]);
+              const s = states.get(rootId);
+              if (s) await applyResolution(ctx, t, s, env.tools);
+            }
+            await savePullRequests(ctx, repo, new Map([[mr.iid, rowOf]]));
+          }
+        }
+        // updated_after is inclusive of later updates only; the merge request just stored is not read again.
+        if (!cursor || mr.updated_at > cursor) {
+          cursor = mr.updated_at;
+          progressed = true;
+        }
+      }
+      if (progressed) await ok(ctx.service.from('repos').update({ cursor }).eq('full_name', repo));
+      if (!more || !progressed) break;
+    }
+  } catch (e) {
+    const info = errorInfo(e);
+    // A project that answers 404 was deleted, moved or made private for this token: stop syncing it, keep its data.
+    gone = e instanceof GitlabError && e.code === 'gitlab_not_found' && (await projectGone(gl, projectId));
+    outcome = { repo, status: info.code === 'time_budget' ? 'partial' : 'error', comments: outcome.comments, threads: outcome.threads, error: gone ? { code: 'not_public', message: 'not_public' } : info };
+  }
+  const finished = new Date(ctx.now()).toISOString();
+  const progress = { comments: outcome.comments, threads: outcome.threads };
+  try {
+    if (gone) {
+      await ok(ctx.service.from('repos').update({ access_state: 'no_access', sync_state: 'done', last_error: 'gitlab_not_found' }).eq('full_name', repo));
+    } else if (outcome.status === 'ok') {
+      await ok(ctx.service.from('repos').update({ sync_state: 'done', last_sync_ok_at: finished, cursor, last_error: null }).eq('full_name', repo));
+    } else {
+      await ok(ctx.service.from('repos').update({ sync_state: outcome.status === 'partial' ? 'pending' : 'error', last_error: outcome.error?.code ?? null }).eq('full_name', repo));
+    }
+    await ok(
+      ctx.service
+        .from('sync_runs')
+        .update({ finished_at: finished, status: outcome.status, result: outcome.status, progress, errors: outcome.error ? [outcome.error] : [] })
+        .eq('id', runId),
+    );
+  } catch {
+    outcome = { ...outcome, status: 'error', error: { code: 'db_error', message: 'db_error' } };
+  }
+  ctx.log({ event: 'repo_synced', provider: 'gitlab', repo, status: outcome.status, ...progress, errorCode: outcome.error?.code });
+  return outcome;
+}
