@@ -390,3 +390,4 @@ table.threads { width: 100%; border-collapse: collapse; }
 .pill-gitlab { background: #fde8dc; color: #9a3412; border: 1px solid #fb923c; }
 :root[data-theme='dark'] .pill-gitlab { background: #3b1d0c; color: #fdba74; border-color: #c2410c; }
 .gitlab-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: var(--space-3); align-items: end; margin-bottom: var(--space-3); }
+.reply-correct-note { margin-top: var(--space-1); font-size: 0.8rem; max-width: 40rem; }

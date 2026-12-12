@@ -34,6 +34,7 @@ export function ThreadDetail({ id, back, role }: { id: string; back: string; rol
   const roleLabel = (r: keyof typeof ROLE_LABEL) => (r === 'aikido' ? toolLabel(t.tool) : ROLE_LABEL[r]);
   const prUrl = safeUrl(pr?.url);
   const classification = row.classification;
+  const hasDevReply = row.comments.some((c) => c.role === 'dev' && !c.deleted);
   const admin = role === 'admin' ? source.admin : undefined;
   async function correct(value: string) {
     if (!admin || !isReplyLabel(value)) return;
@@ -65,7 +66,8 @@ export function ThreadDetail({ id, back, role }: { id: string; back: string; rol
           {t.path ? (<><dt>File</dt><dd className="mono">{t.path}{t.line ? `:${t.line}` : ''}</dd></>) : null}
           {pr ? (<><dt>Pull request</dt><dd>{pr.title} ({PR_STATE_LABEL[pr.state]}, author {pr.author})</dd></>) : null}
         </dl>
-        {classification || admin ? (
+        {/* The label classifies what a developer answered: without a reply there is nothing to label or change. */}
+        {(classification || admin) && (hasDevReply || classification) ? (
           <div className="reply-type" aria-label="Reply type">
             {classification ? (
               <p>
@@ -78,14 +80,20 @@ export function ThreadDetail({ id, back, role }: { id: string; back: string; rol
             ) : (
               <p className="muted">Reply type: not classified yet.</p>
             )}
-            {admin ? (
-              <label className="reply-correct">
-                Correct reply type
-                <select value={classification?.label ?? ''} disabled={correcting} onChange={(e) => void correct(e.target.value)}>
-                  <option value="" disabled>Choose…</option>
-                  {Object.entries(CLASSIFICATION_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-                </select>
-              </label>
+            {!hasDevReply ? <p className="muted">No developer reply on this thread.</p> : null}
+            {admin && hasDevReply ? (
+              <>
+                <label className="reply-correct">
+                  Change reply label
+                  <select value={classification?.label ?? ''} disabled={correcting} onChange={(e) => void correct(e.target.value)}>
+                    <option value="" disabled>Choose…</option>
+                    {Object.entries(CLASSIFICATION_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                  </select>
+                </label>
+                <p className="panel-note reply-correct-note">
+                  Only changes how FindingTrail counts this reply (false-positive rate, cost, Insights). Nothing is changed on {providerName(row.thread.repo)}, and the AI will not overwrite it.
+                </p>
+              </>
             ) : null}
             {correctError ? <p role="alert" className="status-error">{correctError}</p> : null}
           </div>
