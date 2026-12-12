@@ -297,7 +297,7 @@ const FEATURES: { icon: ReactNode; title: string; text: string }[] = [
   { icon: <SparkIcon size={20} />, title: 'AI that explains, not guesses', text: 'Amazon Bedrock classifies developer replies as fixed, false positive, accepted risk or question, and writes a scanner comparison grounded in your numbers.' },
   { icon: <WandIcon size={20} />, title: 'Dashboards on request', text: 'Describe the view you need. The assistant drafts the widgets; you decide what to save and what to publish.' },
   { icon: <ClipboardIcon size={20} />, title: 'Audit evidence on demand', text: 'Export filtered threads to CSV and show auditors the full trail from finding to decision for SOC 2 or ISO 27001.' },
-  { icon: <PlugIcon size={20} />, title: 'Connect in minutes', text: 'Install the GitHub App, choose repositories, run the backfill. Webhooks keep every thread current after that.' },
+  { icon: <PlugIcon size={20} />, title: 'GitHub and GitLab', text: 'Install the read-only GitHub App, or connect gitlab.com or your own GitLab with a read-only token. Pull and merge request comments land in the same threads, metrics and dashboards.' },
 ];
 
 const SECURITY: { title: string; text: string }[] = [
@@ -306,7 +306,7 @@ const SECURITY: { title: string; text: string }[] = [
   { title: 'MFA and read-only roles', text: 'TOTP for every account, and an auditor role that can see the admin area without changing anything.' },
   { title: 'Secrets masked at ingest', text: 'Known credential formats are replaced with [REDACTED] before they are stored or sent to a model.' },
   { title: 'Strict browser policy', text: 'A Content-Security-Policy limits the app to its own backend, and it refuses to run inside another site’s frame.' },
-  { title: 'Least-privilege GitHub access', text: 'Nothing is read from a repository until an admin includes it. App credentials live in AWS SSM, not in code.' },
+  { title: 'Read-only code host access', text: 'A read-only GitHub App and a GitLab token limited to read_api; a token that can write is refused. Nothing is read until an admin includes a repository, and credentials live in AWS SSM, not in code.' },
 ];
 
 /** Moments of the assistant recording (seconds into the 2x web cut) that each step points at. */
@@ -413,7 +413,27 @@ function AssistantShowcase() {
   );
 }
 
-const STACK = ['AWS Amplify Gen 3', 'Amazon Bedrock', 'Bedrock Guardrails', 'AWS Lambda', 'PostgreSQL + RLS', 'GitHub App'];
+const STACK = ['AWS Amplify Gen 3', 'Amazon Bedrock', 'Bedrock Guardrails', 'AWS Lambda', 'PostgreSQL + RLS', 'GitHub App', 'GitLab API'];
+function GithubMark() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">
+      <path d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.52-1.33-1.28-1.69-1.28-1.69-1.04-.71.08-.7.08-.7 1.15.08 1.76 1.19 1.76 1.19 1.03 1.76 2.69 1.25 3.35.96.1-.75.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.42-2.7 5.39-5.26 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5Z" />
+    </svg>
+  );
+}
+function GitlabMark() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+      <path fill="#e24329" d="m12 21.4 3.9-12h-7.8z" />
+      <path fill="#fc6d26" d="M12 21.4 8.1 9.4H2.6z" />
+      <path fill="#fca326" d="M2.6 9.4 1.4 13a.8.8 0 0 0 .3.9L12 21.4z" />
+      <path fill="#e24329" d="M2.6 9.4h5.5L5.7 2.1a.4.4 0 0 0-.8 0z" />
+      <path fill="#fc6d26" d="m12 21.4 3.9-12h5.5z" />
+      <path fill="#fca326" d="m21.4 9.4 1.2 3.6a.8.8 0 0 1-.3.9L12 21.4z" />
+      <path fill="#e24329" d="M21.4 9.4h-5.5l2.4-7.3a.4.4 0 0 1 .8 0z" />
+    </svg>
+  );
+}
 
 function scrollTo(e: MouseEvent, id: string) {
   e.preventDefault();
@@ -478,7 +498,7 @@ export function Landing({ onSignIn, onDemo, onSignUp }: { onSignIn: () => void; 
             <p className="eyebrow"><ShieldIcon size={14} /> Security findings, from comment to decision</p>
             <HeroTitle index={story} />
             <p className="hero-lead">
-              Scanner bots post findings on pull requests, developers answer in the thread, and the decision gets lost.
+              Scanner bots post findings on GitHub pull requests and GitLab merge requests, developers answer in the thread, and the decision gets lost.
               FindingTrail collects those comments and replies into one place, measures how fast findings are handled,
               and uses Amazon Bedrock to explain what it all means.
             </p>
@@ -499,6 +519,10 @@ export function Landing({ onSignIn, onDemo, onSignUp }: { onSignIn: () => void; 
               {SCANNERS.map((s) => (
                 <li key={s} className={`scanner-chip tool-${SCANNER_CLASS[s]}`}><span aria-hidden="true" />{s}</li>
               ))}
+            </ul>
+            <ul className="hero-hosts" aria-label="Code hosts">
+              <li><GithubMark /> GitHub</li>
+              <li><GitlabMark /> GitLab <span className="muted">gitlab.com or self-managed</span></li>
             </ul>
           </div>
           <div className="hero-visual reveal" onFocus={() => setStoryPaused(true)} onBlur={() => setStoryPaused(false)}>
@@ -536,7 +560,7 @@ export function Landing({ onSignIn, onDemo, onSignUp }: { onSignIn: () => void; 
         <section className="section" id="features" aria-labelledby="features-title">
           <div className="section-head reveal">
             <p className="eyebrow">Features</p>
-            <h2 id="features-title">Built for AppSec teams that live in pull requests</h2>
+            <h2 id="features-title">Built for AppSec teams that live in pull and merge requests</h2>
           </div>
           <div className="feature-grid">
             {FEATURES.map((f, i) => (
@@ -556,8 +580,8 @@ export function Landing({ onSignIn, onDemo, onSignUp }: { onSignIn: () => void; 
           </div>
           <ol className="steps">
             {[
-              { n: '1', title: 'Install the GitHub App', text: 'Grant read access to pull requests and pick the repositories to include. Public repositories can be added too.' },
-              { n: '2', title: 'Sync and parse', text: 'A backfill reads past comments; webhooks keep them current. Each scanner comment becomes a finding with tool, type and severity.' },
+              { n: '1', title: 'Connect GitHub or GitLab', text: 'Install the read-only GitHub App, or add a GitLab token with only read_api. Pick the repositories and projects to include; public repositories can be added too.' },
+              { n: '2', title: 'Sync and parse', text: 'A backfill reads past comments; GitHub webhooks and a sync every 6 hours keep them current. Each scanner comment becomes a finding with tool, type and severity.' },
               { n: '3', title: 'Measure and act', text: 'Track reply and resolution times, let Bedrock classify the replies, and ask the assistant what to fix first.' },
             ].map((s, i) => (
               <li key={s.n} className="step reveal" style={{ transitionDelay: `${i * 120}ms` }}>

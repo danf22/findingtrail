@@ -263,3 +263,7 @@
   .assistant-steps li:not(.is-active) .assistant-step-text { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .assistant-steps li.is-active button { transform: none; } }
+/* Code hosts under the scanner chips */
+.hero-hosts { list-style: none; display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.1rem; margin: 0.9rem 0 0; padding: 0; font-weight: 700; font-size: 0.92rem; color: var(--text); }
+.hero-hosts li { display: inline-flex; align-items: center; gap: 0.4rem; }
+.hero-hosts .muted { font-weight: 500; font-size: 0.82rem; }
