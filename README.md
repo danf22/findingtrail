@@ -1,6 +1,6 @@
 # FindingTrail
 
-FindingTrail tracks every security finding that scanners post on pull requests and what developers answered. Web app for the AWS "Amplify Your Ideas" hackathon (category `#commercial-potential`). It collects the comments that security scanner bots leave on GitHub pull requests, groups them into threads with the developers' replies, classifies them by tool, finding type and severity, and shows resolution and response metrics. The UI is in English.
+FindingTrail tracks every security finding that scanners post on pull and merge requests and what developers answered. Web app for the AWS "Amplify Your Ideas" hackathon (category `#commercial-potential`). It collects the comments that security scanner bots leave on GitHub pull requests and GitLab merge requests (gitlab.com or self-managed), groups them into threads with the developers' replies, classifies them by tool, finding type and severity, and shows resolution and response metrics. The UI is in English.
 
 
 ## Supported tools
@@ -11,6 +11,8 @@ FindingTrail tracks every security finding that scanners post on pull requests a
 | Snyk | Verified | Summary comment with counts per engine; Merge Risk reviews are stored as upgrade risk, outside the finding metrics | kt-npm-modules/svelte-adapter-azure-swa, Astainba/juice-shop, AfikApprisk/juiceshop15.3.0, didik-snyk/juice-shop-16, GoogleChrome/lighthouse |
 | SonarQube Cloud | Verified | Quality Gate summary only: type and severity from the failed conditions | timothe/demo-java-security, ansible/ansible-ui, plus private repositories |
 | Dependabot | Verified | The bumps listed in the PR description, matched against the GitHub Advisory Database. Off by default | Aikido-demo-apps/vulnerable-demo-app-1, ddev/ddev-intellij-plugin, plus other public repositories (341 threads) |
+
+The "Verified against" repositories are on GitHub. The same parsers read GitLab merge request comments; GitLab bot logins differ per instance, so set the login patterns in Admin if a bot is not recognized.
 
 Only the comment formats observed in those repositories are parsed. Summary comments from Snyk, SonarQube Cloud and Wiz carry counts, not individual findings.
 
@@ -34,14 +36,16 @@ All screenshots use the built-in demo data (synthetic repositories and developer
 
 | | |
 | --- | --- |
-| ![Public product page with the hero, live demo and sign-in buttons](docs/screenshots/landing.png) | ![Thread explorer with summary cards, severity and tool filters and finding cards](docs/screenshots/explorer.png) |
-| **Product page.** The public landing page with the live demo. | **Thread explorer.** Every finding with its severity, tool, type and reply state. |
+| ![Public product page with the hero, live demo and sign-in buttons](docs/screenshots/landing.png) | ![Thread explorer with summary cards, severity, tool and source filters and finding cards](docs/screenshots/explorer.png) |
+| **Product page.** The public landing page with the live demo. | **Thread explorer.** Every finding with its severity, tool, type, code host and reply state. |
 | ![Thread detail: the scanner comment, developer replies and the AI reply label](docs/screenshots/thread.png) | ![Metrics overview with KPI cards and breakdowns by tool, type, severity and repository](docs/screenshots/metrics.png) |
 | **Thread detail.** The conversation in order, with the AI label of the reply. | **Metrics.** Reply and resolution rates and breakdowns; every number drills down. |
 | ![Customized dashboard with colored KPI sparklines, a donut, a pie chart and a column trend](docs/screenshots/dashboard.png) | ![Dashboard edit mode: widget editor with style, color, size and filters and a live preview](docs/screenshots/dashboard-edit.png) |
 | **Custom dashboard.** Colors, sparklines, donut, pie and column charts. | **Dashboard editor.** Style, color, size and filters, with a live preview. |
-| ![AI report on Insights with a rating per scanner, signals, strengths and recommendations](docs/screenshots/insights.png) | ![Assistant panel answering which critical findings were merged while still open, with links](docs/screenshots/chat.png) |
-| **Insights.** Amazon Bedrock rates each scanner and says what to tune. | **Assistant.** Answers questions about the findings with links into the app. |
+| ![Insights with the cost of false positives, a per-tool table and the AI report](docs/screenshots/insights.png) | ![Assistant panel answering which critical findings were merged while still open, with links](docs/screenshots/chat.png) |
+| **Insights.** Time lost to false positives, and Amazon Bedrock rates each scanner. | **Assistant.** Answers questions about the findings with links into the app. |
+| ![Executive report with KPI cards, the AI summary and a scanner scorecard, ready to save as PDF](docs/screenshots/report.png) | ![Dashboard builder on Metrics previewing a generated dashboard with Save to Metrics](docs/screenshots/builder.png) |
+| **Executive report.** A one-page summary to save as PDF. | **Dashboard builder.** Describe a dashboard and the assistant builds it. |
 
 ![Thread explorer in the dark theme](docs/screenshots/explorer-dark.png)
 
@@ -49,9 +53,10 @@ All screenshots use the built-in demo data (synthetic repositories and developer
 
 ## Features
 - Multi-tool: Aikido, Wiz Code, Snyk, SonarQube Cloud and Dependabot (see [Supported tools](#supported-tools)).
+- Two code hosts: GitHub through a read-only GitHub App, and GitLab (gitlab.com or self-managed) through a `read_api` token (see [GitLab](#gitlab)). Both land in the same threads, metrics, AI analysis and dashboards.
 
-- Thread explorer with filters: repo, date range, finding type, severity, resolved or not, with or without a developer reply, PR author, PR state, free text.
-- Thread detail: chronological conversation, sanitized Markdown, links to the comment and the PR on GitHub, credential masking.
+- Thread explorer with filters: source (GitHub or GitLab), repo, date range, tool, finding type, severity, resolved or not, with or without a developer reply, PR author, PR state, reply label, free text.
+- Thread detail: chronological conversation, sanitized Markdown, links to the comment and the PR on GitHub or the merge request on GitLab, credential masking. Admins can change the reply label of a thread with a developer reply; it only changes how FindingTrail counts the reply.
 - Metrics dashboard: findings by type, severity and repo, weekly trend, reply and resolution rates, median time to first reply and to resolution, open backlog, merged PRs with open findings. Every metric drills down into the explorer.
 - CSV export of the active filters (UTF-8 with BOM, formula neutralization, credential masking). The audit row is written before the file is produced.
 - Sign-in with email and password plus mandatory TOTP (authenticator app) and backup codes; roles `admin`, `auditor` (read-only admin) and `viewer`.
@@ -64,7 +69,8 @@ All screenshots use the built-in demo data (synthetic repositories and developer
   - **Reply classification**: each thread with a developer reply gets a label (`false_positive`, `fixed`, `risk_accepted`, `question`, `other`) and a confidence; admins can correct it, and the AI never overwrites a correction. The explorer can filter by label.
   - **Admin controls**: model picker, max tokens, "Test model", "Classify replies", "Generate insights" and a scheduled-analysis toggle.
 - **Assistant**: a chat panel for every signed-in user that answers CISO and AppSec questions about the findings and guides you through the app, with in-app links to the matching pages (see [Chat assistant](#chat-assistant)).
-- **Dashboards**: build your own in Metrics from templates or a copy of the Overview, with a visual editor (drag and drop, sizes, colors, chart styles, filters), or ask the assistant for one and save its preview; admins can share them (see [Dashboards](#dashboards)).
+- **Admin made simple**: Admin opens with a **Set up your repositories** guide (connect, choose repositories, import history, classify replies, generate the analysis), an **Add repositories** flow (installation, public GitHub repositories or GitLab projects, then Classify and analyze), and a **Latest AI runs** card. Every detailed panel sits under **Advanced options**. A public repository that GitHub no longer shows is marked "No longer public" and keeps its data.
+- **Dashboards**: build your own in Metrics from templates or a copy of the Overview, with a visual editor (drag and drop, sizes, colors, chart styles, filters), or ask the **Dashboard builder**, the assistant mode that opens on Metrics, for one and save its preview (also viewable full size); admins can share them, and each user can pick a start dashboard (see [Dashboards](#dashboards)).
 - **Cost of false positives**: an estimate of the developer hours and money spent on findings that developers called false positives, per scanner: false positives × minutes per false positive × hourly cost. An admin sets the assumptions under Advanced options → **Cost assumptions** (defaults: 15 minutes, USD 75 per hour; stored in `app_config`, migration `20260118000000_false_positive_cost.sql`). It shows on Insights (total and a **Time lost** column), as the `false_positive_cost` dashboard widget, and in the data of the AI analysis, which must call it an estimate. GitHub does not record how long anyone spent on a finding, so the number is only as good as the assumptions.
 - **Executive report (PDF)**: Insights → **Executive report (PDF)** opens a one-page summary for the chosen repository and dates: key numbers, the cost of false positives, the latest AI summary and recommendations, a scorecard per scanner, the repositories with the most open critical findings, the oldest open critical and high findings, and the weekly trend. **Download PDF** opens the browser's print dialog ("Save as PDF"); the page prints in the light theme on A4. It is built in the browser from the data the reader can see, so it needs no server and costs nothing. Sending it by email (Amazon SES) is not built yet.
 - **Guardrails**: every Bedrock call goes through one Amazon Bedrock guardrail, enforced by IAM (see [Guardrails](#guardrails)).
@@ -72,13 +78,14 @@ All screenshots use the built-in demo data (synthetic repositories and developer
 
 ## Architecture
 
-![FindingTrail architecture on AWS: Amplify Gen 3 hosting and backend, two SAM Lambda functions, EventBridge Scheduler, SSM Parameter Store and Amazon Bedrock with a guardrail](docs/architecture/findingtrail-architecture.png)
+![FindingTrail architecture on AWS: Amplify Gen 3 hosting and backend, two SAM Lambda functions reading GitHub and GitLab, EventBridge Scheduler, SSM Parameter Store and Amazon Bedrock with a guardrail](docs/architecture/findingtrail-architecture.png)
 
 The diagram is drawn with the official AWS architecture icons; edit [`docs/architecture/findingtrail-architecture.drawio`](docs/architecture/findingtrail-architecture.drawio) in draw.io and export it again to update the image.
 
 - Frontend: React 19 + Vite + TypeScript single-page app on Amplify Hosting.
 - Backend: the new AWS Amplify backend (`aws amplifygen3`): PostgreSQL 17, a PostgREST-style data API (`<url>/rest/<table>`) and Better Auth with the `twoFactor` plugin (`<url>/auth`). It is defined by `amplify.jsonc`, `migrations/*.sql` (tables, grants, row-level security) and `seed.sql`.
 - Data access: `src/data` has a swappable `DataSource` (in-memory demo source or the PostgREST source). The app calls the backend with `@aws-amplifygen3/backend-client-js`; the URL and publishable key are inlined at build time from `AMPLIFY_BACKEND_URL` and `AMPLIFY_BACKEND_PUBLISHABLE_KEY`, which each deployment sets.
+- Sync: the `GithubSyncFunction` Lambda (SAM) reads GitHub through the GitHub App (webhooks plus REST and GraphQL) and GitLab through its REST API with a `read_api` token, on demand and every 6 hours (EventBridge Scheduler). The GitHub App secrets and the GitLab token are SecureString parameters in SSM Parameter Store; the browser never sees them. The `ChatFunction` Lambda streams the assistant answers. Both call Amazon Bedrock through one guardrail.
 - Pure domain logic: `packages/domain` (parser, threads, masking, filters, metrics, CSV) with no AWS dependencies and Vitest tests.
 - Authorization: every table is read through RLS with `private.can_read()`, which allows two kinds of signed-in users: the rows of `public.members` (accounts an admin created) and a verified @amazon.com address (`auth.email()` ends in `@amazon.com` and the JWT's `email_verified` is true). Admins are the rows of `public.admins`; nothing is granted to `anon`. Sign-up is open (`disableSignUp: false`) because the platform has no setting that limits sign-up to a domain: the read gate enforces it (migration `20260114000000_amazon_signup.sql`). An account at another domain, or an unverified @amazon.com one, signs in but reads nothing, and the chat Lambda refuses it with 403 before calling a model.
 
@@ -440,7 +447,10 @@ Verified in production (https://findingtrail.amplify.app):
 - Amazon Bedrock with Amazon Ergo 1.0: model access enabled, IAM simulated for the Lambda role, a successful insights run (11,286 input and 12,507 output tokens, 30 s) and a reply classification run (150 threads, 54 s). Measured cost: about $0.05 per insights run and $0.11 per 150 classified threads.
 
 - Bedrock guardrails are covered by mocked-request tests and template tests only. The live test is pending (see [Guardrails](#what-is-not-verified)).
-Not verified: the weekly scheduled analysis (off by default), `verifyBackupCode` against the real backend, lockout and rate-limit messages, 360 px layouts on a phone, and `db lint` on the deployed database.
+- Cost of false positives, the executive report and its PDF (checked with a generated A4 PDF), the dashboard editor and the dashboard builder on Metrics: unit and UI tests, and screenshots of the demo build; the migrations for cost and GitLab are applied in production.
+- GitLab: the connect, project and sync routes are deployed and answer in production, and the sync is covered by tests built on GitLab's documented API shapes.
+
+Not verified: a sync against a live GitLab project with scanner comments, the weekly scheduled analysis (off by default), `verifyBackupCode` against the real backend, lockout and rate-limit messages, 360 px layouts on a phone, Safari rendering (only Chrome was checked), and `db lint` on the deployed database.
 ## Judge access
 Judges create their own account with an @amazon.com email:
 1. Open https://findingtrail.amplify.app and choose **Create an account with your @amazon.com email** (or **Sign in**, then the same link).
