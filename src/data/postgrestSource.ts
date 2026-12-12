@@ -54,21 +54,31 @@ function loadFailed(error: unknown): never {
   throw new Error(LOAD_ERROR);
 }
 /** Reads every row of a table in blocks of PAGE (PostgREST caps each response) until a short block arrives. */
+/** Pages requested at once by `listAll`. */
+const PARALLEL_PAGES = 4;
 async function listAll(
   client: BackendClientLike,
   table: string,
   orderBy: string[],
   filter?: (q: QueryLike) => QueryLike,
 ): Promise<Rec[]> {
-  const out: Rec[] = [];
-  for (let from = 0; ; from += PAGE) {
+  const page = async (from: number): Promise<Rec[]> => {
     let q = client.from(table).select('*');
     if (filter) q = filter(q);
     for (const col of orderBy) q = q.order(col);
     const { data, error } = await q.range(from, from + PAGE - 1);
     if (error || !data) loadFailed(error);
-    out.push(...data);
-    if (data.length < PAGE) return out;
+    return data;
+  };
+  // Pages are read PARALLEL_PAGES at a time instead of one after another; the ordering keeps them stable. The
+  // first short page is the end: pages after it come back empty.
+  const out: Rec[] = [];
+  for (let start = 0; ; start += PARALLEL_PAGES * PAGE) {
+    const wave = await Promise.all(Array.from({ length: PARALLEL_PAGES }, (_, i) => page(start + i * PAGE)));
+    for (const rows of wave) {
+      out.push(...rows);
+      if (rows.length < PAGE) return out;
+    }
   }
 }
 const str = (v: unknown, d = ''): string => (typeof v === 'string' ? v : d);
