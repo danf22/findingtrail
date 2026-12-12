@@ -76,3 +76,5 @@ main h2 { letter-spacing: -0.02em; }
   .btn-primary, .topbar button { transition: none; }
   .btn-primary:hover:not(:disabled) { transform: none; }
 }
+a.brand { color: inherit; text-decoration: none; border-radius: var(--radius-sm); }
+a.brand:hover h1 { color: var(--accent); }

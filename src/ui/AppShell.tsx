@@ -85,10 +85,11 @@ export function AppShell({
         </div>
       ) : null}
       <header className="topbar">
-        <div className="brand">
+        {/* The logo goes home: the thread explorer. */}
+        <a className="brand" href={listHref()} aria-label="FindingTrail: go to the thread explorer">
           <BrandMark />
           <h1>FindingTrail</h1>
-        </div>
+        </a>
         <nav aria-label="Main">
           <a href={listHref()} aria-current={active === 'list' ? 'page' : undefined}>Threads</a>
           <a href={metricsHref()} aria-current={active === 'metrics' ? 'page' : undefined}>Metrics</a>
