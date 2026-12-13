@@ -2,7 +2,10 @@ import {
   DEFAULT_AI_MAX_TOKENS,
   DEFAULT_COST,
   DEFAULT_CHAT_DAILY_LIMIT,
+  DEFAULT_CHAT_GLOBAL_DAILY_LIMIT,
   MAX_CHAT_DAILY_LIMIT,
+  MAX_CHAT_GLOBAL_DAILY_LIMIT,
+  MIN_CHAT_GLOBAL_DAILY_LIMIT,
   MAX_DASHBOARDS_PER_USER,
   parseDashboardDraft,
   MIN_CHAT_DAILY_LIMIT,
@@ -35,6 +38,7 @@ interface DemoAi {
 }
 interface DemoChatState {
   limit: number;
+  globalLimit: number;
   used: number;
 }
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
@@ -253,6 +257,12 @@ function createDemoAdmin(repos: RepoSetting[], ai: DemoAi, chat: DemoChatState, 
     async setChatLimit(limit) {
       chat.limit = Math.min(MAX_CHAT_DAILY_LIMIT, Math.max(MIN_CHAT_DAILY_LIMIT, Math.round(limit)));
     },
+    async getChatGlobalLimit() {
+      return chat.globalLimit;
+    },
+    async setChatGlobalLimit(limit) {
+      chat.globalLimit = Math.min(MAX_CHAT_GLOBAL_DAILY_LIMIT, Math.max(MIN_CHAT_GLOBAL_DAILY_LIMIT, Math.round(limit)));
+    },
     // Demo mode has no model, so there is no guardrail either.
     // The demo has no sync endpoint, so GitLab is not available in it.
     async getGitlabStatus() {
@@ -297,7 +307,7 @@ export function createDemoSource(options: DemoOptions = {}): DataSource {
     lastError: null,
     cursor: null,
   }));
-  const chat: DemoChatState = { limit: DEFAULT_CHAT_DAILY_LIMIT, used: 0 };
+  const chat: DemoChatState = { limit: DEFAULT_CHAT_DAILY_LIMIT, globalLimit: DEFAULT_CHAT_GLOBAL_DAILY_LIMIT, used: 0 };
   // Cost assumptions live in memory, like every demo setting.
   const cost = { value: { ...DEFAULT_COST } };
   return createDataSource({

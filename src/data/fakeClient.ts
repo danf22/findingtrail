@@ -91,7 +91,7 @@ export function fakeBackendClient(
     chat_conversations: [],
     chat_messages: [],
     dashboards: [],
-    app_config: [{ id: 'singleton', demo_mode: true, bot_pattern: 'aikido', tools: ds.appConfig.tools, ai_model_id: null, ai_max_tokens: null, ai_schedule_enabled: false, chat_daily_limit: 30 }],
+    app_config: [{ id: 'singleton', demo_mode: true, bot_pattern: 'aikido', tools: ds.appConfig.tools, ai_model_id: null, ai_max_tokens: null, ai_schedule_enabled: false, chat_daily_limit: 30, chat_global_daily_limit: 1000 }],
   };
   const cmp = (a: unknown, b: unknown) => (a! < b! ? -1 : a! > b! ? 1 : 0);
   function query(table: string, patch?: Rec, remove = false): QueryLike {

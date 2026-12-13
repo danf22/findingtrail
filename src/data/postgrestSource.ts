@@ -1,8 +1,11 @@
 import {
   clampMaxTokens,
   DEFAULT_CHAT_DAILY_LIMIT,
+  DEFAULT_CHAT_GLOBAL_DAILY_LIMIT,
   MAX_CHAT_DAILY_LIMIT,
+  MAX_CHAT_GLOBAL_DAILY_LIMIT,
   MIN_CHAT_DAILY_LIMIT,
+  MIN_CHAT_GLOBAL_DAILY_LIMIT,
   isParserRules,
   mapClassification,
   mapComment,
@@ -358,6 +361,13 @@ function createAdminApi(client: BackendClientLike, sync: SyncEndpoint): AdminApi
     },
     setChatLimit: (limit) =>
       updateRow(client, 'app_config', { chat_daily_limit: Math.min(MAX_CHAT_DAILY_LIMIT, Math.max(MIN_CHAT_DAILY_LIMIT, Math.round(limit))) }, 'id', 'singleton'),
+    async getChatGlobalLimit() {
+      const c = await config();
+      const n = Number(c.chat_global_daily_limit);
+      return Number.isInteger(n) && n >= MIN_CHAT_GLOBAL_DAILY_LIMIT && n <= MAX_CHAT_GLOBAL_DAILY_LIMIT ? n : DEFAULT_CHAT_GLOBAL_DAILY_LIMIT;
+    },
+    setChatGlobalLimit: (limit) =>
+      updateRow(client, 'app_config', { chat_global_daily_limit: Math.min(MAX_CHAT_GLOBAL_DAILY_LIMIT, Math.max(MIN_CHAT_GLOBAL_DAILY_LIMIT, Math.round(limit))) }, 'id', 'singleton'),
     async getGuardrail() {
       if (!sync.url) return null;
       const r = await call<Rec>('GET', '/ai/guardrail');

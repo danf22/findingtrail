@@ -22,6 +22,7 @@ const STREAM_ERRORS: Record<ChatErrorCode, string> = {
 export function chatErrorMessage(code: string): string {
   return STREAM_ERRORS[code as ChatErrorCode] ?? SEND_ERROR;
 }
+export const capacityMessage = 'The assistant reached its daily limit for all users. It resets at 00:00 UTC.';
 export const quotaMessage = (limit: number) =>
   `You reached today's limit of ${limit} messages. It resets at 00:00 UTC.`;
 
@@ -175,6 +176,7 @@ export function createChatApi(client: BackendClientLike, sync: SyncEndpoint): Ch
       if (res.status === 429) {
         // Only the numeric limit is read from the body.
         const body = await res.json().catch(() => null);
+        if (isRec(body) && body.error === 'capacity_exceeded') throw new Error(capacityMessage);
         throw new Error(quotaMessage(num(isRec(body) ? body.limit : 0, 30)));
       }
       // As with the admin Lambda calls, a 401 here must not end the app session on its own.

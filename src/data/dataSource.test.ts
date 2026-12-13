@@ -477,6 +477,8 @@ describe('chat API (backend source)', () => {
     const send = () => source.chat!.sendMessage({ text: 'hi' }, () => {});
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ error: 'quota_exceeded', used: 30, limit: 30 }), { status: 429 })));
     await expect(send()).rejects.toThrow("You reached today's limit of 30 messages. It resets at 00:00 UTC.");
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ error: 'capacity_exceeded' }), { status: 429 })));
+    await expect(send()).rejects.toThrow("The assistant reached its daily limit for all users. It resets at 00:00 UTC.");
     vi.stubGlobal('fetch', vi.fn(async () => new Response('{"error":"ai_unavailable"}', { status: 503 })));
     await expect(send()).rejects.toThrow('The assistant is not available in this deployment.');
     vi.stubGlobal('fetch', vi.fn(async () => new Response('secret server text', { status: 500 })));
@@ -491,6 +493,9 @@ describe('chat API (backend source)', () => {
     expect(await admin.getChatUsage()).toEqual({ messagesToday: 5, usersToday: 2, inputTokens30d: 1200, outputTokens30d: 340 });
     await admin.setChatLimit(9999);
     expect(fake.updates.at(-1)?.values).toEqual({ chat_daily_limit: 500 });
+    expect(await admin.getChatGlobalLimit()).toBe(1000);
+    await admin.setChatGlobalLimit(99999);
+    expect(fake.updates.at(-1)?.values).toEqual({ chat_global_daily_limit: 10000 });
   });
 });
 describe('chat API (demo source)', () => {

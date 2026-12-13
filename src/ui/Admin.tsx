@@ -7,7 +7,9 @@ import {
   clampMaxTokens,
   DEMO_MODEL_ID,
   MAX_CHAT_DAILY_LIMIT,
+  MAX_CHAT_GLOBAL_DAILY_LIMIT,
   MIN_CHAT_DAILY_LIMIT,
+  MIN_CHAT_GLOBAL_DAILY_LIMIT,
   MAX_AI_MAX_TOKENS,
   MIN_AI_MAX_TOKENS,
   COST_CURRENCIES,
@@ -814,6 +816,56 @@ function CostSection({ api, readOnly }: { api: AdminApi; readOnly: boolean }) {
     </>
   );
 }
+function AssistantGlobalLimit({ api, readOnly }: { api: AdminApi; readOnly: boolean }) {
+  const [version, setVersion] = useState(0);
+  const limit = useAsync(() => api.getChatGlobalLimit(), `chat-global-limit:${version}`);
+  const [edit, setEdit] = useState<number | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
+  if (limit.state.status === 'loading') return <Loading label="Loading assistant ceiling" rows={1} />;
+  if (limit.state.status === 'error') return <ErrorState message="Could not load the assistant ceiling." retry={limit.retry} />;
+  const value = edit ?? limit.state.data;
+  const valid = Number.isInteger(value) && value >= MIN_CHAT_GLOBAL_DAILY_LIMIT && value <= MAX_CHAT_GLOBAL_DAILY_LIMIT;
+  async function save() {
+    setBusy(true);
+    setNotice(null);
+    try {
+      await api.setChatGlobalLimit(value);
+      setEdit(null);
+      setNotice({ ok: true, text: 'Assistant daily ceiling saved.' });
+      setVersion((v) => v + 1);
+    } catch (e) {
+      setNotice({ ok: false, text: message(e) });
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <>
+      <p className="panel-note">Spend ceiling for all users together per UTC day. When it is reached, nobody can ask until 00:00 UTC. Answers that failed after the model ran still count.</p>
+      <div className="admin-field">
+        <label htmlFor="chat-global-limit">Messages for all users per day</label>
+        <input
+          id="chat-global-limit"
+          type="number"
+          min={MIN_CHAT_GLOBAL_DAILY_LIMIT}
+          max={MAX_CHAT_GLOBAL_DAILY_LIMIT}
+          value={Number.isFinite(value) ? value : ''}
+          disabled={readOnly}
+          aria-invalid={!valid}
+          onChange={(e) => setEdit(e.target.value === '' ? NaN : Number(e.target.value))}
+        />
+        {!valid ? <p role="alert" className="status-error">Enter a whole number from {MIN_CHAT_GLOBAL_DAILY_LIMIT} to {MAX_CHAT_GLOBAL_DAILY_LIMIT}.</p> : null}
+      </div>
+      {readOnly ? null : (
+        <p className="admin-actions">
+          <button type="button" className="btn-primary" onClick={() => void save()} disabled={busy || !valid}>{busy ? 'Saving…' : 'Save daily ceiling'}</button>
+        </p>
+      )}
+      {notice ? <p role={notice.ok ? 'status' : 'alert'} className={notice.ok ? 'status-ok' : 'status-error'}>{notice.text}</p> : null}
+    </>
+  );
+}
 function AssistantSection({ api, readOnly }: { api: AdminApi; readOnly: boolean }) {
   const [version, setVersion] = useState(0);
   const limit = useAsync(() => api.getChatLimit(), `chat-limit:${version}`);
@@ -841,7 +893,7 @@ function AssistantSection({ api, readOnly }: { api: AdminApi; readOnly: boolean 
   }
   return (
     <>
-      <p className="panel-note">Every signed-in user can chat with the assistant. The limit counts questions per user per UTC day; failed answers do not count.</p>
+      <p className="panel-note">Every signed-in user can chat with the assistant. The limit counts questions per user per UTC day; an answer that failed before the model ran does not count.</p>
       <div className="admin-field">
         <label htmlFor="chat-limit">Messages per user per day</label>
         <input
@@ -862,6 +914,7 @@ function AssistantSection({ api, readOnly }: { api: AdminApi; readOnly: boolean 
         </p>
       )}
       {notice ? <p role={notice.ok ? 'status' : 'alert'} className={notice.ok ? 'status-ok' : 'status-error'}>{notice.text}</p> : null}
+      <AssistantGlobalLimit api={api} readOnly={readOnly} />
       {usage.state.status === 'ready' ? (
         <p className="panel-note" data-testid="chat-admin-usage">
           Today: {usage.state.data.messagesToday} messages from {usage.state.data.usersToday} users. Last 30 days: {usage.state.data.inputTokens30d} tokens in, {usage.state.data.outputTokens30d} tokens out.

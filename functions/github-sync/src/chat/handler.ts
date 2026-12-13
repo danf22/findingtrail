@@ -100,6 +100,23 @@ function readBody(event: ChatEvent_): { message: string; conversationId: string 
   }
 }
 
+/** Errors Bedrock raises before it runs the model: nothing was billed. Any other failure may have billed tokens. */
+const NOT_BILLED = new Set(['access_denied', 'throttled', 'invalid_request']);
+/** Wraps the model to report when a call may have billed tokens (it finished, or failed for a reason that is not NOT_BILLED). */
+function billingProbe(model: ChatModel, onBilled: () => void): ChatModel {
+  return {
+    async stream(request, onText) {
+      try {
+        const res = await model.stream(request, onText);
+        onBilled();
+        return res;
+      } catch (e) {
+        if (!(isAiError(e) && NOT_BILLED.has(e.code))) onBilled();
+        throw e;
+      }
+    },
+  };
+}
 const errorCode = (e: unknown): ChatErrorCode => {
   if (e instanceof TurnError) return e.code;
   if (isAiError(e)) return e.code === 'access_denied' ? 'model_access_denied' : e.code === 'throttled' ? 'throttled' : 'model_error';
@@ -117,6 +134,8 @@ export function createChatHandler(deps: ChatDeps) {
     };
     let out: Writable | null = null;
     let released: (() => Promise<void>) | null = null;
+    // Set once a model call finished or failed in a way that may have billed tokens. A billed turn keeps its quota use.
+    let modelBilled = false;
     try {
       const method = event.requestContext?.http?.method ?? '';
       const path = event.requestContext?.http?.path ?? '';
@@ -145,9 +164,12 @@ export function createChatHandler(deps: ChatDeps) {
       const history = body.conversationId ? await store.loadHistory(userId, body.conversationId) : [];
       const reservation = await store.reserve(userId, body.conversationId, body.message);
       if (!reservation.allowed) {
-        return reservation.reason === 'not_found'
-          ? sendJson(404, { error: 'not_found' })
-          : sendJson(429, { error: 'quota_exceeded', used: reservation.used, limit: reservation.limit });
+        if (reservation.reason === 'not_found') return sendJson(404, { error: 'not_found' });
+        if (reservation.reason === 'capacity_exceeded') {
+          log({ event: 'chat_capacity_exceeded' });
+          return sendJson(429, { error: 'capacity_exceeded' });
+        }
+        return sendJson(429, { error: 'quota_exceeded', used: reservation.used, limit: reservation.limit });
       }
       const reserved = reservation;
       released = () => store.release(userId, reserved.messageId);
@@ -169,7 +191,7 @@ export function createChatHandler(deps: ChatDeps) {
       try {
         turn = await runChatTurn(
           {
-            model: deps.model,
+            model: billingProbe(deps.model, () => (modelBilled = true)),
             modelId: config.modelId,
             maxTokens: config.maxTokens,
             system: buildChatSystemPrompt(body.mode),
@@ -249,8 +271,10 @@ export function createChatHandler(deps: ChatDeps) {
     } catch (e) {
       const code = errorCode(e);
       log({ event: 'chat_error', code });
-      // A failed turn does not use quota.
-      if (released) await released().catch(() => log({ event: 'chat_release_failed' }));
+      // A failed turn gives the quota back only when no model tokens were billed (failure before the first call, or a call
+      // Bedrock refused up front). After that the user and global counters keep the use, so failures cannot be free.
+      if (released && !modelBilled) await released().catch(() => log({ event: 'chat_release_failed' }));
+      else if (released) log({ event: 'chat_quota_kept', code });
       try {
         if (out) {
           out.write(`${JSON.stringify({ type: 'error', code } satisfies ChatEvent)}\n`);

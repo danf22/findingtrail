@@ -52,6 +52,8 @@ function fakeAdmin(repos: RepoSetting[], over: Partial<AdminApi> = {}) {
     correctClassification: vi.fn(async () => {}),
     getChatLimit: vi.fn(async () => 30),
     setChatLimit: vi.fn(async () => {}),
+    getChatGlobalLimit: vi.fn(async () => 1000),
+    setChatGlobalLimit: vi.fn(async () => {}),
     getChatUsage: vi.fn(async () => ({ messagesToday: 12, usersToday: 3, inputTokens30d: 5000, outputTokens30d: 900 })),
     getGuardrail: vi.fn(async () => ({ configured: true, id: 'gr-abc123', version: '2', tier: 'CLASSIC' })),
     setCostSettings: vi.fn(async () => {}),
@@ -425,6 +427,24 @@ describe('Admin assistant', () => {
     expect(api.setChatLimit).toHaveBeenCalledWith(45);
     expect(await screen.findByText('Assistant limit saved.')).toBeInTheDocument();
   });
+  it('shows the global daily ceiling and saves a new one', async () => {
+    const api = fakeAdmin([repo()]);
+    renderAdmin(api);
+    const input = await screen.findByLabelText('Messages for all users per day');
+    expect(input).toHaveValue(1000);
+    await userEvent.clear(input);
+    await userEvent.type(input, '250');
+    await userEvent.click(screen.getByRole('button', { name: 'Save daily ceiling' }));
+    expect(api.setChatGlobalLimit).toHaveBeenCalledWith(250);
+    expect(await screen.findByText('Assistant daily ceiling saved.')).toBeInTheDocument();
+  });
+  it('blocks an out-of-range global ceiling', async () => {
+    renderAdmin(fakeAdmin([repo()]));
+    const input = await screen.findByLabelText('Messages for all users per day');
+    await userEvent.clear(input);
+    await userEvent.type(input, '10001');
+    expect(screen.getByRole('button', { name: 'Save daily ceiling' })).toBeDisabled();
+  });
   it('blocks an out-of-range limit', async () => {
     renderAdmin(fakeAdmin([repo()]));
     const input = await screen.findByLabelText('Messages per user per day');
@@ -443,7 +463,7 @@ describe('Admin read-only (auditor)', () => {
     expect(await screen.findByText('acme')).toBeInTheDocument();
     expect(await screen.findByTestId('guardrail-info')).toHaveTextContent('gr-abc123');
     expect(await screen.findByTestId('chat-admin-usage')).toHaveTextContent('12 messages');
-    for (const name of [/connect github/i, /sync repository list/i, /add public repository/i, /remove/i, /run backfill/i, /save tools/i, /save ai settings/i, /test model/i, /generate analysis/i, /classify replies/i, /save assistant limit/i]) {
+    for (const name of [/connect github/i, /sync repository list/i, /add public repository/i, /remove/i, /run backfill/i, /save tools/i, /save ai settings/i, /test model/i, /generate analysis/i, /classify replies/i, /save assistant limit/i, /save daily ceiling/i]) {
       expect(screen.queryByRole('button', { name })).toBeNull();
     }
     expect(screen.getByRole('checkbox', { name: 'Include acme/api' })).toBeDisabled();
@@ -451,7 +471,8 @@ describe('Admin read-only (auditor)', () => {
     expect(screen.getByLabelText('Model')).toBeDisabled();
     expect(screen.getByLabelText('Max output tokens')).toBeDisabled();
     expect(screen.getByLabelText('Messages per user per day')).toBeDisabled();
-    for (const fn of ['setRepoIncluded', 'startGithubConnect', 'completeGithubConnect', 'addPublicRepo', 'removePublicRepo', 'syncRepos', 'startBackfill', 'setTools', 'setDemoMode', 'setAiSettings', 'testModel', 'generateInsights', 'classifyReplies', 'correctClassification', 'setChatLimit'] as const) {
+    expect(await screen.findByLabelText('Messages for all users per day')).toBeDisabled();
+    for (const fn of ['setRepoIncluded', 'startGithubConnect', 'completeGithubConnect', 'addPublicRepo', 'removePublicRepo', 'syncRepos', 'startBackfill', 'setTools', 'setDemoMode', 'setAiSettings', 'testModel', 'generateInsights', 'classifyReplies', 'correctClassification', 'setChatLimit', 'setChatGlobalLimit'] as const) {
       expect(api[fn]).not.toHaveBeenCalled();
     }
   });

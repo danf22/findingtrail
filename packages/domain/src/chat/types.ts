@@ -29,6 +29,10 @@ export const MAX_CHAT_MESSAGE_CHARS = 2000;
 export const MIN_CHAT_DAILY_LIMIT = 1;
 export const MAX_CHAT_DAILY_LIMIT = 500;
 export const DEFAULT_CHAT_DAILY_LIMIT = 30;
+/** Bounds of `app_config.chat_global_daily_limit` (messages from all users together per UTC day) and its default. */
+export const MIN_CHAT_GLOBAL_DAILY_LIMIT = 1;
+export const MAX_CHAT_GLOBAL_DAILY_LIMIT = 10000;
+export const DEFAULT_CHAT_GLOBAL_DAILY_LIMIT = 1000;
 
 export interface ChatQuota {
   used: number;
@@ -67,7 +71,7 @@ export type ChatErrorCode =
 
 /** Body of the 4xx/5xx answers sent before streaming starts. */
 export interface ChatErrorBody {
-  error: 'unauthorized' | 'forbidden' | 'invalid_request' | 'not_found' | 'method_not_allowed' | 'quota_exceeded' | 'ai_unavailable' | 'internal_error';
+  error: 'unauthorized' | 'forbidden' | 'invalid_request' | 'not_found' | 'method_not_allowed' | 'quota_exceeded' | 'capacity_exceeded' | 'ai_unavailable' | 'internal_error';
   used?: number;
   limit?: number;
 }

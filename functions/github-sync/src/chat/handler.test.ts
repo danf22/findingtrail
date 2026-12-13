@@ -17,16 +17,19 @@ const QUESTION = 'What is the secret banana question?';
 const CONV = '11111111-1111-4111-8111-111111111111';
 
 /** In-memory ChatStore with the same rules as the SQL functions: per-user count, foreign conversations not found. */
-function memoryStore(limit = 30, used: Record<string, number> = {}) {
+function memoryStore(limit = 30, used: Record<string, number> = {}, globalLimit = Infinity) {
   const convs = new Map<string, { userId: string; title?: string }>();
   const messages: { id: string; conversationId: string; userId: string; role: string; content: string; guardrail?: GuardrailStats | null }[] = [];
   const quota = new Map(Object.entries(used));
+  const global = { used: 0, limit: globalLimit };
   let n = 0;
   const store: ChatStore = {
     async reserve(userId, conversationId, text): Promise<Reservation> {
       const u = quota.get(userId) ?? 0;
       if (conversationId && convs.get(conversationId)?.userId !== userId) return { allowed: false, reason: 'not_found', used: u, limit };
       if (u >= limit) return { allowed: false, reason: 'quota_exceeded', used: u, limit };
+      if (global.used >= global.limit) return { allowed: false, reason: 'capacity_exceeded', used: u, limit };
+      global.used++;
       const cid = conversationId ?? `00000000-0000-4000-8000-${String(++n).padStart(12, '0')}`;
       if (!conversationId) convs.set(cid, { userId });
       const id = `m${++n}`;
@@ -39,6 +42,7 @@ function memoryStore(limit = 30, used: Record<string, number> = {}) {
       if (i >= 0) {
         messages.splice(i, 1);
         quota.set(userId, Math.max(0, (quota.get(userId) ?? 1) - 1));
+        global.used = Math.max(0, global.used - 1);
       }
     },
     async saveAssistant(i) {
@@ -51,11 +55,11 @@ function memoryStore(limit = 30, used: Record<string, number> = {}) {
       return messages.filter((m) => m.conversationId === conversationId && m.userId === userId).map((m) => ({ role: m.role as 'user' | 'assistant', text: m.content }));
     },
   };
-  return { store, messages, convs, quota };
+  return { store, messages, convs, quota, global };
 }
 
-function setup(opts: { steps?: Step[]; whoami?: unknown; limit?: number; used?: Record<string, number>; noModel?: boolean; noGuard?: boolean; guardError?: Error; verdict?: GuardrailVerdict; dataError?: boolean } = {}) {
-  const mem = memoryStore(opts.limit, opts.used);
+function setup(opts: { steps?: Step[]; whoami?: unknown; limit?: number; used?: Record<string, number>; globalLimit?: number; noModel?: boolean; noGuard?: boolean; guardError?: Error; verdict?: GuardrailVerdict; dataError?: boolean } = {}) {
+  const mem = memoryStore(opts.limit, opts.used, opts.globalLimit);
   const { model, requests } = scriptedModel(opts.steps ?? [{ chunks: ['Hello ', 'there.\nFOLLOW_UPS: One? | Two?'] }]);
   const guardSeen: string[] = [];
   const guard: GuardrailApplier = {
@@ -252,11 +256,10 @@ describe('chat handler: streaming', () => {
       expect(s.requests).toHaveLength(0);
     }
   });
-  it('releases the reserved message and emits an error event when the model fails', async () => {
+  it('releases the quota when Bedrock refuses the call before running the model', async () => {
     const cases: [AiError, string][] = [
       [new AiError('access_denied'), 'model_access_denied'],
       [new AiError('throttled'), 'throttled'],
-      [new AiError('model_error'), 'model_error'],
     ];
     for (const [e, code] of cases) {
       const s = setup({ steps: [{ error: e }] });
@@ -265,29 +268,51 @@ describe('chat handler: streaming', () => {
       expect(r.events.at(-1)).toEqual({ type: 'error', code });
       expect(s.mem.messages).toHaveLength(0);
       expect(s.mem.quota.get('u1')).toBe(0);
+      expect(s.mem.global.used).toBe(0);
     }
   });
-  it('emits an error event when the stream fails midway, keeping the text already sent', async () => {
+  it('keeps the user and global quota when a model call failed in a way that may have billed tokens', async () => {
+    const s = setup({ steps: [{ error: new AiError('model_error') }] });
+    const r = await s.call();
+    expect(r.events.at(-1)).toEqual({ type: 'error', code: 'model_error' });
+    expect(s.mem.quota.get('u1')).toBe(1);
+    expect(s.mem.global.used).toBe(1);
+    expect(s.logs.find((l) => l.event === 'chat_quota_kept')).toMatchObject({ code: 'model_error' });
+  });
+  it('emits an error event when the stream fails midway, keeping the text already sent and the quota', async () => {
     const s = setup({ steps: [{ chunks: ['partial'], error: new AiError('model_error') }] });
     const r = await s.call();
     expect(r.events.at(-1)).toEqual({ type: 'error', code: 'model_error' });
-    expect(s.mem.messages).toHaveLength(0);
+    expect(s.mem.quota.get('u1')).toBe(1);
   });
-  it('reports invalid_tool_use and releases quota', async () => {
+  it('keeps the quota for invalid_tool_use, which happens after a model call was billed', async () => {
     const s = setup({ steps: [{ tools: [{ name: 'nope' }] }, { tools: [{ name: 'nope2' }] }] });
     const r = await s.call();
     expect(r.events.at(-1)).toEqual({ type: 'error', code: 'invalid_tool_use' });
-    expect(s.mem.quota.get('u1')).toBe(0);
+    expect(s.mem.quota.get('u1')).toBe(1);
+    expect(s.mem.global.used).toBe(1);
   });
-  it('reports internal_error and releases when loading data fails', async () => {
+  it('releases the quota when loading data fails, before any model call', async () => {
     const s = setup({ dataError: true });
     const r = await s.call();
     expect(r.events.at(-1)).toEqual({ type: 'error', code: 'internal_error' });
+    expect(s.requests).toHaveLength(0);
     expect(s.mem.quota.get('u1')).toBe(0);
+    expect(s.mem.global.used).toBe(0);
+  });
+  it('429 capacity_exceeded when the global daily ceiling is reached, with no model call', async () => {
+    const s = setup({ globalLimit: 1 });
+    expect((await s.call()).meta.statusCode).toBe(200);
+    const r = await s.call({ token: jwtFor('u2') });
+    expect([r.meta.statusCode, err(r)]).toEqual([429, { error: 'capacity_exceeded' }]);
+    expect(s.requests).toHaveLength(1);
+    expect(s.mem.quota.get('u2')).toBeUndefined();
+    expect(s.logs.find((l) => l.event === 'chat_capacity_exceeded')).toBeDefined();
   });
   it('treats an empty model answer as an error', async () => {
     const s = setup({ steps: [{ chunks: [] }] });
     expect((await s.call()).events.at(-1)).toEqual({ type: 'error', code: 'model_error' });
+    expect(s.mem.quota.get('u1')).toBe(1);
   });
   it('masks secrets in the stored answer', async () => {
     const s = setup({ steps: [{ text: `Found ${SECRET} in a comment.` }] });
@@ -342,12 +367,12 @@ describe('chat handler: guardrail', () => {
     expect(s.logs.find((l) => l.event === 'chat_turn')).toMatchObject({ guardrailMasked: 1 });
   });
 
-  it('releases the quota and reports an error when ApplyGuardrail fails on a tool result', async () => {
+  it('keeps the quota and reports an error when ApplyGuardrail fails on a tool result (a model call was billed)', async () => {
     const s = setup({ steps: [{ tools: [{ name: 'get_metrics_summary', input: {} }] }, { text: 'never' }], guardError: new AiError('throttled') });
     const r = await s.call();
     expect(r.events.at(-1)).toEqual({ type: 'error', code: 'throttled' });
     expect(s.requests).toHaveLength(1);
-    expect(s.mem.quota.get('u1')).toBe(0);
+    expect(s.mem.quota.get('u1')).toBe(1);
   });
 });
 
@@ -397,6 +422,10 @@ describe('createChatStore', () => {
     expect(JSON.stringify(calls[0])).not.toContain('<script>');
     expect(Buffer.from(String(calls[0]!.args.p_content_b64), 'base64').toString('utf8')).toBe('Explain <script>alert(1)</script>');
     await expect(store.release('u', 'm')).rejects.toThrow('db_error');
+  });
+  it('maps the global ceiling reason', async () => {
+    const db = { rpc: async () => ({ data: { allowed: false, reason: 'capacity_exceeded', used: 3, limit: 30 }, error: null }) };
+    expect(await createChatStore(db as never).reserve('u', null, 'hi')).toEqual({ allowed: false, reason: 'capacity_exceeded', used: 3, limit: 30 });
   });
   it('saves the answer and the conversation title base64-encoded', async () => {
     const f = fakeDb({ chat_conversations: [{ id: 'c1', user_id: 'u', title: null }] });

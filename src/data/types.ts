@@ -205,6 +205,9 @@ export interface AdminApi {
   /** Assistant messages allowed per user per UTC day. */
   getChatLimit(): Promise<number>;
   setChatLimit(limit: number): Promise<void>;
+  /** Assistant messages allowed from all users together per UTC day (global spend ceiling). */
+  getChatGlobalLimit(): Promise<number>;
+  setChatGlobalLimit(limit: number): Promise<void>;
   getChatUsage(): Promise<ChatAdminUsage>;
   /** Read-only guardrail the model calls must pass; null in demo mode (no model, no guardrail). */
   getGuardrail(): Promise<GuardrailInfo | null>;

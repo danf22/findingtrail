@@ -6,7 +6,7 @@ import { MAX_HISTORY_MESSAGES } from './turn';
 
 export type Reservation =
   | { allowed: true; used: number; limit: number; conversationId: string; messageId: string }
-  | { allowed: false; reason: 'quota_exceeded' | 'not_found'; used: number; limit: number };
+  | { allowed: false; reason: 'quota_exceeded' | 'capacity_exceeded' | 'not_found'; used: number; limit: number };
 
 export interface SaveAssistant {
   conversationId: string;
@@ -25,7 +25,7 @@ export interface SaveAssistant {
 /** Everything the chat handler needs from the database. Writes use `service_role`; `userId` always comes from the verified token. */
 export interface ChatStore {
   reserve(userId: string, conversationId: string | null, text: string): Promise<Reservation>;
-  /** Removes a reserved question and gives the quota back (failed turn). */
+  /** Removes a reserved question and gives the user and global quota back. Only for a turn that billed no model tokens. */
   release(userId: string, messageId: string): Promise<void>;
   saveAssistant(input: SaveAssistant): Promise<string>;
   /** Last messages of the user's own conversation, oldest first. Empty for a conversation that is not theirs or has expired. */
@@ -51,7 +51,8 @@ export function createChatStore(db: Db, now: () => number = Date.now): ChatStore
       if (d.allowed === true && typeof d.conversation_id === 'string' && typeof d.message_id === 'string') {
         return { allowed: true, used: num(d.used), limit: num(d.limit), conversationId: d.conversation_id, messageId: d.message_id };
       }
-      return { allowed: false, reason: d.reason === 'not_found' ? 'not_found' : 'quota_exceeded', used: num(d.used), limit: num(d.limit) };
+      const reason = d.reason === 'not_found' ? 'not_found' : d.reason === 'capacity_exceeded' ? 'capacity_exceeded' : 'quota_exceeded';
+      return { allowed: false, reason, used: num(d.used), limit: num(d.limit) };
     },
     async release(userId, messageId) {
       const r = await db.rpc('chat_release_message', { p_user_id: userId, p_message_id: messageId });
