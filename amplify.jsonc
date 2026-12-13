@@ -3,6 +3,7 @@
 // (migrations/20260114000000_amazon_signup.sql). Only existing members and verified @amazon.com
 // addresses read data. requireEmailVerification stays false so the existing, unverified member
 // accounts keep signing in; the client emails the verification link after sign-up instead.
+// trustedOrigins lists production origins only: `aws amplifygen3 local run` adds its own dev-server origins locally.
 {
   "name": "findingtrail",
   "deploy": {
@@ -34,7 +35,6 @@
         }
       },
       "trustedOrigins": [
-        "http://localhost:5173",
         "https://findingtrail.amplify.app",
         "https://findingtrail.app"
       ],

@@ -36,6 +36,10 @@ Parameters:
     Type: String
     Default: '1'
     Description: Change it after editing the guardrail policies to publish a new numbered guardrail version.
+  LocalOrigin:
+    Type: String
+    Default: ''
+    Description: Extra origin allowed by CORS for local development (the Vite dev origin, scheme and port included). Leave empty in production.
   SyncReservedConcurrency:
     Type: String
     Default: ''
@@ -59,6 +63,7 @@ Parameters:
     Default: 200
     Description: Invocations of ChatFunction in 5 minutes that raise the spike alarm.
 Conditions:
+  HasLocalOrigin: !Not [!Equals [!Ref LocalOrigin, '']]
   HasSyncReservedConcurrency: !Not [!Equals [!Ref SyncReservedConcurrency, '']]
   HasChatReservedConcurrency: !Not [!Equals [!Ref ChatReservedConcurrency, '']]
   HasAlarmTopic: !Not [!Equals [!Ref AlarmTopicArn, '']]
@@ -281,7 +286,7 @@ Resources:
           AllowOrigins:
             - !Ref AppOrigin
             - !Ref CustomOrigin
-            - http://localhost:5173
+            - !If [HasLocalOrigin, !Ref LocalOrigin, !Ref AWS::NoValue]
           AllowHeaders: [authorization, content-type]
           AllowMethods: [GET, POST]
       Events:
@@ -388,7 +393,7 @@ Resources:
           AllowOrigins:
             - !Ref AppOrigin
             - !Ref CustomOrigin
-            - http://localhost:5173
+            - !If [HasLocalOrigin, !Ref LocalOrigin, !Ref AWS::NoValue]
           AllowHeaders: [authorization, content-type]
           AllowMethods: [POST]
 

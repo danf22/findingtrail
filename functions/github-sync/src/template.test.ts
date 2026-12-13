@@ -120,6 +120,16 @@ describe('template.yaml abuse limits and origins', () => {
   const fn = (name: string, next: string) => template.slice(template.indexOf(`\n  ${name}:`), template.indexOf(next));
   const sync = fn('GithubSyncFunction', '\n  # Streaming chat assistant');
   const chat = fn('ChatFunction', '\n  # Alarms');
+  it('never allows localhost in the default configuration', () => {
+    expect(template).not.toContain('localhost');
+    expect(template).toMatch(/LocalOrigin:\n {4}Type: String\n {4}Default: ''/);
+    expect(count(template, '- !If [HasLocalOrigin, !Ref LocalOrigin, !Ref AWS::NoValue]')).toBe(2);
+  });
+  it('keeps localhost out of the production trusted origins in amplify.jsonc', () => {
+    const cfg = readFileSync(new URL('../../../amplify.jsonc', import.meta.url), 'utf8');
+    expect(cfg).not.toMatch(/localhost|127\.0\.0\.1/);
+    expect(cfg).toContain('"https://findingtrail.app"');
+  });
   it('reserves concurrency on both functions through optional parameters', () => {
     expect(sync).toContain('ReservedConcurrentExecutions: !If [HasSyncReservedConcurrency, !Ref SyncReservedConcurrency, !Ref AWS::NoValue]');
     expect(chat).toContain('ReservedConcurrentExecutions: !If [HasChatReservedConcurrency, !Ref ChatReservedConcurrency, !Ref AWS::NoValue]');
