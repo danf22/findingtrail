@@ -43,12 +43,12 @@ Parameters:
   SyncReservedConcurrency:
     Type: String
     Default: ''
-    AllowedPattern: '^[0-9]{0,4}$'
+    AllowedPattern: '^([1-9][0-9]{0,3})?$'
     Description: Reserved concurrency of GithubSyncFunction. Empty means none. Lambda needs the account to keep at least 10 unreserved executions, so a value only works once the account concurrency quota is above 10 plus the sum of the reserved values.
   ChatReservedConcurrency:
     Type: String
     Default: ''
-    AllowedPattern: '^[0-9]{0,4}$'
+    AllowedPattern: '^([1-9][0-9]{0,3})?$'
     Description: Reserved concurrency of ChatFunction. Empty means none. Same account quota rule as SyncReservedConcurrency.
   AlarmTopicArn:
     Type: String
