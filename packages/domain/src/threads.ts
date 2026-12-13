@@ -26,7 +26,7 @@ export function conversationThreadId(repo: string, prNumber: number, tool: strin
 export function buildInlineThreads(comments: GithubComment[], tools: ToolConfig[] | string = DEFAULT_TOOLS): Thread[] {
   const list = toToolList(tools);
   const inline = comments.filter((c) => c.kind === 'inline');
-  const roots = inline.filter((c) => !c.inReplyToId && matchTool(c.author, list));
+  const roots = inline.filter((c) => !c.inReplyToId && matchTool(c.author, list, c.authorType));
   return roots.sort(byDate).map((root) => {
     const replies = inline.filter((c) => c.inReplyToId === root.id && c.repo === root.repo);
     const all = [root, ...replies].sort(byDate).map((c) => withRole(c, list));
@@ -35,7 +35,7 @@ export function buildInlineThreads(comments: GithubComment[], tools: ToolConfig[
       repo: root.repo,
       prNumber: root.prNumber,
       kind: 'inline',
-      tool: matchTool(root.author, list)!.id,
+      tool: matchTool(root.author, list, root.authorType)!.id,
       path: root.path ?? null,
       line: root.line ?? null,
       comments: all,
@@ -62,7 +62,7 @@ export function buildConversationThreads(comments: GithubComment[], tools: ToolC
     const groups = new Map<string, GithubComment[]>();
     let current: string | null = null;
     for (const c of [...prComments].sort(byDate)) {
-      const tool = matchTool(c.author, list);
+      const tool = matchTool(c.author, list, c.authorType);
       if (tool) current = tool.id;
       if (current === null) continue;
       groups.set(current, [...(groups.get(current) ?? []), c]);

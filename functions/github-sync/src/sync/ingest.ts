@@ -48,7 +48,10 @@ export interface IngestResult {
   maxUpdated: string | null;
 }
 const rootOf = (c: GithubComment) => c.inReplyToId ?? c.id;
-/** Rebuilds a comment from the stored row. The author type is only needed to tell bots apart. */
+/**
+ * Rebuilds a comment from the stored row. The author type is not stored, so any bot role ('aikido' or 'other_bot')
+ * maps back to 'Bot': rows synced before bot-ness was required keep their tool until their comment is fetched again.
+ */
 function fromRow(row: Rec, repo: string, pr: number, kind: 'inline' | 'conversation', rootId: number | null, root: Rec | undefined): GithubComment {
   const id = Number(row.github_id);
   const isRoot = kind === 'inline' && id === rootId;
@@ -58,7 +61,7 @@ function fromRow(row: Rec, repo: string, pr: number, kind: 'inline' | 'conversat
     repo,
     prNumber: pr,
     author: String(row.author ?? ''),
-    authorType: row.role === 'other_bot' ? 'Bot' : 'User',
+    authorType: row.role === 'other_bot' || row.role === 'aikido' ? 'Bot' : 'User',
     body: String(row.body ?? ''),
     createdAt: String(row.created_at ?? ''),
     updatedAt: String(row.updated_at ?? row.created_at ?? ''),

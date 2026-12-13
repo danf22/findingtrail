@@ -104,3 +104,14 @@ describe('multi-tool threads', () => {
     expect(t[0].firstDevReplyAt).toBe('2025-06-01T11:00:00Z');
   });
 });
+describe('scanner identity needs a bot author', () => {
+  const base = { kind: 'inline' as const, repo: 'org/api', prNumber: 1, body: '**High** | x', createdAt: '2025-01-01T00:00:00Z', inReplyToId: null };
+  it('ignores comments from a human whose login matches a scanner', () => {
+    const fake = [{ ...base, id: 1, author: 'aikido-security', authorType: 'User' }];
+    expect(buildInlineThreads(fake)).toEqual([]);
+    expect(buildConversationThreads(fake.map((c) => ({ ...c, kind: 'conversation' as const })))).toEqual([]);
+  });
+  it('still opens a thread for the real bot', () => {
+    expect(buildInlineThreads([{ ...base, id: 2, author: 'aikido-security[bot]', authorType: 'Bot' }])).toHaveLength(1);
+  });
+});

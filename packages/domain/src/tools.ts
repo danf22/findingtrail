@@ -49,12 +49,12 @@ const DEPENDABOT_RULES: ParserRules = {
  * `other_bot` today would otherwise start opening threads.
  */
 export const DEFAULT_TOOLS: ToolConfig[] = [
-  { id: 'aikido', name: 'Aikido', botPattern: 'aikido', enabled: true, verified: true, rules: DEFAULT_PARSER_RULES },
+  { id: 'aikido', name: 'Aikido', botPattern: '^aikido[\\w-]*(\\[bot\\])?$', enabled: true, verified: true, rules: DEFAULT_PARSER_RULES },
   { id: 'snyk', name: 'Snyk', botPattern: '^snyk(-io|-bot)?(\\[bot\\])?$', enabled: true, verified: true, rules: NO_RULES },
   // Wiz logins are per tenant (wiz-152e361169[bot], wiz-demo-tenant-app[bot], wiz4wiz[bot], ...).
-  { id: 'wiz', name: 'Wiz', botPattern: 'wiz.*\\[bot\\]$', enabled: true, verified: true, rules: WIZ_RULES },
+  { id: 'wiz', name: 'Wiz', botPattern: '^([\\w-]*-)?wiz[\\w-]*\\[bot\\]$', enabled: true, verified: true, rules: WIZ_RULES },
   // Observed login: sonarqubecloud[bot].
-  { id: 'sonarqube', name: 'SonarQube Cloud', botPattern: '^sonarqube?cloud|^sonarcloud', enabled: true, verified: true, rules: NO_RULES },
+  { id: 'sonarqube', name: 'SonarQube Cloud', botPattern: '^(sonarqube?cloud|sonarcloud)(\\[bot\\])?$', enabled: true, verified: true, rules: NO_RULES },
   { id: 'dependabot', name: 'Dependabot', botPattern: '^dependabot(\\[bot\\])?$', enabled: false, verified: true, rules: DEPENDABOT_RULES },
 ];
 
@@ -69,11 +69,18 @@ export function loginMatches(login: string, pattern: string): boolean {
   }
 }
 
-/** First enabled tool whose bot pattern matches the login; undefined when none does. */
-export function matchTool(login: string, tools: ToolConfig[]): ToolConfig | undefined {
+/**
+ * True when the comment author is a bot account. GitHub reports `user.type === 'Bot'` for Apps (their logins end in
+ * `[bot]`, a suffix no user can register); GitLab sets `author.bot` for project and group access-token bots.
+ */
+export const isBotAuthor = (login: string, authorType: string): boolean =>
+  authorType === 'Bot' || login.toLowerCase().endsWith('[bot]');
+
+/** First enabled tool whose bot pattern matches the login of a bot author; undefined for humans and unmatched bots. */
+export function matchTool(login: string, tools: ToolConfig[], authorType: string): ToolConfig | undefined {
+  if (!isBotAuthor(login, authorType)) return undefined;
   return tools.find((t) => t.enabled && loginMatches(login, t.botPattern));
 }
-
 /** Tool list for the legacy single-pattern API: only Aikido matches, with the given pattern. */
 export function legacyTools(pattern: string): ToolConfig[] {
   return [{ ...DEFAULT_TOOLS[0]!, botPattern: pattern }];

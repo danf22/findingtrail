@@ -3,7 +3,7 @@ import { DEFAULT_PARSER_RULES } from './parser';
 import { DEFAULT_TOOLS, matchTool, resolveTools, type ToolConfig } from './tools';
 describe('matchTool', () => {
   it('matches each observed login to its tool (dependabot is disabled by default)', () => {
-    const id = (login: string) => matchTool(login, DEFAULT_TOOLS)?.id;
+    const id = (login: string) => matchTool(login, DEFAULT_TOOLS, 'Bot')?.id;
     expect(id('aikido-pr-checks[bot]')).toBe('aikido');
     for (const login of ['snyk-io[bot]', 'snyk-bot', 'snyk-io']) expect(id(login)).toBe('snyk');
     for (const login of ['wiz-152e361169[bot]', 'wiz-demo-tenant-app[bot]', 'wiz4wiz[bot]', 'mrichardson-wiz-github[bot]']) {
@@ -14,6 +14,14 @@ describe('matchTool', () => {
     expect(id('dependabot[bot]')).toBeUndefined();
     expect(id('renovate[bot]')).toBeUndefined();
     expect(id('wiz-fan')).toBeUndefined();
+    // Anchored defaults: a login that merely contains a scanner name is not that scanner.
+    for (const login of ['not-aikido', 'my-aikido-fork[bot]', 'evil-sonarcloud', 'snyk-clone[bot]', 'fakewiz[bot]x']) expect(id(login)).toBeUndefined();
+  });
+  it('requires a bot author: a human with a scanner login never matches', () => {
+    expect(matchTool('aikido-security', DEFAULT_TOOLS, 'User')).toBeUndefined();
+    expect(matchTool('snyk-io', DEFAULT_TOOLS, 'User')).toBeUndefined();
+    expect(matchTool('aikido-security', DEFAULT_TOOLS, 'Bot')?.id).toBe('aikido');
+    expect(matchTool('aikido-security[bot]', DEFAULT_TOOLS, 'User')?.id).toBe('aikido');
   });
   it('only enabled tools match, first match wins, invalid regex falls back to includes', () => {
     const tools: ToolConfig[] = [
@@ -21,10 +29,10 @@ describe('matchTool', () => {
       { ...DEFAULT_TOOLS[0]!, id: 'a', botPattern: '(broken' },
       { ...DEFAULT_TOOLS[0]!, id: 'b', botPattern: 'x' },
     ];
-    expect(matchTool('snyk-io[bot]', tools)).toBeUndefined();
-    expect(matchTool('Foo(BROKEN[bot]', tools)?.id).toBe('a');
-    expect(matchTool('x', tools)?.id).toBe('b');
-    expect(matchTool('dependabot[bot]', [{ ...DEFAULT_TOOLS[4]!, enabled: true }])?.id).toBe('dependabot');
+    expect(matchTool('snyk-io[bot]', tools, 'Bot')).toBeUndefined();
+    expect(matchTool('Foo(BROKEN[bot]', tools, 'Bot')?.id).toBe('a');
+    expect(matchTool('x', tools, 'Bot')?.id).toBe('b');
+    expect(matchTool('dependabot[bot]', [{ ...DEFAULT_TOOLS[4]!, enabled: true }], 'Bot')?.id).toBe('dependabot');
   });
 });
 describe('resolveTools', () => {

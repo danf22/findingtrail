@@ -5,7 +5,10 @@ import { DEFAULT_TOOLS } from './tools';
 describe('classifyAuthor', () => {
   it('detects Aikido case-insensitively', () => {
     expect(classifyAuthor('Aikido-Security[bot]', 'Bot')).toBe('aikido');
-    expect(classifyAuthor('aikido', 'User')).toBe('aikido');
+    expect(classifyAuthor('aikido', 'Bot')).toBe('aikido');
+    // A human whose login matches a scanner is a dev, not the scanner.
+    expect(classifyAuthor('aikido', 'User')).toBe('dev');
+    expect(classifyAuthor('aikido-security', 'User')).toBe('dev');
   });
   it('a Bot or [bot] that is not Aikido is other_bot', () => {
     expect(classifyAuthor('renovate', 'Bot')).toBe('other_bot');
@@ -22,7 +25,7 @@ describe('classifyAuthor', () => {
   });
   it('accepts a configurable and an invalid pattern (literal match) without throwing', () => {
     expect(classifyAuthor('sec-scanner', 'Bot', '^sec-')).toBe('aikido');
-    expect(classifyAuthor('x(aikido', 'User', '(aikido')).toBe('aikido');
+    expect(classifyAuthor('x(aikido', 'Bot', '(aikido')).toBe('aikido');
   });
   it('classifies each observed scanner login as the generic scanner-bot role', () => {
     for (const login of ['snyk-io[bot]', 'snyk-bot', 'wiz-152e361169[bot]', 'wiz-demo-tenant-app[bot]', 'wiz4wiz[bot]', 'mrichardson-wiz-github[bot]', 'sonarqubecloud[bot]']) {
