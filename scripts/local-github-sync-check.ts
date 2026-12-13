@@ -169,7 +169,7 @@ async function main() {
 
   const bad = await hook('pull_request_review_comment', { action: 'created', repository: { full_name: REPO } }, { secret: 'wrong' });
   check('webhook with a bad signature -> 401', bad.statusCode === 401);
-  check('rejection audited', (await rows('sync_runs', 'repo', '-')).some((r) => r.type === 'webhook_rejected'));
+  check('rejection not stored', !(await rows('sync_runs', 'repo', '-')).some((r) => r.type === 'webhook_rejected'));
 
   const reply = inlineReply(110, 7, 101, 'Second reply', '2026-01-14T00:00:00Z');
   const created = { action: 'created', repository: { full_name: REPO }, comment: reply, pull_request: pull(7, 'merged') };

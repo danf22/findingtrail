@@ -36,7 +36,32 @@ Parameters:
     Type: String
     Default: '1'
     Description: Change it after editing the guardrail policies to publish a new numbered guardrail version.
-
+  SyncReservedConcurrency:
+    Type: String
+    Default: ''
+    AllowedPattern: '^[0-9]{0,4}$'
+    Description: Reserved concurrency of GithubSyncFunction. Empty means none. Lambda needs the account to keep at least 10 unreserved executions, so a value only works once the account concurrency quota is above 10 plus the sum of the reserved values.
+  ChatReservedConcurrency:
+    Type: String
+    Default: ''
+    AllowedPattern: '^[0-9]{0,4}$'
+    Description: Reserved concurrency of ChatFunction. Empty means none. Same account quota rule as SyncReservedConcurrency.
+  AlarmTopicArn:
+    Type: String
+    Default: ''
+    Description: Optional SNS topic notified by the invocation, throttle and error alarms. Empty creates the alarms without a notification.
+  SyncInvocationAlarmThreshold:
+    Type: Number
+    Default: 500
+    Description: Invocations of GithubSyncFunction in 5 minutes that raise the spike alarm (normal traffic is a few webhook deliveries).
+  ChatInvocationAlarmThreshold:
+    Type: Number
+    Default: 200
+    Description: Invocations of ChatFunction in 5 minutes that raise the spike alarm.
+Conditions:
+  HasSyncReservedConcurrency: !Not [!Equals [!Ref SyncReservedConcurrency, '']]
+  HasChatReservedConcurrency: !Not [!Equals [!Ref ChatReservedConcurrency, '']]
+  HasAlarmTopic: !Not [!Equals [!Ref AlarmTopicArn, '']]
 Resources:
   # Guardrail applied to every Bedrock call. Classic tier, AWS-owned key, no cross-Region guardrail, no word policy and no
   # contextual grounding (Converse does not accept grounding_source content inside toolResult). Prompt attack output must be NONE.
@@ -168,6 +193,7 @@ Resources:
       Architectures: [arm64]
       Timeout: 300
       MemorySize: 512
+      ReservedConcurrentExecutions: !If [HasSyncReservedConcurrency, !Ref SyncReservedConcurrency, !Ref AWS::NoValue]
       Environment:
         Variables:
           AMPLIFY_BACKEND_URL: !Ref BackendUrl
@@ -287,6 +313,7 @@ Resources:
       Architectures: [arm64]
       Timeout: 120
       MemorySize: 512
+      ReservedConcurrentExecutions: !If [HasChatReservedConcurrency, !Ref ChatReservedConcurrency, !Ref AWS::NoValue]
       Environment:
         Variables:
           AMPLIFY_BACKEND_URL: !Ref BackendUrl
@@ -365,6 +392,103 @@ Resources:
           AllowHeaders: [authorization, content-type]
           AllowMethods: [POST]
 
+  # Alarms on both unauthenticated Function URLs: invocation spikes (flood), throttles and errors.
+  SyncInvocationSpikeAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: Invocation spike on the unauthenticated Function URL on GithubSyncFunction.
+      Namespace: AWS/Lambda
+      MetricName: Invocations
+      Dimensions:
+        - Name: FunctionName
+          Value: !Ref GithubSyncFunction
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: !Ref SyncInvocationAlarmThreshold
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: !If [HasAlarmTopic, [!Ref AlarmTopicArn], !Ref AWS::NoValue]
+  SyncThrottleAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: Throttled invocations (the reserved concurrency or the account limit is reached) on GithubSyncFunction.
+      Namespace: AWS/Lambda
+      MetricName: Throttles
+      Dimensions:
+        - Name: FunctionName
+          Value: !Ref GithubSyncFunction
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: !If [HasAlarmTopic, [!Ref AlarmTopicArn], !Ref AWS::NoValue]
+  SyncErrorAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: Function errors on GithubSyncFunction.
+      Namespace: AWS/Lambda
+      MetricName: Errors
+      Dimensions:
+        - Name: FunctionName
+          Value: !Ref GithubSyncFunction
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 5
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: !If [HasAlarmTopic, [!Ref AlarmTopicArn], !Ref AWS::NoValue]
+  ChatInvocationSpikeAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: Invocation spike on the unauthenticated Function URL on ChatFunction.
+      Namespace: AWS/Lambda
+      MetricName: Invocations
+      Dimensions:
+        - Name: FunctionName
+          Value: !Ref ChatFunction
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: !Ref ChatInvocationAlarmThreshold
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: !If [HasAlarmTopic, [!Ref AlarmTopicArn], !Ref AWS::NoValue]
+  ChatThrottleAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: Throttled invocations (the reserved concurrency or the account limit is reached) on ChatFunction.
+      Namespace: AWS/Lambda
+      MetricName: Throttles
+      Dimensions:
+        - Name: FunctionName
+          Value: !Ref ChatFunction
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: !If [HasAlarmTopic, [!Ref AlarmTopicArn], !Ref AWS::NoValue]
+  ChatErrorAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: Function errors on ChatFunction.
+      Namespace: AWS/Lambda
+      MetricName: Errors
+      Dimensions:
+        - Name: FunctionName
+          Value: !Ref ChatFunction
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 5
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: !If [HasAlarmTopic, [!Ref AlarmTopicArn], !Ref AWS::NoValue]
 Outputs:
   FunctionUrl:
     Description: Function URL. Webhook URL is this value plus "webhook"; set VITE_GITHUB_SYNC_URL to it.

@@ -57,10 +57,9 @@ describe('webhook signature', () => {
     expect(dataWrites(s)).toEqual([]);
     expect(s.backend.rows('threads')).toEqual([]);
     expect(s.gh.calls).toEqual([]);
-    const audit = s.backend.rows('sync_runs');
-    expect(audit).toHaveLength(5);
-    expect(audit[0]).toMatchObject({ type: 'webhook_rejected', repo: '-' });
-    expect(JSON.stringify(audit)).not.toContain('hardcoded');
+    // Rejections are logged, not stored: a flood of bad signatures must not grow sync_runs.
+    expect(s.backend.writes).toEqual([]);
+    expect(s.backend.rows('sync_runs')).toEqual([]);
   });
   it('validates the signature on raw bytes of a base64 body', async () => {
     const s = setup();

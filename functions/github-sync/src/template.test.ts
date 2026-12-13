@@ -116,3 +116,27 @@ describe('template.yaml guardrail', () => {
     expect(template).toContain('  GuardrailVersion:\n');
   });
 });
+describe('template.yaml abuse limits and origins', () => {
+  const fn = (name: string, next: string) => template.slice(template.indexOf(`\n  ${name}:`), template.indexOf(next));
+  const sync = fn('GithubSyncFunction', '\n  # Streaming chat assistant');
+  const chat = fn('ChatFunction', '\n  # Alarms');
+  it('reserves concurrency on both functions through optional parameters', () => {
+    expect(sync).toContain('ReservedConcurrentExecutions: !If [HasSyncReservedConcurrency, !Ref SyncReservedConcurrency, !Ref AWS::NoValue]');
+    expect(chat).toContain('ReservedConcurrentExecutions: !If [HasChatReservedConcurrency, !Ref ChatReservedConcurrency, !Ref AWS::NoValue]');
+    expect(template).toMatch(/SyncReservedConcurrency:\n {4}Type: String\n {4}Default: ''/);
+    expect(template).toMatch(/ChatReservedConcurrency:\n {4}Type: String\n {4}Default: ''/);
+  });
+  it.each(['GithubSyncFunction', 'ChatFunction'])('alarms on invocations, throttles and errors of %s', (name) => {
+    const res = name === 'ChatFunction' ? 'Chat' : 'Sync';
+    for (const [alarm, metric] of [['InvocationSpikeAlarm', 'Invocations'], ['ThrottleAlarm', 'Throttles'], ['ErrorAlarm', 'Errors']]) {
+      const start = template.indexOf(`\n  ${res}${alarm}:`);
+      expect(start).toBeGreaterThan(-1);
+      const block = template.slice(start + 1).split(/\n {2}(?:[A-Za-z]+:|#|Outputs:)/)[0] ?? '';
+      expect(block).toContain(`MetricName: ${metric}`);
+      expect(block).toContain(`Value: !Ref ${name}`);
+    }
+  });
+  it('does not store a database row for a rejected webhook', () => {
+    expect(readFileSync(new URL('./handler.ts', import.meta.url), 'utf8')).not.toContain("'webhook_rejected', repo");
+  });
+});

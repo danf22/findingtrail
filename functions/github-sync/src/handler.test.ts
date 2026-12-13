@@ -199,8 +199,8 @@ describe('webhook', () => {
     expect((await hook(s.handler, 'installation_repositories', { installation: { id: 42 } }, 'sha256=' + '0'.repeat(64))).statusCode).toBe(401);
     const noSig = await s.handler({ requestContext: { http: { method: 'POST', path: '/webhook' } }, headers: {}, body: '{}' });
     expect(noSig.statusCode).toBe(401);
-    // Only the audit row of the rejection is written.
-    expect(s.backend.writes).toEqual(['insert:sync_runs', 'insert:sync_runs']);
+    // A rejected webhook is logged, never stored.
+    expect(s.backend.writes).toEqual([]);
   });
   it('syncs repos on installation_repositories (plain and base64 bodies)', async () => {
     const s = setup({ seed });

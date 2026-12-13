@@ -135,13 +135,7 @@ async function route(event: FunctionUrlEvent, deps: Deps, deadline: number): Pro
     const secrets = await deps.secrets();
     if (!verifySignature(raw, headers['x-hub-signature-256'], secrets.webhookSecret)) {
       deps.log({ event: 'webhook_rejected' });
-      // Audit row without any request data. Best effort: the 401 must not depend on it.
-      const at = new Date(deps.now()).toISOString();
-      try {
-        await (await deps.service()).from('sync_runs').insert({ type: 'webhook_rejected', repo: '-', started_at: at, finished_at: at, status: 'rejected', result: 'rejected' });
-      } catch {
-        // ignored
-      }
+      // No database row: an unauthenticated flood must not write. The log line feeds CloudWatch; the alarms live in template.yaml.
       return reply(401, { error: 'invalid_signature' });
     }
     return handleWebhook(buildCtx(deps, secrets, await deps.service()), headers['x-github-event'], headers['x-github-delivery'], raw);
