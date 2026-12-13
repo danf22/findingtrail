@@ -29,7 +29,7 @@ How severity is derived when the comment has no severity label:
 - **Admin**: Settings has a Scanner tools table to enable or disable each tool and edit its bot login pattern.
 - **Stored values**: the role value `aikido` and `resolved_by_kind = 'aikido'` are kept as the generic "scanner bot" value (no data migration). The UI shows the tool name.
 
-Live URL: https://findingtrail.amplify.app. Judges: create an account with your @amazon.com email, see [Judge access](#judge-access). Built in Kiro with the AWS Agent Toolkit Amplify skill: see [docs/agent-toolkit.md](docs/agent-toolkit.md).
+Live URL: https://findingtrail.app (also at https://findingtrail.amplify.app). Judges: create an account with your @amazon.com email, see [Judge access](#judge-access). Built in Kiro with the AWS Agent Toolkit Amplify skill: see [docs/agent-toolkit.md](docs/agent-toolkit.md).
 
 ## Screenshots
 All screenshots use the built-in demo data (synthetic repositories and developers).

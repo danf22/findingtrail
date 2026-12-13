@@ -16,6 +16,10 @@ Parameters:
     Type: String
     Default: https://findingtrail.amplify.app
     Description: Origin of the deployed SPA, allowed by CORS.
+  CustomOrigin:
+    Type: String
+    Default: https://findingtrail.app
+    Description: Custom domain of the SPA, also allowed by CORS.
   GithubAppSlug:
     Type: String
     Description: URL slug of the GitHub App (github.com/apps/<slug>). Not a secret.
@@ -250,6 +254,7 @@ Resources:
         Cors:
           AllowOrigins:
             - !Ref AppOrigin
+            - !Ref CustomOrigin
             - http://localhost:5173
           AllowHeaders: [authorization, content-type]
           AllowMethods: [GET, POST]
@@ -355,6 +360,7 @@ Resources:
         Cors:
           AllowOrigins:
             - !Ref AppOrigin
+            - !Ref CustomOrigin
             - http://localhost:5173
           AllowHeaders: [authorization, content-type]
           AllowMethods: [POST]

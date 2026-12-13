@@ -35,7 +35,8 @@
       },
       "trustedOrigins": [
         "http://localhost:5173",
-        "https://findingtrail.amplify.app"
+        "https://findingtrail.amplify.app",
+        "https://findingtrail.app"
       ],
       "session": {
         "expiresIn": 28800
