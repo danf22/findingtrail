@@ -13,7 +13,7 @@ const jwtFor = (sub: string) => `h.${Buffer.from(JSON.stringify({ sub })).toStri
 interface Repo { id: number; full_name: string; archived?: boolean; private?: boolean }
 const R = (id: number, name: string, extra: Partial<Repo> = {}): Repo => ({ id, full_name: name, ...extra });
 
-function setup(opts: { repos?: Repo[]; seed?: Record<string, Record<string, unknown>[]>; whoami?: unknown; installationOk?: boolean } = {}) {
+function setup(opts: { repos?: Repo[]; seed?: Record<string, Record<string, unknown>[]>; whoami?: unknown; installationOk?: boolean; gitlabToken?: Deps['gitlabToken'] } = {}) {
   const backend = fakeDb(opts.seed ?? {});
   const userBackend = fakeDb({}, { whoami: opts.whoami });
   let repos = opts.repos ?? [R(1, 'acme/a'), R(2, 'acme/b', { archived: true })];
@@ -33,6 +33,7 @@ function setup(opts: { repos?: Repo[]; seed?: Record<string, Record<string, unkn
     user: async () => userBackend.db,
     fetch: gh.fetch,
     appSlug: 'my-app',
+    gitlabToken: opts.gitlabToken,
     now: () => NOW,
     log: (e) => logs.push(e),
   };
@@ -48,6 +49,17 @@ describe('auth', () => {
     const r = await call(s.handler, 'GET', '/connect/status');
     expect(r.statusCode).toBe(401);
     expect(s.gh.calls).toHaveLength(0);
+  });
+  it('never sends the GitLab token to a stored host that fails validation', async () => {
+    let reads = 0;
+    const gitlabToken = { get: async () => (reads++, 'glpat-secret'), put: async () => undefined } as unknown as Deps['gitlabToken'];
+    for (const host of ['http://gitlab.example.com', 'https://user:pw@evil.example', 'https://evil.example/?x=1']) {
+      const s = setup({ gitlabToken, seed: { app_config: [{ id: 'singleton', gitlab_host: host }] } });
+      const r = await call(s.handler, 'POST', '/gitlab/projects/sync', jwtFor('u1'));
+      expect([r.statusCode, parse(r)], host).toEqual([412, { error: 'gitlab_not_connected' }]);
+      expect(s.gh.calls, host).toHaveLength(0);
+    }
+    expect(reads).toBe(0);
   });
   it('403 for a non-admin', async () => {
     const s = setup({ whoami: { is_admin: false } });

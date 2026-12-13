@@ -4,7 +4,7 @@ import { guardrailFromEnv, type GuardrailRef } from './ai/guardrail';
 import { bearerToken, tokenSubject } from './auth';
 import { createConfigLoader, ssmParamGetter, ssmTokenStore, type AppSecrets } from './config';
 import { reply, type Ctx, type GitlabTokenStore, type Reply } from './context';
-import { createGitlabClient } from './gitlab/client';
+import { createGitlabClient, normalizeGitlabHost } from './gitlab/client';
 import { serviceDb, userDb, type Db } from './db';
 import { createAppJwt, createInstallationTokens } from './github/auth';
 import { createGithubClient } from './github/client';
@@ -84,8 +84,10 @@ function buildCtx(deps: Deps, secrets: AppSecrets, service: Db): Ctx {
       if (!deps.gitlabToken) return null;
       const res = await service.from('app_config').select('gitlab_host').eq('id', 'singleton');
       const host = typeof res.data?.[0]?.gitlab_host === 'string' ? (res.data[0].gitlab_host as string) : null;
-      const token = host ? await deps.gitlabToken.get() : null;
-      return host && token ? createGitlabClient({ fetch: deps.fetch, now: deps.now, baseUrl: host, token }) : null;
+      // Defence in depth: never send the token to a stored host that does not pass the connect-time validation.
+      const baseUrl = host ? normalizeGitlabHost(host) : null;
+      const token = baseUrl ? await deps.gitlabToken.get() : null;
+      return baseUrl && token ? createGitlabClient({ fetch: deps.fetch, now: deps.now, baseUrl, token }) : null;
     },
   };
 }
