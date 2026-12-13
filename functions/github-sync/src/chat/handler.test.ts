@@ -69,7 +69,7 @@ function setup(opts: { steps?: Step[]; whoami?: unknown; limit?: number; used?: 
   const started: { statusCode: number; headers: Record<string, string> }[] = [];
   const rows = [row({ severity: 'critical', reply: `leak ${SECRET}` })];
   const deps: ChatDeps = {
-    user: async () => fakeDb({}, { whoami: opts.whoami }).db,
+    user: async () => fakeDb({}, { whoami: opts.whoami === undefined ? { is_admin: true, can_read: true } : opts.whoami }).db,
     service: async () => fakeDb({ app_config: [{ id: 'singleton', ai_model_id: 'us.anthropic.claude-sonnet-4-6', ai_max_tokens: 2048 }] }).db,
     store: async () => mem.store,
     model: opts.noModel ? undefined : model,
@@ -171,8 +171,16 @@ describe('chat handler: streaming', () => {
     expect([r.meta.statusCode, err(r).error]).toEqual([403, 'forbidden']);
     expect(s.requests).toHaveLength(0);
   });
+  it('fails closed when whoami does not say can_read is exactly true', async () => {
+    for (const whoami of [{ is_admin: true }, { is_admin: true, can_read: null }, { is_admin: true, can_read: 'true' }]) {
+      const s = setup({ whoami });
+      const r = await s.call();
+      expect([r.meta.statusCode, err(r).error]).toEqual([403, 'forbidden']);
+      expect(s.requests).toHaveLength(0);
+    }
+  });
   it('lets a non-admin viewer chat and streams meta, deltas, followups and done', async () => {
-    const s = setup({ whoami: { is_admin: false, role: 'viewer' } });
+    const s = setup({ whoami: { is_admin: false, can_read: true, role: 'viewer' } });
     const r = await s.call();
     expect(r.meta.statusCode).toBe(200);
     expect(r.meta.headers['content-type']).toContain('application/x-ndjson');

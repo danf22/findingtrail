@@ -131,7 +131,8 @@ export function createChatHandler(deps: ChatDeps) {
       const who = await userClient.rpc('whoami');
       if (who.error || !who.data) return sendJson(401, { error: 'unauthorized' });
       const whoData = (Array.isArray(who.data) ? who.data[0] : who.data) as { can_read?: unknown } | undefined;
-      if (whoData?.can_read === false) return sendJson(403, { error: 'forbidden' });
+      // Fail closed: only an explicit true passes (a missing or malformed field is refused).
+      if (whoData?.can_read !== true) return sendJson(403, { error: 'forbidden' });
       const userId = tokenSubject(token);
       if (!userId) return sendJson(401, { error: 'unauthorized' });
       const body = readBody(event);
