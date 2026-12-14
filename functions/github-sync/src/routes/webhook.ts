@@ -1,9 +1,11 @@
+import { isPullRequestTool, matchTool } from '@findingtrail/domain';
 import type { Ctx, Reply } from '../context';
 import { reply } from '../context';
 import { loadSyncConfig, type SyncEnv } from '../sync/config';
 import { ok } from '../sync/db';
-import { ingestComments } from '../sync/ingest';
+import { getPull, ingestComments } from '../sync/ingest';
 import { inlineThreadId, prRow, type ApiInlineComment, type ApiIssueComment, type ApiPull } from '../sync/map';
+import { syncPullRequestThreads } from '../sync/pullrequests';
 import { applyResolution, refreshResolution, savePullRequests } from '../sync/resolution';
 import { listInstallationIds, syncInstallationRepos } from './repos';
 type Rec = Record<string, unknown>;
@@ -12,7 +14,7 @@ interface Payload {
   repository?: { full_name?: string };
   installation?: { id?: unknown };
   comment?: ApiInlineComment & ApiIssueComment;
-  issue?: { pull_request?: unknown };
+  issue?: { number?: number; pull_request?: unknown };
   pull_request?: ApiPull;
   thread?: { comments?: { id?: number }[] };
   sender?: { login?: string };
@@ -89,11 +91,25 @@ async function dispatch(ctx: Ctx, event: string | undefined, p: Payload): Promis
     );
     await refreshResolution(ctx, env, name, ing.prs.keys());
     await savePullRequests(ctx, name, ing.prs);
+    // A PR with a pull_request thread (AWS Continuum) takes the new comment into that thread.
+    const prNumber = p.pull_request?.number ?? p.issue?.number;
+    if (typeof prNumber === 'number') {
+      const stored = (await ok(ctx.service.from('threads').select('*').eq('repo', name).eq('pr_number', prNumber))) ?? [];
+      if (stored.some((t) => t.kind === 'pull_request')) {
+        const pull = p.pull_request ?? (await getPull(env, name, prNumber));
+        if (pull) await syncPullRequestThreads(ctx, env, name, [pull]);
+      }
+    }
     return HANDLED;
   }
   if (event === 'pull_request') {
     const pr = p.pull_request;
     if (!pr) return reply(400, { error: 'invalid_request' });
+    const tool = matchTool(pr.user?.login ?? '', env.tools, pr.user?.type ?? 'User');
+    if (tool && isPullRequestTool(tool.id)) {
+      await syncPullRequestThreads(ctx, env, name, [pr]);
+      return HANDLED;
+    }
     const threads = (await ok(ctx.service.from('threads').select('*').eq('repo', name).eq('pr_number', pr.number))) ?? [];
     if (!threads.length) return ACCEPTED;
     await savePullRequests(ctx, name, new Map([[pr.number, prRow(name, pr)]]));

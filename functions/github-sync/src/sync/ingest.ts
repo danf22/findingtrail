@@ -3,6 +3,7 @@ import {
   buildInlineThreads,
   dependabotBumps,
   dependabotEcosystem,
+  matchTool,
   parseToolComment,
   toolById,
   withPrTitleSeverity,
@@ -72,7 +73,7 @@ function fromRow(row: Rec, repo: string, pr: number, kind: 'inline' | 'conversat
     line: isRoot ? ((root?.line as number | null | undefined) ?? null) : null,
   };
 }
-const NEW_THREAD_DEFAULTS = { resolved: false, resolved_state: 'open', resolved_by: null, resolved_by_kind: null, outdated: false, resolved_at: null, classification: null };
+export const NEW_THREAD_DEFAULTS = { resolved: false, resolved_state: 'open', resolved_by: null, resolved_by_kind: null, outdated: false, resolved_at: null, classification: null };
 function threadRow(t: Thread, existing: Rec | undefined, env: SyncEnv, prTitle: string | null, prBody: string | null, dependabot: ParsedFinding | null): Rec {
   const first = t.comments.find((c) => c.role === 'aikido') ?? t.comments[0]!;
   const parsed = parseToolComment(t.tool, first.body, toolById(env.tools, t.tool)?.rules, t.path);
@@ -162,9 +163,12 @@ export async function ingestComments(ctx: Ctx, repo: string, input: IngestInput,
       }
     }
     const all = [...merged.values()];
+    // A PR with a pull_request thread keeps its human conversation comments there: one comment, one thread.
+    const hasPrThread = storedThreads.some((t) => t.kind === 'pull_request');
+    const conversationInput = hasPrThread ? all.filter((c) => c.kind !== 'conversation' || matchTool(c.author, env.tools, c.authorType)) : all;
     const threads = [
       ...buildInlineThreads(all, env.tools).filter((t) => t.prNumber === pr),
-      ...buildConversationThreads(all, env.tools).filter((t) => t.prNumber === pr),
+      ...buildConversationThreads(conversationInput, env.tools).filter((t) => t.prNumber === pr),
     ].filter((t) => touched.has(t.id) || (t.kind === 'conversation' && hasConversation));
     if (!threads.length) {
       await done(null);

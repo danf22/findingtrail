@@ -36,6 +36,7 @@ function setup(o: Opts = {}) {
         issueComment(201, 7, 'pull', BOT, 'Summary of findings', '2026-01-10T00:00:00Z'),
         issueComment(202, 9, 'issues', BOT, 'Not a PR', '2026-01-10T00:00:00Z'),
       ]),
+    'GET /repos/acme/a/pulls?': () => jsonRes([]),
     'GET /repos/acme/a/pulls/7': () => jsonRes(pull(7, 'merged')),
     'GET /repos/acme/a/pulls/8': () => jsonRes(pull(8, 'open')),
     'POST /graphql': (c) => (o.graphql ? o.graphql(JSON.parse(c.body!).variables) : defaultGraphql(JSON.parse(c.body!).variables)),
@@ -496,5 +497,22 @@ describe('checkpoints inside a chunk', () => {
     expect(s.db.rows('pull_requests').length).toBe(20);
     // Conversation-only PRs never query review threads.
     expect(s.gh.calls.filter((c) => c.url.endsWith('/graphql'))).toHaveLength(0);
+  });
+});
+
+describe('PR with a pull_request thread', () => {
+  it('keeps a human comment out of another tool\'s conversation thread', async () => {
+    const s = setup({
+      inline: () => jsonRes([]),
+      issue: () =>
+        jsonRes([
+          issueComment(201, 7, 'pull', BOT, 'Summary of findings', '2026-01-10T00:00:00Z'),
+          issueComment(202, 7, 'pull', DEV, 'Looks fine to me', '2026-01-11T00:00:00Z'),
+        ]),
+      seed: { threads: [{ id: 'acme/a#7:pull_request:continuum', repo: 'acme/a', pr_number: 7, kind: 'pull_request', tool: 'continuum', resolved: false }] },
+    });
+    await run(s);
+    expect(s.db.rows('comments').map((c) => c.github_id)).toEqual([201]);
+    expect(s.db.rows('threads').find((t) => t.id === 'acme/a#7:conversation')).toMatchObject({ first_dev_reply_at: null });
   });
 });

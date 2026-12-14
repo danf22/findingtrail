@@ -11,9 +11,10 @@ import type { SyncEnv } from '../sync/config';
 type Rec = Record<string, unknown>;
 /**
  * Tools whose stored threads can be parsed again. Aikido AutoFix threads are left alone (their severity can come from
- * the PR body, which is not stored); every other Aikido thread is parsed from its stored first comment.
+ * the PR body, which is not stored); every other Aikido thread is parsed from its stored first comment. AWS Continuum threads are parsed from the stored
+ * root comment, which holds the PR description.
  */
-export const REPARSE_TOOLS = ['aikido', 'sonarqube', 'snyk', 'dependabot', 'wiz'] as const;
+export const REPARSE_TOOLS = ['aikido', 'sonarqube', 'snyk', 'dependabot', 'wiz', 'continuum'] as const;
 const PAGE = 200;
 const GUARD_MS = 15_000;
 

@@ -132,4 +132,15 @@ describe('reparseThreads', () => {
       expect((await reparseThreads(s.ctx, input, NOW + 300_000)).statusCode).toBe(400);
     }
   });
+  it('recomputes a Continuum thread from its stored root comment', async () => {
+    const root = '## Risk assessment\n\n**Severity: Critical**\n\nInvented text.';
+    const s = setup({
+      threads: [thread('c1', 'continuum', 5, { kind: 'pull_request', finding_type: 'unknown', severity: 'unknown' })],
+      comments: [comment(-1e13 - 5, 'c1', root), comment(31, 'c1', 'Thanks', 'dev', '2026-01-11T00:00:00Z')],
+    });
+    const r = await reparseThreads(s.ctx, { tools: ['continuum'] }, NOW + 300_000);
+    expect(body(r)).toMatchObject({ status: 'ok', checked: 1, changed: 1 });
+    expect(byId(s.db.rows('threads'), 'c1')).toMatchObject({ finding_type: 'sast', severity: 'critical', kind: 'pull_request' });
+    expect(s.gh.calls).toEqual([]);
+  });
 });

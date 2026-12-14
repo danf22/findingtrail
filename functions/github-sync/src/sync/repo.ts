@@ -1,10 +1,12 @@
 import { randomUUID } from 'node:crypto';
+import { isPullRequestTool } from '@findingtrail/domain';
 import type { Ctx } from '../context';
 import { GithubError, type GithubClient } from '../github/client';
 import { loadSyncConfig, type SyncConfig, type SyncEnv } from './config';
 import { ok } from './db';
 import { getPull, ingestComments } from './ingest';
 import { prRow, type ApiInlineComment, type ApiIssueComment, type ApiPull } from './map';
+import { listToolPulls, syncPullRequestThreads } from './pullrequests';
 import { refreshResolution, savePullRequests } from './resolution';
 import type { GitlabClient } from '../gitlab/client';
 import { syncGitlabRepo } from '../gitlab/sync';
@@ -100,6 +102,18 @@ async function syncRepo(ctx: Ctx, row: Rec, cfg: SyncConfig, opts: RunOptions, i
       }
       await savePullRequests(ctx, repo, prs);
     };
+    // PR-level tools (AWS Continuum) open PRs without comments, so they are found through the pulls list. This runs
+    // before the comment loop so the cursor, which that loop advances, never skips one of their PRs.
+    if (env.tools.some((t) => t.enabled && isPullRequestTool(t.id))) {
+      try {
+        const pulls = await listToolPulls(env, repo, prev || cfg.historyStart);
+        const found = await syncPullRequestThreads(ctx, env, repo, pulls);
+        outcome = { ...outcome, comments: outcome.comments + found.comments, threads: outcome.threads + found.threads };
+      } catch (e) {
+        if (!(e instanceof GithubError)) throw e;
+        ctx.log({ event: 'continuum_discovery_failed', repo, code: e.code });
+      }
+    }
     for (;;) {
       env.guard();
       const q = `sort=updated&direction=asc&per_page=100${since ? `&since=${encodeURIComponent(since)}` : ''}`;

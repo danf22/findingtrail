@@ -4,7 +4,7 @@ import { createConfigLoader } from '../config';
 import { createHandler, type Deps } from '../handler';
 import { fakeDb } from '../testing/fakeDb';
 import { fakeFetch, jsonRes, keys } from '../testing/fakeGithub';
-import { BODY_SECRET, inlineReply, inlineRoot, issueComment, pull, reviewThread, BOT } from '../../tests/fixtures/github';
+import { BODY_SECRET, continuumPull, inlineReply, inlineRoot, issueComment, pull, reviewThread, BOT } from '../../tests/fixtures/github';
 type Rec = Record<string, unknown>;
 const SECRET = 'whsec';
 const NOW = Date.parse('2026-02-01T00:00:00Z');
@@ -14,6 +14,9 @@ function setup(seed: Record<string, Rec[]> = {}) {
   const gh = fakeFetch({
     'POST /app/installations/42/access_tokens': () => jsonRes({ token: 'inst', expires_at: new Date(NOW + 3600_000).toISOString() }, { status: 201 }),
     'GET /repos/acme/a/pulls/7': () => jsonRes(pull(7, 'open')),
+    'GET /repos/acme/a/issues/12/comments': () => jsonRes([issueComment(950, 12, 'pull', { login: 'dev-one', type: 'User' }, 'Invented reply', '2026-01-11T00:00:00Z')]),
+    'GET /repos/acme/a/pulls/12/reviews': () => jsonRes([]),
+    'GET /repos/acme/a/pulls/12/comments': () => jsonRes([]),
     'GET /repos/acme/a/pulls/comments?': () => jsonRes([inlineRoot(101, 7, BODY_SECRET, '2026-01-10T00:00:00Z')]),
     'GET /repos/acme/a/issues/comments?': () => jsonRes([]),
     'POST /graphql': () => jsonRes({ data: { repository: { pullRequest: { reviewThreads: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: [reviewThread(101)] } } } } }),
@@ -173,5 +176,31 @@ describe('reconcile and backfill routes', () => {
     const auth = { authorization: 'Bearer h.' + Buffer.from('{"sub":"u1"}').toString('base64url') + '.s' };
     expect((await s.handler(ev(auth, '{"repos":"x"}'))).statusCode).toBe(400);
     expect((await s.handler(ev(auth, '[]'))).statusCode).toBe(400);
+  });
+});
+describe('Continuum pull request events', () => {
+  const evt = (pr: unknown, action = 'opened') => ({ action, repository: { full_name: 'acme/a' }, pull_request: pr });
+  it('creates the thread when the bot opens a PR and resolves it when it is merged', async () => {
+    const s = setup();
+    expect((await hook(s.handler, 'pull_request', evt(continuumPull(12)))).statusCode).toBe(202);
+    expect(s.backend.rows('threads')).toEqual([expect.objectContaining({ id: 'acme/a#12:pull_request:continuum', resolved: false, severity: 'high' })]);
+    const merged = continuumPull(12, { state: 'merged', mergedBy: { login: 'dev-one', type: 'User' } });
+    await hook(s.handler, 'pull_request', evt(merged, 'closed'));
+    expect(s.backend.rows('threads')).toEqual([expect.objectContaining({ resolved: true, resolved_by: 'dev-one', resolved_at: '2026-01-20T00:00:00Z' })]);
+    expect(s.backend.rows('pull_requests')).toEqual([expect.objectContaining({ number: 12, state: 'merged' })]);
+  });
+  it('ignores a PR opened by a person', async () => {
+    const s = setup();
+    expect((await hook(s.handler, 'pull_request', evt(pull(13, 'open')))).statusCode).toBe(202);
+    expect(s.backend.rows('threads')).toEqual([]);
+  });
+  it('adds a human issue comment on the PR to its pull_request thread', async () => {
+    const s = setup();
+    await hook(s.handler, 'pull_request', evt(continuumPull(12)));
+    const c = issueComment(950, 12, 'pull', { login: 'dev-one', type: 'User' }, 'Invented reply', '2026-01-11T00:00:00Z');
+    const r = await hook(s.handler, 'issue_comment', { action: 'created', repository: { full_name: 'acme/a' }, issue: { number: 12, pull_request: {} }, comment: c });
+    expect(r.statusCode).toBe(202);
+    expect(s.backend.rows('threads')).toEqual([expect.objectContaining({ id: 'acme/a#12:pull_request:continuum', first_dev_reply_at: '2026-01-11T00:00:00Z' })]);
+    expect(s.backend.rows('comments').filter((x) => x.github_id === 950)).toHaveLength(1);
   });
 });
