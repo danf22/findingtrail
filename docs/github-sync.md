@@ -56,8 +56,11 @@ Admin opens with the guides and a **Latest AI runs** card (status, time, model a
 ## Multi-tool migration and production backfill
 `migrations/20260104000000_multi_tool.sql` adds `threads.tool` (`not null default 'aikido'`) and `app_config.tools` (jsonb; null means the code defaults, and the legacy `bot_pattern` and `parser_rules` still feed the Aikido tool). The column default already tags every existing production row as `aikido`, so no data migration is needed. To re-derive threads for other tools from comments already stored, run a backfill from the Admin screen.
 
+## AWS Continuum discovery
+Continuum fix PRs carry no comments, so no comment feed lists them. Each run, for every repository, the sync also reads `GET /repos/{repo}/pulls?state=all&sort=updated&direction=desc` (100 per page) until it reaches the repository cursor, and keeps the PRs opened by the Continuum bot. This is one extra list call per repository per run. A first sync reads at most 1000 PRs per repository (10 pages). A merged PR costs one extra `GET /pulls/{n}` when the list does not say who merged it. If discovery fails, the run logs `continuum_discovery_failed` and the rest of the sync continues. The Continuum tool is enabled by default. The webhook also handles `pull_request` events; a review without comments is seen at the next reconcile.
+
 ## Re-parse stored threads
-After a parser change, recompute `finding_type` and `severity` of stored SonarQube, Snyk, Wiz and Dependabot threads with a direct invocation (IAM only; the Function URL does not expose it). SonarQube, Snyk and Wiz are parsed from the stored comments; Dependabot reads each PR from GitHub. A run near the Lambda deadline answers `partial` with a `next` cursor; pass it back until `next` is null:
+After a parser change, recompute `finding_type` and `severity` of stored SonarQube, Snyk, Wiz, Dependabot and AWS Continuum threads with a direct invocation (IAM only; the Function URL does not expose it). SonarQube, Snyk, Wiz and Continuum are parsed from the stored comments (for Continuum, the stored PR description); Dependabot reads each PR from GitHub. A run near the Lambda deadline answers `partial` with a `next` cursor; pass it back until `next` is null:
 
 ```bash
 FN=$(aws cloudformation describe-stacks --stack-name aikido-github-sync --query "Stacks[0].Outputs[?OutputKey=='FunctionName'].OutputValue" --output text)
