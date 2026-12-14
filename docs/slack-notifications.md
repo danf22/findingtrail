@@ -24,7 +24,7 @@ A thread that matches several rules in one run gets one message that lists the r
 Turning the switch on records the time. The new finding and no reply rules only consider threads created at or after that time, so importing history or backfilling old repositories does not flood the channel. The merged rule only considers merges at or after that time. Turning the switch off and on again resets the time. Disconnecting Slack also turns the switch off.
 
 ## Dedupe and cap
-- Each thread is notified once per rule. The sent rows are kept in a service-only table, `slack_notifications_sent`; a row is written only after Slack answers with success.
+- Each thread is notified once per rule. The sent rows are kept in a service-only table, `slack_notifications_sent`; a row is written only after Slack answers with success. If that write fails twice, the message is sent again at the next run, so delivery is at least once.
 - At most 10 messages are sent per run. If more threads match, one summary message is sent and the rest are marked as summarized, so they are not sent in later runs. If the summary fails, they are retried at the next run.
 - Messages are spaced about 1 second apart. On a 429 answer, the sender waits for `Retry-After` once, only if it is 10 seconds or less. Otherwise the run stops and the unsent threads are retried at the next run.
 - Any other Slack error or a network error stops the run. The sync itself is never affected and logs only `slack_failed` with a status code.
