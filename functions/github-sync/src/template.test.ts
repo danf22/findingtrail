@@ -150,3 +150,26 @@ describe('template.yaml abuse limits and origins', () => {
     expect(readFileSync(new URL('./handler.ts', import.meta.url), 'utf8')).not.toContain("'webhook_rejected', repo");
   });
 });
+
+describe('template.yaml Slack webhook', () => {
+  const sync = template.slice(template.indexOf('\n  GithubSyncFunction:'), template.indexOf('\n  # Streaming chat assistant'));
+  const arn = (name: string) => `parameter\${SsmPrefix}/${name}\n`;
+  it('lets the sync function read, write and delete only the slack-webhook parameter beyond the existing ones', () => {
+    expect(count(sync, arn('slack-webhook'))).toBe(3);
+    expect(sync.match(/Action: ssm:(\S+)/g)).toEqual(['Action: ssm:GetParameter', 'Action: ssm:PutParameter', 'Action: ssm:DeleteParameter']);
+    const del = sync.slice(sync.indexOf('Action: ssm:DeleteParameter'));
+    expect(del.slice(0, del.indexOf('\n            - Effect')) ).toContain(`/slack-webhook`);
+    expect(del.slice(0, 400)).not.toContain('gitlab-token');
+    expect(sync).not.toMatch(/ssm:\*/);
+    expect(template).not.toMatch(/ssm:DeleteParameter[\s\S]{0,120}Resource:\s*['"]?\*/);
+  });
+  it('passes APP_URL from the custom origin, falling back to the Amplify origin', () => {
+    expect(sync).toContain('APP_URL: !If [HasCustomOrigin, !Ref CustomOrigin, !Ref AppOrigin]');
+    expect(template).toContain("HasCustomOrigin: !Not [!Equals [!Ref CustomOrigin, '']]");
+  });
+  it('keeps SSM and APP_URL out of the chat function', () => {
+    const chat = template.slice(template.indexOf('\n  ChatFunction:'));
+    expect(count(chat, 'ssm:')).toBe(0);
+    expect(chat).not.toContain('APP_URL');
+  });
+});

@@ -12,6 +12,7 @@ import { aiClassify, aiGuardrail, aiInsights, aiScheduled, aiTest } from './rout
 import { connectComplete, connectStart, connectStatus } from './routes/connect';
 import { gitlabAddProject, gitlabConnect, gitlabProjectsSync, gitlabStatus } from './routes/gitlab';
 import { addPublicRepo, listInstallationIds, removePublicRepo, reposSync, syncInstallationRepos } from './routes/repos';
+import { slackConnect, slackDisconnect, slackStatus, slackTest } from './routes/slack';
 import { reparseThreads } from './routes/reparse';
 import { syncBackfill, syncReconcile } from './routes/sync';
 import { handleWebhook } from './routes/webhook';
@@ -146,9 +147,9 @@ async function route(event: FunctionUrlEvent, deps: Deps, deadline: number): Pro
     return handleWebhook(buildCtx(deps, secrets, await deps.service()), headers['x-github-event'], headers['x-github-delivery'], raw);
   }
 
-  const known = ['/connect/start', '/connect/complete', '/connect/status', '/repos/sync', '/repos/public', '/repos/public/remove', '/sync/backfill', '/ai/test', '/ai/classify', '/ai/insights', '/ai/guardrail', '/gitlab/status', '/gitlab/connect', '/gitlab/projects', '/gitlab/projects/sync'];
+  const known = ['/connect/start', '/connect/complete', '/connect/status', '/repos/sync', '/repos/public', '/repos/public/remove', '/sync/backfill', '/ai/test', '/ai/classify', '/ai/insights', '/ai/guardrail', '/gitlab/status', '/gitlab/connect', '/gitlab/projects', '/gitlab/projects/sync', '/slack/status', '/slack/connect', '/slack/test', '/slack/disconnect'];
   if (!known.includes(path)) return reply(404, { error: 'not_found' });
-  const expected = path === '/connect/status' || path === '/ai/guardrail' || path === '/gitlab/status' ? 'GET' : 'POST';
+  const expected = path === '/connect/status' || path === '/ai/guardrail' || path === '/gitlab/status' || path === '/slack/status' ? 'GET' : 'POST';
   if (method !== expected) return reply(405, { error: 'method_not_allowed' });
 
   const token = bearerToken(headers['authorization']);
@@ -174,6 +175,16 @@ async function route(event: FunctionUrlEvent, deps: Deps, deadline: number): Pro
       return gitlabStatus(ctx);
     case '/gitlab/projects/sync':
       return gitlabProjectsSync(ctx);
+    case '/slack/status':
+      return slackStatus(ctx);
+    case '/slack/test':
+      return slackTest(ctx);
+    case '/slack/disconnect':
+      return slackDisconnect(ctx);
+    case '/slack/connect': {
+      const input = parseBody(raw);
+      return input ? slackConnect(ctx, input) : reply(400, { error: 'invalid_request' });
+    }
     case '/gitlab/connect':
     case '/gitlab/projects': {
       const input = parseBody(raw);

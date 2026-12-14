@@ -26,7 +26,7 @@ Parameters:
   SsmPrefix:
     Type: String
     Default: /aikido-pr-insights/production/github
-    Description: SSM path holding the SecureString parameters app-id, private-key and webhook-secret.
+    Description: SSM path holding the SecureString parameters app-id, private-key, webhook-secret, gitlab-token and slack-webhook (the last two are written by the Admin screen).
 
   AnalysisScheduleExpression:
     Type: String
@@ -63,6 +63,7 @@ Parameters:
     Default: 200
     Description: Invocations of ChatFunction in 5 minutes that raise the spike alarm.
 Conditions:
+  HasCustomOrigin: !Not [!Equals [!Ref CustomOrigin, '']]
   HasLocalOrigin: !Not [!Equals [!Ref LocalOrigin, '']]
   HasSyncReservedConcurrency: !Not [!Equals [!Ref SyncReservedConcurrency, '']]
   HasChatReservedConcurrency: !Not [!Equals [!Ref ChatReservedConcurrency, '']]
@@ -205,6 +206,8 @@ Resources:
           AMPLIFY_BACKEND_PUBLISHABLE_KEY: !Ref PublishableKey
           GITHUB_APP_SLUG: !Ref GithubAppSlug
           SSM_PREFIX: !Ref SsmPrefix
+          # Base of the links in Slack messages: the custom domain when set, else the Amplify origin.
+          APP_URL: !If [HasCustomOrigin, !Ref CustomOrigin, !Ref AppOrigin]
           GUARDRAIL_ID: !GetAtt FindingTrailGuardrail.GuardrailId
           GUARDRAIL_VERSION: !GetAtt FindingTrailGuardrailVersion.Version
       Policies:
@@ -220,10 +223,17 @@ Resources:
                 - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${SsmPrefix}/private-key
                 - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${SsmPrefix}/webhook-secret
                 - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${SsmPrefix}/gitlab-token
+                - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${SsmPrefix}/slack-webhook
             # The admin's GitLab connect stores the read-only GitLab token here (SecureString, default aws/ssm key).
+            # The admin's Slack connect stores the incoming webhook URL here (SecureString, default aws/ssm key); disconnect deletes it.
             - Effect: Allow
               Action: ssm:PutParameter
-              Resource: !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${SsmPrefix}/gitlab-token
+              Resource:
+                - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${SsmPrefix}/gitlab-token
+                - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${SsmPrefix}/slack-webhook
+            - Effect: Allow
+              Action: ssm:DeleteParameter
+              Resource: !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${SsmPrefix}/slack-webhook
             - Effect: Allow
               Action: bedrock:InvokeModel
               Resource:
