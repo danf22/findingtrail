@@ -6,8 +6,17 @@ Complexity and size numbers for FindingTrail, measured on 2026-12-14. Part of th
 
 | Tool | Version | Scope |
 | --- | --- | --- |
-| CLOC | 2.12 | Whole repo, excluding `node_modules`, `dist`, `.git`, `.agents` and screenshots |
+| CLOC | 2.12 | Whole working tree, excluding `node_modules`, `dist`, `.git`, `.agents` and `screenshots` |
 | Lizard | 1.26.1 | `src/`, `packages/` and `functions/`, TypeScript and TSX, test files (`*.test.ts`, `*.test.tsx`) excluded |
+
+All numbers on this page come from one fresh run on 2026-12-14, on the working tree after the resolver-kind fix. The commands:
+
+```
+cloc --exclude-dir=node_modules,dist,.git,.agents,screenshots .
+lizard -l typescript -l tsx -C 15 -L 100 -x "*.test.ts" -x "*.test.tsx" src packages functions
+```
+
+Lizard was installed with pip in a temporary virtual environment outside the repo, and CLOC with Homebrew. Neither is a dependency of the project.
 
 Lizard ran with thresholds `-C 15 -L 100`: a function is flagged when its cyclomatic complexity (CCN) is above 15 or its length is above 100 lines. "Length" is the full line span of the function, not the count of code lines (NLOC).
 
@@ -15,25 +24,25 @@ Lizard ran with thresholds `-C 15 -L 100`: a function is flagged when its cyclom
 
 | Language | Files | Blank | Comment | Code |
 | --- | --- | --- | --- | --- |
-| JavaScript | 1 | 619 | 4,471 | 43,600 |
-| TypeScript | 238 | 953 | 1,256 | 26,913 |
+| JavaScript | 1 | 619 | 4,471 | 43,604 |
+| TypeScript | 240 | 959 | 1,262 | 26,970 |
 | JSON | 16 | 0 | 0 | 6,815 |
 | SQL | 25 | 95 | 160 | 1,823 |
 | CSS | 10 | 67 | 97 | 1,399 |
-| Markdown | 8 | 151 | 0 | 884 |
-| YAML | 1 | 6 | 22 | 483 |
+| Markdown | 11 | 243 | 0 | 1,309 |
+| YAML | 3 | 9 | 23 | 504 |
 | HTML | 1 | 0 | 0 | 25 |
 | SVG | 1 | 0 | 2 | 25 |
-| **Total** | **301** | **1,891** | **6,008** | **81,967** |
+| **Total** | **308** | **1,992** | **6,015** | **82,474** |
 
-The single JavaScript file is `functions/github-sync/dist-chat/index.mjs`, a bundled build output of the chat Lambda that is committed to the repo. It accounts for 43,600 of the 81,967 code lines. Hand-written code is mostly the 26,913 TypeScript lines (tests included).
+The single JavaScript file is `functions/github-sync/dist-chat/index.mjs`, a bundled build output of the chat Lambda. It is git-ignored and built by `npm run build:function`, but CLOC reads the working tree, so it is counted: 43,604 of the 82,474 code lines. Hand-written code is mostly the 26,970 TypeScript lines (tests included).
 
 ## Lizard
 
 | Metric | Value |
 | --- | --- |
-| Source NLOC (tests excluded) | 16,958 |
-| Functions | 2,170 |
+| Source NLOC (tests excluded) | 16,964 |
+| Functions | 2,171 |
 | Average NLOC per function | 6.7 |
 | Average CCN | 2.9 |
 | Functions flagged (CCN above 15 or length above 100) | 68 |
@@ -42,7 +51,7 @@ The single JavaScript file is `functions/github-sync/dist-chat/index.mjs`, a bun
 
 Two of the 68 flagged entries are test-support helpers that are not `*.test.*` files: `row` in `packages/domain/src/ai/testRows.ts` and `fakeDb` in `functions/github-sync/src/testing/fakeDb.ts`.
 
-A note on consistency: an earlier run of Lizard in this assessment printed a summary of 10,386 NLOC, 1,141 functions and 35 warnings. That summary covered a narrower input than the three directories above. The numbers in this document come from a second run over `src/`, `packages/` and `functions/` with TypeScript and TSX together. Its 68 flagged functions match the per-function list in the raw output (`lizard-warn.txt`).
+A note on consistency: an earlier draft of this page quoted an average CCN of 3.3 with 1,141 functions. Those figures come from running Lizard with `-l typescript` alone, which skips `.tsx` files (React components). Adding `-l tsx`, as in the command above, gives the numbers in this table. Every figure on this page, in the [assessment](assessment.md) and in the README comes from the single run above.
 
 ### Functions with CCN above 15
 
@@ -150,7 +159,7 @@ The highest complexity is in the backend request routing and sync code, plus two
 
 ## Does this need refactoring?
 
-Not urgently, with some exceptions. The average CCN is 2.9 and the average function is under 7 lines of code, so most of the code is small. The 68 flagged functions are 3% of the 2,170 measured.
+Not urgently, with some exceptions. The average CCN is 2.9 and the average function is under 7 lines of code, so most of the code is small. The 68 flagged functions are 3% of the 2,171 measured.
 
 Many long functions are React components or factories that build one large object (`createAdminApi`, `createAuthApi`, `fakeBackendClient`, `Landing`). Their length overstates the risk. The high-CCN functions are different: `route`, `reparseThreads`, `syncRepo`, the chat handler and `runClassify` hold branching business and security logic (authorization, retries, sync state), and they are harder to test and review than their size suggests. If any refactoring is done, those are the candidates, along with `ChatPanel`, which mixes streaming, state and rendering in 455 lines.
 

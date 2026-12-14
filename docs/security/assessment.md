@@ -12,7 +12,7 @@ This page lists what was scanned, what each tool found, how each finding was tri
 | Semgrep | 1.189.0 | Static analysis of `src/`, `packages/` and `functions/` with the registry packs `p/typescript`, `p/security-audit`, `p/secrets` and `p/owasp-top-ten` (156 rules, 242 files, metrics off). `--config auto` refuses to run with metrics off, so explicit packs were used. |
 | npm audit | npm 11.2.0 (Node v23.6.1) | Production dependencies (`--omit=dev`) and the full tree. |
 | CLOC | 2.12 | Lines of code by language. See [code metrics](code-metrics.md). |
-| Lizard | 1.26.1 | Cyclomatic complexity and function length. See [code metrics](code-metrics.md). |
+| Lizard | 1.26.1 | Cyclomatic complexity and function length. Fresh run on 2026-12-14: 2,171 functions, average CCN 2.9, 68 flagged. Commands and details in [code metrics](code-metrics.md). |
 | Manual review | n/a | OWASP API Security Top 10 (2023) review of commit `e0083f3`, read-only and static. See [OWASP API review](owasp-api-review.md). |
 
 Semgrep and Lizard were installed with pip in a temporary virtual environment outside the repo. Nothing was added to the project's dependencies. Raw tool output was kept outside the repo and is not committed.
@@ -21,12 +21,12 @@ Semgrep and Lizard were installed with pip in a temporary virtual environment ou
 
 | Tool | Critical | High | Medium | Low | Notes |
 | --- | --- | --- | --- | --- | --- |
-| Trivy vulnerabilities | 2 | 0 | 3 | 0 | All in `package-lock.json`, from vitest and its dependencies |
+| Trivy vulnerabilities | 2 | 0 | 3 | 0 | 5 findings (2 Critical, 3 Medium) in `package-lock.json`, from vitest and its dependencies. Trivy counts one entry per CVE and package |
 | Trivy secrets | 0 | 0 | 0 | 0 | No secrets found |
 | Trivy misconfigurations | 0 | 0 | 0 | 2 | The same check (AWS-0125) reported on two functions in `functions/template.yaml` |
 | Semgrep (ERROR / WARNING) | n/a | n/a | n/a | n/a | 3 ERROR and 1 WARNING, all in test files. Semgrep reports ERROR/WARNING, not the Critical-to-Low scale |
-| npm audit, `--omit=dev` | 2 | 0 | 1 | 0 | 3 advisories, same vitest chain |
-| npm audit, full tree | 2 | 0 | 1 | 0 | Same 3 advisories |
+| npm audit, `--omit=dev` | 2 | 0 | 1 | 0 | 3 advisories (2 Critical, 1 Medium) on the same vitest chain. npm audit counts one advisory per package, so its total is lower than Trivy's |
+| npm audit, full tree | 2 | 0 | 1 | 0 | Same 3 advisories (tinypool, vitest, @vitest/mocker) |
 | OWASP API manual review | 0 | 0 | 5 | 1 Low-Medium, 12 Low or Info | 18 findings (F1 to F18), see below |
 
 Counts for the manual review: F1 to F5 are Medium, F6 is Low-Medium, F7 to F15 and F17 are Low, F16 and F18 are Info.
