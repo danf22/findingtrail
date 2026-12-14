@@ -44,7 +44,7 @@ export default function App() {
             ) : route.name === 'metrics' ? (
               <Dashboard filters={route.filters} board={route.board} dash={route.dash} role={role} plain={route.plain} />
             ) : (
-              <Explorer filters={route.filters} />
+              <Explorer filters={route.filters} role={role} />
             )}
           </AppShell>
         )}

@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react';
-import type { ThreadFilters } from '@findingtrail/domain';
+import { repoHost, type ThreadFilters } from '@findingtrail/domain';
+import type { Role } from '../auth/authClient';
 import { useDataSource } from '../data/DataProvider';
 import { ExportButton } from './ExportButton';
 import { FilterBar, type FilterOptions } from './FilterBar';
-import { listHref, navigate } from './router';
+import { adminHref, listHref, navigate } from './router';
 import { KpiStrip } from './KpiStrip';
 import { CardsIcon, TableIcon } from './icons';
 import { ThreadList, type ViewMode } from './ThreadList';
@@ -18,7 +19,7 @@ function loadView(): ViewMode {
   }
 }
 const uniq = (xs: string[]) => [...new Set(xs)].sort();
-export function Explorer({ filters }: { filters: ThreadFilters }) {
+export function Explorer({ filters, role }: { filters: ThreadFilters; role?: Role }) {
   const source = useDataSource();
   const key = JSON.stringify(filters);
   const [view, setViewState] = useState<ViewMode>(loadView);
@@ -48,6 +49,8 @@ export function Explorer({ filters }: { filters: ThreadFilters }) {
       devs: uniq(rows.flatMap((r) => r.comments.filter((c) => c.role === 'dev').map((c) => c.author))),
     } satisfies FilterOptions;
   }, 'options');
+  // Known only once every thread has been listed; until then the generic empty message applies.
+  const noGitlabData = options.state.status === 'ready' && !options.state.data.repos.some((r) => repoHost(r) === 'gitlab');
   const list = useAsync(() => source.listThreadRows(filters, { page, pageSize: PAGE_SIZE }), `${key}|${page}`);
   const empty: FilterOptions = { repos: [], tools: [], types: [], prAuthors: [], devs: [] };
   const opts = useMemo(() => (options.state.status === 'ready' ? options.state.data : empty), [options.state]);
@@ -69,6 +72,8 @@ export function Explorer({ filters }: { filters: ThreadFilters }) {
         state={list.state}
         retry={list.retry}
         onClear={() => navigate(listHref({}), true)}
+        noGitlabData={noGitlabData}
+        onOpenAdmin={role === 'admin' ? () => navigate(adminHref()) : undefined}
         filters={filters}
         view={view}
         onPage={(p) => setPageState({ key, page: p })}

@@ -156,6 +156,8 @@ export function ThreadList({
   view,
   onPage,
   onClear,
+  noGitlabData = false,
+  onOpenAdmin,
 }: {
   state: AsyncState<Page<ThreadRow>>;
   retry: () => void;
@@ -163,10 +165,21 @@ export function ThreadList({
   view: ViewMode;
   onPage: (page: number) => void;
   onClear: () => void;
+  /** True when the dataset has no GitLab thread at all. */
+  noGitlabData?: boolean;
+  /** Set for admins: opens Admin, where a GitLab project is connected. */
+  onOpenAdmin?: () => void;
 }) {
   if (state.status === 'loading') return <Loading label="Loading threads…" rows={8} />;
   if (state.status === 'error') return <ErrorState message="Could not load threads." retry={retry} />;
   const { items, total, page, pageCount } = state.data;
+  if (total === 0 && noGitlabData && filters.host === 'gitlab') {
+    return onOpenAdmin ? (
+      <EmptyState message="No GitLab threads yet." hint="Connect a GitLab project in Admin to see them here." action={{ label: 'Open Admin', onClick: onOpenAdmin }} />
+    ) : (
+      <EmptyState message="No GitLab threads yet." hint="Ask an admin to connect a GitLab project to see them here." />
+    );
+  }
   if (total === 0) {
     return <EmptyState message="No threads match the filters." hint="Try removing a filter or searching for something else." action={{ label: 'Clear filters', onClick: onClear }} />;
   }

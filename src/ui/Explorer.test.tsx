@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
-import { screen, waitFor, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { applyFilters, repoHost, type ThreadRow } from '@findingtrail/domain';
+import { DataProvider } from '../data/DataProvider';
 import { createDemoSource } from '../data/demoSource';
+import { Explorer } from './Explorer';
 import { demoRows, renderApp, setupUi, sourceFromRows } from './testUtils';
 setupUi();
 const bodyRows = (n = 1) => within(screen.getAllByRole('table')[0]).getAllByRole('row').slice(n);
@@ -47,6 +49,26 @@ describe('Explorer', () => {
     expect(await screen.findByText(`${gitlab} threads`)).toBeInTheDocument();
     await userEvent.click(quick('Source', 'GitHub'));
     expect(await screen.findByText(`${demoRows.length - gitlab} threads`)).toBeInTheDocument();
+  });
+  const githubOnly = demoRows.filter((r) => repoHost(r.thread.repo) === 'github');
+  it('explains an empty GitLab filter when the dataset has no GitLab threads', async () => {
+    renderApp(sourceFromRows(githubOnly), '#/?host=gitlab');
+    expect(await screen.findByText('No GitLab threads yet.')).toBeInTheDocument();
+    expect(screen.getByText('Ask an admin to connect a GitLab project to see them here.')).toBeInTheDocument();
+    expect(screen.queryByText('No threads match the filters.')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Open Admin' })).not.toBeInTheDocument();
+  });
+  it('offers an Open Admin button to admins when the dataset has no GitLab threads', async () => {
+    render(<DataProvider source={sourceFromRows(githubOnly)}><Explorer filters={{ host: 'gitlab' }} role="admin" /></DataProvider>);
+    expect(await screen.findByText('No GitLab threads yet.')).toBeInTheDocument();
+    expect(screen.getByText('Connect a GitLab project in Admin to see them here.')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Open Admin' }));
+    expect(window.location.hash).toBe('#/admin');
+  });
+  it('keeps the generic empty message when GitLab threads exist but the filters match nothing', async () => {
+    renderApp(sourceFromRows(demoRows), '#/?host=gitlab&text=zzznonexistent');
+    expect(await screen.findByText('No threads match the filters.')).toBeInTheDocument();
+    expect(screen.queryByText('No GitLab threads yet.')).not.toBeInTheDocument();
   });
   it('filters by free text with debounce', async () => {
     renderApp(createDemoSource());
