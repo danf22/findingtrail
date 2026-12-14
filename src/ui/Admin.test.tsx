@@ -61,6 +61,12 @@ function fakeAdmin(repos: RepoSetting[], over: Partial<AdminApi> = {}) {
     connectGitlab: vi.fn(async (host: string) => ({ host: host || 'https://gitlab.com', account: 'reader' })),
     syncGitlabProjects: vi.fn(async () => ({ accessible: 3, added: 2, lost: 0 })),
     addGitlabProject: vi.fn(async (p: string) => `gitlab.com/${p}`),
+    getSlackStatus: vi.fn(async () => ({ available: true, connected: false, last4: null, connectedAt: null })),
+    connectSlack: vi.fn(async () => ({ available: true, connected: true, last4: 'wxyz', connectedAt: '2026-01-22T00:00:00Z' })),
+    testSlack: vi.fn(async () => {}),
+    disconnectSlack: vi.fn(async () => {}),
+    getSlackSettings: vi.fn(async () => ({ enabled: false, newFinding: true, minSeverity: 'high' as const, mergedOpen: true, noReply: true, noReplyHours: 48 })),
+    setSlackSettings: vi.fn(async () => {}),
     ...over,
   };
   return api;
@@ -263,6 +269,12 @@ describe('Admin sync and settings', () => {
     expect(within(card).getByLabelText('Replace the access token')).toHaveValue('');
     await userEvent.click(within(card).getByRole('button', { name: 'Load GitLab projects' }));
     expect(await within(card).findByText(/3 accessible, 2 new/)).toBeInTheDocument();
+  });
+  it('renders the Slack notifications panel in Advanced options', async () => {
+    renderAdmin(fakeAdmin([]));
+    const card = await screen.findByRole('region', { name: 'Slack notifications' });
+    expect(card.closest('details.admin-advanced')).not.toBeNull();
+    expect(await within(card).findByLabelText('Slack webhook URL')).toBeInTheDocument();
   });
   it('shows GitLab projects with a GitLab label and lets the admin remove them', async () => {
     renderAdmin(fakeAdmin([repo({ fullName: 'gitlab.com/acme/api', source: 'gitlab', included: true })]));

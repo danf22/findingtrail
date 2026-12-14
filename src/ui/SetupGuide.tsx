@@ -61,7 +61,7 @@ export function setupSteps({ status, repos, runs, unclassified = 0, gitlab = nul
       detail:
         status.connected || gitlab
           ? `Connected to ${[...(status.connected ? [accounts.length ? accounts.join(', ') : 'GitHub'] : []), ...(gitlab ? [`GitLab (${gitlab})`] : [])].join(' and ')}.`
-          : 'Install the read-only FindingTrail GitHub App on your account or organization. It reads pull request comments only. For GitLab, add a read-only token under Advanced options.',
+          : 'Install the read-only FindingTrail GitHub App on your account or organization. It reads pull request comments only. For GitLab, add a read-only token under Advanced options. Slack notifications for new findings are optional and also live there.',
     },
     {
       id: 'repos',

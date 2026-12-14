@@ -50,6 +50,23 @@ export interface GitlabStatus {
   host: string | null;
   account: string | null;
 }
+export interface SlackStatus {
+  /** false when the deployment has no sync endpoint (or the demo): the webhook cannot be stored. */
+  available: boolean;
+  /** true when a valid webhook is stored. The URL itself is never returned. */
+  connected: boolean;
+  /** Last 4 characters of the webhook token, to tell two webhooks apart. */
+  last4: string | null;
+  connectedAt: string | null;
+}
+export interface SlackSettings {
+  enabled: boolean;
+  newFinding: boolean;
+  minSeverity: 'critical' | 'high';
+  mergedOpen: boolean;
+  noReply: boolean;
+  noReplyHours: number;
+}
 export interface GithubInstallationInfo {
   installationId: number;
   account: string | null;
@@ -219,6 +236,15 @@ export interface AdminApi {
   syncGitlabProjects(): Promise<{ accessible: number; added: number; lost: number }>;
   /** Adds one project by path or URL, included; resolves with its repo name. */
   addGitlabProject(project: string): Promise<string>;
+  getSlackStatus(): Promise<SlackStatus>;
+  /** Validates and stores the Slack incoming webhook URL. The URL is never read back. */
+  connectSlack(url: string): Promise<SlackStatus>;
+  /** Sends one fixed test message to the stored webhook. */
+  testSlack(): Promise<void>;
+  /** Deletes the stored webhook and switches notifications off. */
+  disconnectSlack(): Promise<void>;
+  getSlackSettings(): Promise<SlackSettings>;
+  setSlackSettings(settings: SlackSettings): Promise<void>;
 }
 /** Single contract used by the UI and the tests; implemented by demoSource and postgrestSource. */
 export interface DataSource {

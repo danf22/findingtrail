@@ -22,7 +22,7 @@ import { createChatApi } from './chatClient';
 import { createDashboardsApi } from './dashboardsClient';
 import { createDataSource } from './createDataSource';
 import { isExpiredSessionError, notifySessionExpired } from './sessionExpired';
-import type { AdminApi, AiSettings, DataSource, GuardrailInfo, RepoSetting, SyncRunInfo } from './types';
+import type { AdminApi, AiSettings, DataSource, GuardrailInfo, RepoSetting, SlackStatus, SyncRunInfo } from './types';
 type Rec = Record<string, unknown>;
 interface Result<T> {
   data: T | null;
@@ -123,6 +123,14 @@ const GITLAB_MESSAGES: Record<number, string> = {
   502: 'Could not reach that GitLab instance. Check the address.',
   503: 'GitLab is not set up for this deployment.',
 };
+/** Fixed messages for the Slack routes: the body of a failed call is never shown. */
+const SLACK_MESSAGES: Record<number, string> = {
+  400: 'That is not a Slack incoming webhook URL. It looks like https://hooks.slack.com' + '/services/T…/B…/…',
+  412: 'Connect a Slack webhook first.',
+  502: 'Slack did not accept the message. Check that the webhook is still active.',
+  503: 'Slack notifications are not set up for this deployment.',
+};
+const slackStatus = (r: Rec): SlackStatus => ({ available: true, connected: r.configured === true, last4: strOrNull(r.last4), connectedAt: strOrNull(r.connectedAt) });
 export function mapRepoSetting(r: Rec): RepoSetting {
   return {
     fullName: str(r.full_name),
@@ -247,6 +255,47 @@ function createAdminApi(client: BackendClientLike, sync: SyncEndpoint): AdminApi
       const r = await call<Rec>('POST', '/gitlab/projects', { project }, { ...GITLAB_MESSAGES, 400: 'Enter a project path (group/project) or a project URL on the connected GitLab host.', 404: 'That project was not found, or the token cannot read it.', 409: 'A repository with that name is already listed.' });
       return str(r.fullName);
     },
+    async getSlackStatus() {
+      if (!sync.url) return { available: false, connected: false, last4: null, connectedAt: null };
+      return slackStatus(await call<Rec>('GET', '/slack/status'));
+    },
+    async connectSlack(url) {
+      return slackStatus(await call<Rec>('POST', '/slack/connect', { url }, SLACK_MESSAGES));
+    },
+    async testSlack() {
+      await call<Rec>('POST', '/slack/test', {}, SLACK_MESSAGES);
+    },
+    async disconnectSlack() {
+      await call<Rec>('POST', '/slack/disconnect', {}, SLACK_MESSAGES);
+    },
+    async getSlackSettings() {
+      const c = await config();
+      const hours = Number(c.slack_no_reply_hours);
+      return {
+        enabled: c.slack_enabled === true,
+        newFinding: c.slack_rule_new_finding !== false,
+        minSeverity: c.slack_min_severity === 'critical' ? 'critical' : 'high',
+        mergedOpen: c.slack_rule_merged_open !== false,
+        noReply: c.slack_rule_no_reply !== false,
+        noReplyHours: Number.isFinite(hours) && hours >= 1 && hours <= 720 ? Math.round(hours) : 48,
+      };
+    },
+    // Only the six columns granted to signed-in users; the connection timestamps are written by the sync function.
+    setSlackSettings: (v) =>
+      updateRow(
+        client,
+        'app_config',
+        {
+          slack_enabled: v.enabled,
+          slack_rule_new_finding: v.newFinding,
+          slack_min_severity: v.minSeverity === 'critical' ? 'critical' : 'high',
+          slack_rule_merged_open: v.mergedOpen,
+          slack_rule_no_reply: v.noReply,
+          slack_no_reply_hours: Math.min(720, Math.max(1, Math.round(v.noReplyHours))),
+        },
+        'id',
+        'singleton',
+      ),
     async getGithubStatus() {
       if (!sync.url) return { configured: false, connected: false, installations: [] };
       const r = await call<{ connected?: boolean; installations?: Rec[] }>('GET', '/connect/status');

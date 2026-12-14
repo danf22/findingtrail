@@ -277,6 +277,25 @@ function createDemoAdmin(repos: RepoSetting[], ai: DemoAi, chat: DemoChatState, 
     async addGitlabProject() {
       throw new Error('GitLab is not available in demo mode.');
     },
+    // The demo has no sync endpoint and no database row, so Slack is not available in it.
+    async getSlackStatus() {
+      return { available: false, connected: false, last4: null, connectedAt: null };
+    },
+    async connectSlack() {
+      throw new Error('Slack notifications are not available in demo mode.');
+    },
+    async testSlack() {
+      throw new Error('Slack notifications are not available in demo mode.');
+    },
+    async disconnectSlack() {
+      throw new Error('Slack notifications are not available in demo mode.');
+    },
+    async getSlackSettings() {
+      return { enabled: false, newFinding: true, minSeverity: 'high' as const, mergedOpen: true, noReply: true, noReplyHours: 48 };
+    },
+    async setSlackSettings() {
+      throw new Error('Slack notifications are not available in demo mode.');
+    },
     async setCostSettings(next) {
       cost.value = { ...next };
     },
