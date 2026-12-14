@@ -1,3 +1,4 @@
+import { toResolverKind } from '../authors';
 import type { RowComment, RowPullRequest, RowThread } from '../query/types';
 import { REPLY_LABELS, type ReplyClassification, type ReplyLabel } from '../ai/types';
 
@@ -20,7 +21,7 @@ export function mapThread(r: Rec): RowThread {
     severity: str(r.severity, 'unknown') as RowThread['severity'],
     resolved: r.resolved === true,
     resolvedBy: strOrNull(r.resolved_by),
-    resolvedByKind: (strOrNull(r.resolved_by_kind) as RowThread['resolvedByKind']) ?? null,
+    resolvedByKind: toResolverKind(strOrNull(r.resolved_by_kind)),
     outdated: r.outdated === true,
     firstDevReplyAt: strOrNull(r.first_dev_reply_at),
     resolvedAt: strOrNull(r.resolved_at),

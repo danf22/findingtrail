@@ -132,7 +132,7 @@ describe('webhook events', () => {
     const base = { repository: { full_name: 'acme/a' }, pull_request: pull(7, 'merged'), thread: { comments: [{ id: 101 }] } };
     await hook(s.handler, 'pull_request_review_comment', { ...base, action: 'created', comment: comment(101) });
     await hook(s.handler, 'pull_request_review_thread', { ...base, action: 'resolved', sender: { login: 'dev-one' } });
-    expect(s.backend.rows('threads')[0]).toMatchObject({ resolved: true, resolved_state: 'resolved', resolved_by: 'dev-one', resolved_by_kind: 'dev' });
+    expect(s.backend.rows('threads')[0]).toMatchObject({ resolved: true, resolved_state: 'resolved', resolved_by: 'dev-one', resolved_by_kind: 'person' });
     expect(s.backend.rows('pull_requests')[0]).toMatchObject({ state: 'merged', merged_with_open_finding: false });
     await hook(s.handler, 'pull_request_review_thread', { ...base, action: 'unresolved', sender: { login: 'dev-one' } });
     expect(s.backend.rows('threads')[0]).toMatchObject({ resolved: false, resolved_state: 'open', resolved_by: null });

@@ -1,4 +1,4 @@
-import { classifyAuthor, type ToolConfig } from '@findingtrail/domain';
+import { classifyAuthor, toResolverKind, type ToolConfig } from '@findingtrail/domain';
 import type { Ctx } from '../context';
 import type { SyncEnv } from './config';
 import { ok, upsertBatches } from './db';
@@ -48,7 +48,8 @@ export async function applyResolution(
   s: ThreadState,
   tools: ToolConfig[],
 ): Promise<boolean> {
-  const kind = s.resolvedBy ? classifyAuthor(s.resolvedBy, 'User', tools) : null;
+  // Stored as 'aikido' (any bot) or 'person': the only values the app reads. A legacy 'dev' differs, so it is corrected.
+  const kind = s.resolvedBy ? toResolverKind(classifyAuthor(s.resolvedBy, 'User', tools)) : null;
   const want = {
     resolved: s.resolved,
     resolved_state: s.resolved ? 'resolved' : 'open',

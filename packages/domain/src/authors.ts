@@ -17,3 +17,15 @@ export function classifyAuthor(
   if (type === 'Bot' || login.toLowerCase().endsWith('[bot]')) return 'other_bot';
   return 'dev';
 }
+
+/** The two values the app reads for who resolved a thread. 'aikido' is the generic "bot" value, as for scanner tools. */
+export type ResolverKind = 'aikido' | 'person';
+
+/**
+ * Normalises a stored or classified author kind to a resolver kind.
+ * Any bot (scanner tool or other bot) is 'aikido'; a human, including the legacy stored value 'dev', is 'person'.
+ */
+export function toResolverKind(kind: string | null | undefined): ResolverKind | null {
+  if (!kind) return null;
+  return kind === 'aikido' || kind === 'other_bot' ? 'aikido' : 'person';
+}

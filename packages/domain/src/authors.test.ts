@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { classifyAuthor } from './authors';
+import { classifyAuthor, toResolverKind } from './authors';
 import { DEFAULT_TOOLS } from './tools';
 
 describe('classifyAuthor', () => {
@@ -39,5 +39,15 @@ describe('classifyAuthor', () => {
     expect(classifyAuthor('codecov[bot]', 'Bot')).toBe('other_bot');
     expect(classifyAuthor('snyk-io[bot]', 'Bot', 'aikido')).toBe('other_bot');
     expect(classifyAuthor('dev-snyk', 'User')).toBe('dev');
+  });
+});
+
+describe('toResolverKind', () => {
+  it('maps bots to aikido and humans, including legacy dev, to person', () => {
+    expect(toResolverKind('aikido')).toBe('aikido');
+    expect(toResolverKind('other_bot')).toBe('aikido');
+    expect(toResolverKind('person')).toBe('person');
+    expect(toResolverKind('dev')).toBe('person');
+    expect(toResolverKind(null)).toBeNull();
   });
 });

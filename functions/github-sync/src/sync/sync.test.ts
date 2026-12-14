@@ -102,7 +102,7 @@ describe('backfill', () => {
     const s = setup();
     await run(s);
     const t = (id: string) => s.db.rows('threads').find((x) => x.id === id)!;
-    expect(t('acme/a#7:inline:101')).toMatchObject({ resolved: true, resolved_state: 'resolved', resolved_by: 'dev-one', resolved_by_kind: 'dev' });
+    expect(t('acme/a#7:inline:101')).toMatchObject({ resolved: true, resolved_state: 'resolved', resolved_by: 'dev-one', resolved_by_kind: 'person' });
     expect(t('acme/a#7:inline:104')).toMatchObject({ resolved: false, resolved_state: 'open' });
     expect(t('acme/a#8:inline:103')).toMatchObject({ resolved: true, resolved_by_kind: 'aikido', outdated: true });
     const gql = s.gh.calls.filter((c) => c.url.endsWith('/graphql') && JSON.parse(c.body!).variables.number === 7);
