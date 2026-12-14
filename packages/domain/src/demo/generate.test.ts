@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createHash } from 'node:crypto';
 import { generateDemoDataset } from './generate';
+import { repoHost } from '../query/types';
 
 describe('generateDemoDataset', () => {
   const ds = generateDemoDataset();
@@ -11,10 +12,10 @@ describe('generateDemoDataset', () => {
   });
 
   it('produces the expected volume', () => {
-    expect(ds.repos).toHaveLength(4);
-    expect(ds.pullRequests).toHaveLength(48);
+    expect(ds.repos).toHaveLength(6);
+    expect(ds.pullRequests).toHaveLength(56);
     expect(ds.threads.length).toBeGreaterThanOrEqual(150);
-    expect(ds.threads.length).toBeLessThanOrEqual(250);
+    expect(ds.threads.length).toBeLessThanOrEqual(300);
     expect(ds.appConfig.demoMode).toBe(true);
   });
 
@@ -51,7 +52,7 @@ describe('generateDemoDataset', () => {
     expect(ds.appConfig.tools.map((t) => t.id)).toEqual(['aikido', 'snyk', 'wiz', 'sonarqube', 'dependabot', 'continuum']);
     expect(new Set(ds.threads.map((t) => t.id)).size).toBe(ds.threads.length);
     expect(new Set(ds.comments.map((c) => c.githubId)).size).toBe(ds.comments.length);
-    const other = ds.threads.filter((t) => t.tool !== 'aikido');
+    const other = ds.threads.filter((t) => t.tool !== 'aikido' && repoHost(t.repo) === 'github');
     expect(other.length).toBe(33);
     expect(other.filter((t) => t.kind === 'conversation').every((t) => !t.id.endsWith(':conversation') && t.id.includes(`:conversation:${t.tool}`))).toBe(true);
   });
@@ -72,8 +73,23 @@ describe('generateDemoDataset', () => {
     }
     expect(cont.some((t) => t.firstDevReplyAt)).toBe(true);
   });
-  it('keeps the Aikido portion identical to the original generation', () => {
-    const aikido = ds.threads.filter((t) => t.tool === 'aikido');
+  it('adds 19 synthetic GitLab threads in 2 projects, with bot logins the default tools match', () => {
+    const gl = ds.threads.filter((t) => repoHost(t.repo) === 'gitlab');
+    expect(gl).toHaveLength(19);
+    expect(new Set(gl.map((t) => t.repo))).toEqual(new Set(['gitlab.com/demo-group/payments-service', 'gitlab.com/demo-group/web-frontend']));
+    expect(ds.repos.map((r) => r.fullName)).toEqual(expect.arrayContaining([...new Set(gl.map((t) => t.repo))]));
+    expect(ds.appConfig.repos).toEqual(expect.arrayContaining([...new Set(gl.map((t) => t.repo))]));
+    expect(new Set(gl.map((t) => t.tool))).toEqual(new Set(['aikido', 'snyk', 'sonarqube']));
+    expect(new Set(gl.filter((t) => t.tool === 'aikido').map((t) => t.severity)).size).toBeGreaterThanOrEqual(3);
+    expect(gl.some((t) => t.resolved)).toBe(true);
+    expect(gl.some((t) => !t.resolved)).toBe(true);
+    expect(gl.some((t) => t.firstDevReplyAt)).toBe(true);
+    const gitlabPrs = ds.pullRequests.filter((p) => repoHost(p.repo) === 'gitlab');
+    expect(gitlabPrs).toHaveLength(8);
+    expect(gitlabPrs.every((p) => p.url.startsWith('https://gitlab.example/'))).toBe(true);
+  });
+  it('keeps the Aikido portion of the GitHub repositories identical to the original generation', () => {
+    const aikido = ds.threads.filter((t) => t.tool === 'aikido' && repoHost(t.repo) === 'github');
     expect(aikido).toHaveLength(198);
     expect(ds.comments.filter((c) => aikido.some((t) => t.id === c.threadId))).toHaveLength(428);
     const stripped = aikido.map(({ tool: _tool, ...rest }) => rest);

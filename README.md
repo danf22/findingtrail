@@ -221,7 +221,7 @@ npm install
 npm run dev
 ```
 
-With no `AMPLIFY_BACKEND_*` variables the app opens in demo mode: synthetic data in memory (4 repos, 48 PRs, about 230 threads), no sign-in, and a "Demo mode: synthetic data" banner. To force it when a backend is configured, set `VITE_DATA_MODE=demo`. `npm run build && npx vite preview` serves the production bundle locally. Demo mode does not exercise sign-in, MFA, the database or the export audit.
+With no `AMPLIFY_BACKEND_*` variables the app opens in demo mode: synthetic data in memory (6 repos including 2 synthetic GitLab projects, 56 PRs and merge requests, about 250 threads), no sign-in, and a "Demo mode: synthetic data" banner. To force it when a backend is configured, set `VITE_DATA_MODE=demo`. `npm run build && npx vite preview` serves the production bundle locally. Demo mode does not exercise sign-in, MFA, the database or the export audit.
 
 | Command | What it does |
 | --- | --- |

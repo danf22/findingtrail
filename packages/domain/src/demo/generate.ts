@@ -110,6 +110,12 @@ const REPO_NAMES = [
   'demo-org/infra-terraform',
   'demo-org/mobile-app',
 ];
+/** Synthetic GitLab projects: `host/group/project` is how the app tells GitLab from GitHub (see `repoHost`). */
+export const DEMO_GITLAB_REPOS = ['gitlab.com/demo-group/payments-service', 'gitlab.com/demo-group/web-frontend'];
+/** Plausible bot logins for GitLab project access tokens; they match the default tool patterns. */
+const DEMO_GITLAB_AIKIDO_LOGIN = 'aikido-security-bot';
+const DEMO_GITLAB_SNYK_LOGIN = 'snyk-bot';
+const DEMO_GITLAB_SONAR_LOGIN = 'sonarcloud';
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 
@@ -316,6 +322,8 @@ export function generateDemoDataset(options: DemoOptions = {}): DemoDataset {
 
   appendOtherToolThreads(seed + 1, nowMs, prs, threads, comments);
   appendContinuumPullRequests(seed + 2, nowMs, prs, threads, comments);
+  // Last on purpose: the earlier generators pick PRs and repos from `prs`, so GitLab data must not exist yet.
+  repos.push(...appendGitlabMergeRequests(seed + 3, nowMs, prs, threads, comments));
   for (const pr of prs) {
     pr.mergedWithOpenFinding =
       pr.mergedAt !== null &&
@@ -331,7 +339,7 @@ export function generateDemoDataset(options: DemoOptions = {}): DemoDataset {
       demoMode: true,
       botPattern: 'aikido',
       tools: DEMO_TOOLS,
-      repos: REPO_NAMES,
+      repos: [...REPO_NAMES, ...DEMO_GITLAB_REPOS],
       historyStart: iso(nowMs - 90 * DAY),
       reconcileHours: 24,
       retentionMonths: 24,
@@ -691,4 +699,194 @@ function appendContinuumPullRequests(
       });
     }
   }
+}
+
+const GITLAB_MR_TOPICS = ['Add retry to the webhook client', 'Upgrade runtime image', 'Tighten session handling', 'Extract pricing rules'];
+/** Planned outcome per synthetic merge request: 2 repos x 4 MRs. */
+const GITLAB_STATES: DemoPullRequest['state'][] = ['merged', 'open', 'merged', 'closed', 'open', 'merged', 'merged', 'open'];
+/**
+ * Adds synthetic GitLab merge requests and their threads in two `gitlab.com/demo-group/*` projects, with its own
+ * PRNG (`seed + 3`) and after every other generator, so no earlier data changes. Aikido and the other tools post
+ * as access-token bots without the `[bot]` suffix (`authorType: 'Bot'`, as the GitLab sync reports `author.bot`).
+ * Returns the two demo repositories.
+ */
+function appendGitlabMergeRequests(
+  seed: number,
+  nowMs: number,
+  prs: DemoPullRequest[],
+  threads: DemoThread[],
+  comments: DemoComment[],
+): DemoRepo[] {
+  const rng = createRng(seed);
+  const iso = (ms: number) => new Date(ms).toISOString();
+  const raw: GithubComment[] = [];
+  const meta = new Map<string, { resolved: boolean; kind: 'aikido' | 'person'; by: string; at: string }>();
+  const mrs: DemoPullRequest[] = [];
+  let id = 120_000;
+  GITLAB_STATES.forEach((state, i) => {
+    const repo = DEMO_GITLAB_REPOS[i % DEMO_GITLAB_REPOS.length]!;
+    const number = 1 + Math.floor(i / DEMO_GITLAB_REPOS.length);
+    const createdMs = nowMs - rng.int(3, 60) * DAY - rng.int(0, 23) * HOUR;
+    const endMs = Math.min(createdMs + rng.int(1, 8) * DAY, nowMs);
+    const url = `https://gitlab.example/${repo.split('/').slice(1).join('/')}/-/merge_requests/${number}`;
+    mrs.push({
+      repo,
+      number,
+      title: `${GITLAB_MR_TOPICS[i % GITLAB_MR_TOPICS.length]} !${number}`,
+      author: rng.pick(DEV_LOGINS),
+      state,
+      baseRef: 'main',
+      createdAt: iso(createdMs),
+      mergedAt: state === 'merged' ? iso(endMs) : null,
+      closedAt: state === 'open' ? null : iso(endMs),
+      url,
+      mergedWithOpenFinding: false,
+    });
+  });
+
+  // Aikido inline discussions: 1 or 2 per merge request.
+  for (const mr of mrs) {
+    const count = rng.int(1, 2);
+    for (let t = 0; t < count; t++) {
+      const type = rng.pick(TYPES);
+      const severity = rng.pick(SEVERITIES);
+      const tpl = rng.pick(TYPE_TEMPLATES[type]!);
+      const line = rng.int(1, 300);
+      const rootId = ++id;
+      const rootMs = Math.min(Date.parse(mr.createdAt) + rng.int(1, 6) * HOUR, nowMs);
+      raw.push({
+        id: rootId,
+        kind: 'inline',
+        repo: mr.repo,
+        prNumber: mr.number,
+        author: DEMO_GITLAB_AIKIDO_LOGIN,
+        authorType: 'Bot',
+        body: `**${SEVERITY_WORD[severity]}** | ${tpl.text}`,
+        createdAt: iso(rootMs),
+        updatedAt: iso(rootMs),
+        inReplyToId: null,
+        path: tpl.path,
+        line,
+        url: `${mr.url}#note_${rootId}`,
+      });
+      let lastMs = rootMs;
+      if (rng.chance(0.65)) {
+        lastMs = Math.min(rootMs + rng.int(1, 30) * HOUR, nowMs);
+        const replyId = ++id;
+        raw.push({
+          id: replyId,
+          kind: 'inline',
+          repo: mr.repo,
+          prNumber: mr.number,
+          author: mr.author,
+          authorType: 'User',
+          body: rng.pick(['Reviewed, I will fix it.', 'False positive in this case.', 'We will handle it in another MR.']),
+          createdAt: iso(lastMs),
+          updatedAt: iso(lastMs),
+          inReplyToId: rootId,
+          path: tpl.path,
+          line,
+          url: `${mr.url}#note_${replyId}`,
+        });
+      }
+      const byBot = rng.chance(0.35);
+      meta.set(`${mr.repo}#${mr.number}:inline:${rootId}`, {
+        resolved: rng.chance(mr.state === 'open' ? 0.3 : 0.6),
+        kind: byBot ? 'aikido' : 'person',
+        by: byBot ? DEMO_GITLAB_AIKIDO_LOGIN : mr.author,
+        at: iso(Math.min(lastMs + rng.int(1, 48) * HOUR, nowMs)),
+      });
+    }
+  }
+
+  // Summary comments of Snyk and SonarQube Cloud: one per (merge request, tool), sometimes with a reply.
+  const conversation = (login: string, indexes: number[], body: (n: number) => string) => {
+    indexes.forEach((mrIndex, n) => {
+      const mr = mrs[mrIndex]!;
+      const botId = ++id;
+      const botMs = Math.min(Date.parse(mr.createdAt) + rng.int(1, 6) * HOUR, nowMs);
+      raw.push({
+        id: botId,
+        kind: 'conversation',
+        repo: mr.repo,
+        prNumber: mr.number,
+        author: login,
+        authorType: 'Bot',
+        body: body(n),
+        createdAt: iso(botMs),
+        updatedAt: iso(botMs),
+        url: `${mr.url}#note_${botId}`,
+      });
+      if (rng.chance(0.5)) {
+        const devId = ++id;
+        const devMs = Math.min(botMs + rng.int(1, 30) * HOUR, nowMs);
+        raw.push({
+          id: devId,
+          kind: 'conversation',
+          repo: mr.repo,
+          prNumber: mr.number,
+          author: mr.author,
+          authorType: 'User',
+          body: rng.pick(['Looking into it.', 'Known issue, tracked separately.']),
+          createdAt: iso(devMs),
+          updatedAt: iso(devMs),
+          url: `${mr.url}#note_${devId}`,
+        });
+      }
+    });
+  };
+  conversation(DEMO_GITLAB_SNYK_LOGIN, [0, 2, 5, 7], (n) =>
+    n === 2 ? snykBody(true, 0, 0, 0) : snykBody(false, rng.int(0, 3), rng.int(0, 3), rng.int(1, 9)),
+  );
+  conversation(DEMO_GITLAB_SONAR_LOGIN, [1, 3, 6], (n) => (n === 2 ? sonarBody(true, []) : sonarBody(false, rng.pick(SONAR_FAILURES))));
+
+  const byId = new Map(DEMO_TOOLS.map((t) => [t.id, t]));
+  const built = [...buildInlineThreads(raw, DEMO_TOOLS), ...buildConversationThreads(raw, DEMO_TOOLS)];
+  for (const th of built) {
+    const tool = byId.get(th.tool)!;
+    const finding = parseToolComment(th.tool, th.comments[0]!.body, tool.rules, th.path);
+    const m = meta.get(th.id);
+    const resolved = th.kind === 'inline' && !!m?.resolved;
+    threads.push({
+      id: th.id,
+      repo: th.repo,
+      prNumber: th.prNumber,
+      kind: th.kind,
+      path: th.path,
+      line: th.line,
+      findingType: finding.type,
+      severity: finding.severity,
+      resolved,
+      resolvedBy: resolved ? m!.by : null,
+      resolvedByKind: resolved ? m!.kind : null,
+      outdated: false,
+      firstDevReplyAt: th.firstDevReplyAt,
+      resolvedAt: resolved ? m!.at : null,
+      createdAt: th.comments[0]!.createdAt,
+      tool: th.tool,
+    });
+    for (const c of th.comments) {
+      comments.push({
+        githubId: c.id,
+        threadId: th.id,
+        author: c.author,
+        role: c.role,
+        body: c.body,
+        createdAt: c.createdAt,
+        updatedAt: c.updatedAt ?? c.createdAt,
+        deleted: false,
+        url: c.url ?? '',
+      });
+    }
+  }
+  prs.push(...mrs);
+  return DEMO_GITLAB_REPOS.map((fullName) => ({
+    fullName,
+    archived: false,
+    included: true,
+    accessState: 'ok',
+    lastSyncOkAt: iso(nowMs - HOUR),
+    syncState: 'ok',
+    cursor: null,
+  }));
 }

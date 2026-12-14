@@ -2,7 +2,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { applyFilters, type ThreadRow } from '@findingtrail/domain';
+import { applyFilters, repoHost, type ThreadRow } from '@findingtrail/domain';
 import { createDemoSource } from '../data/demoSource';
 import { demoRows, renderApp, setupUi, sourceFromRows } from './testUtils';
 setupUi();
@@ -41,10 +41,12 @@ describe('Explorer', () => {
     await userEvent.click(quick('Source', 'GitLab'));
     expect(window.location.hash).toContain('host=gitlab');
     expect(screen.getByText('Source: GitLab')).toBeInTheDocument();
-    // The demo data is all on GitHub.
-    expect(await screen.findByText('No threads match the filters.')).toBeInTheDocument();
+    // The demo includes synthetic GitLab merge requests.
+    const gitlab = demoRows.filter((r) => repoHost(r.thread.repo) === 'gitlab').length;
+    expect(gitlab).toBeGreaterThan(0);
+    expect(await screen.findByText(`${gitlab} threads`)).toBeInTheDocument();
     await userEvent.click(quick('Source', 'GitHub'));
-    expect(await screen.findByText(`${demoRows.length} threads`)).toBeInTheDocument();
+    expect(await screen.findByText(`${demoRows.length - gitlab} threads`)).toBeInTheDocument();
   });
   it('filters by free text with debounce', async () => {
     renderApp(createDemoSource());
