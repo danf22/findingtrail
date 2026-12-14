@@ -6,13 +6,13 @@ FindingTrail tracks every security finding that scanners post on pull and merge 
 ## Supported tools
 | Tool | Status | What is parsed | Verified against |
 | --- | --- | --- | --- |
-| Aikido | Verified | Inline findings (type, severity) and conversation comments | The original target of the app |
-| Wiz Code | Verified | Inline findings and the summary comment; bot logins are per tenant, so set the login pattern in Admin | wiz-demo/sorcery-solutions-frontend, m0n7i-Labs/insecure-java-app, mrichardson-wiz/juice-shop, Andrew-Klaas/juice-shop, sunnyg-ux/Vulnerabilities, aluiziod/juice-shop-test-sast, maheshwarigithub/testmahijuiceshop |
-| Snyk | Verified | Summary comment with counts per engine; Merge Risk reviews are stored as upgrade risk, outside the finding metrics | kt-npm-modules/svelte-adapter-azure-swa, Astainba/juice-shop, AfikApprisk/juiceshop15.3.0, didik-snyk/juice-shop-16, GoogleChrome/lighthouse, snyk-playground/juice-shop, elise-jones-snyk/juice-shop, didik-snyk/nodejs-goof, SherfeyInv/nx, stack-spot/citron-navigator |
-| SonarQube Cloud | Verified | Quality Gate summary only: type and severity from the failed conditions | timothe/demo-java-security, ansible/ansible-ui, thkruz/keeptrack.space, plus private repositories |
-| Dependabot | Verified | The bumps listed in the PR description, matched against the GitHub Advisory Database. Off by default | Aikido-demo-apps/vulnerable-demo-app-1, ddev/ddev-intellij-plugin, awslabs/aws-healthomics-tools, plus other public repositories (341 threads) |
+| Aikido | Verified | Inline findings (type, severity) and conversation comments | encoredev/encore, codeforamerica/vita-min, Aikido-demo-apps/vulnerable-demo-app-1, danf22/SanantonioAWS |
+| Wiz Code | Verified | Inline findings and the summary comment; bot logins are per tenant, so set the login pattern in Admin | m0n7i-Labs/insecure-java-app, mrichardson-wiz/juice-shop |
+| Snyk | Verified | Summary comment with counts per engine; Merge Risk reviews are stored as upgrade risk, outside the finding metrics | elise-jones-snyk/juice-shop, z4ce/node-goof1, SherfeyInv/nx, didik-snyk/nodejs-goof, Astainba/juice-shop, snyk-playground/juice-shop, stack-spot/citron-navigator |
+| SonarQube Cloud | Verified | Quality Gate summary only: type and severity from the failed conditions | AntaresSimulatorTeam/antares-datamanager-back, suitenumerique/meet, ansible/ansible-ui, thkruz/keeptrack.space, OneCommunityGlobal/HGNRest, ddev/ddev-intellij-plugin, timothe/demo-java-security |
+| Dependabot | Verified | The bumps listed in the PR description, matched against the GitHub Advisory Database. Off by default | ansible/ansible-ui, suitenumerique/meet, extensionchecker/extensionchecker-site, codeforamerica/vita-min, awslabs/aws-healthomics-tools, thkruz/keeptrack.space, SherfeyInv/nx, plus 7 other repositories (695 threads) |
 
-The "Verified against" repositories are on GitHub. The same parsers read GitLab merge request comments; GitLab bot logins differ per instance, so set the login patterns in Admin if a bot is not recognized.
+The "Verified against" repositories are the public GitHub repositories tracked in production today. The same parsers read GitLab merge request comments; GitLab bot logins differ per instance, so set the login patterns in Admin if a bot is not recognized.
 
 Only the comment formats observed in those repositories are parsed. Summary comments from Snyk, SonarQube Cloud and Wiz carry counts, not individual findings.
 
@@ -478,9 +478,9 @@ Verified in production (https://findingtrail.app, also served at https://finding
 - Bedrock guardrails are covered by mocked-request tests and template tests only. The live test is pending (see [Guardrails](#what-is-not-verified)).
 - Cost of false positives, the executive report and its PDF (checked with a generated A4 PDF), the dashboard editor and the dashboard builder on Metrics: unit and UI tests, and screenshots of the demo build; the migrations for cost and GitLab are applied in production.
 - Sign-in and the assistant on the custom domain https://findingtrail.app, and the app rendering in Safari, checked by the owner.
-- GitLab: the connect, project and sync routes are deployed and answer in production, and the sync is covered by tests built on GitLab's documented API shapes. The owner then ran a sync against a live GitLab project in production and confirmed it works.
+- GitLab: the connect, project and sync routes are deployed and answer in production, and the sync is covered by tests built on GitLab's documented API shapes. The owner then connected a live GitLab project in production and its sync runs without errors, but that project has no scanner comments yet, so no GitLab thread has been parsed.
 
-Not verified: the weekly scheduled analysis (off by default), `verifyBackupCode` against the real backend, lockout and rate-limit messages, 360 px layouts on a phone, and `db lint` on the deployed database.
+Not verified: scanner comments read from a live GitLab project, the weekly scheduled analysis (off by default), `verifyBackupCode` against the real backend, lockout and rate-limit messages, 360 px layouts on a phone, and `db lint` on the deployed database.
 ## Judge access
 Judges create their own account with an @amazon.com email:
 1. Open https://findingtrail.app and choose **Create an account with your @amazon.com email** (or **Sign in**, then the same link).
