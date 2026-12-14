@@ -92,6 +92,15 @@ All screenshots use the built-in demo data (synthetic repositories and developer
 | Business | USD 15 per repository per month, or a flat annual price above 100 repositories | Team plus a dedicated workspace and priority support (needs multi-tenancy, see [Roadmap](#roadmap)) |
 A per-seat alternative (for example USD 12 per user per month for the people who read the dashboards) is also worth testing, because the readers are few compared with repositories.
 **Cost to serve (from the architecture, not from production billing).** The app runs on Amplify Gen 3 hosting and backend (PostgreSQL, auth) and two Lambda functions: one syncs GitHub and GitLab on demand and every 6 hours, one streams the assistant. Sync is mostly API calls and database writes. The executive report is built in the browser and costs nothing to serve. Bedrock is the main variable cost and it is capped: 30 assistant messages per user per UTC day and 1,000 messages per day for all users together (both adjustable by an admin), plus one guardrail on every call. With the default model, one assistant turn is about 18k input and 4.5k output tokens, roughly USD 0.035, so the daily ceiling bounds assistant spend at about USD 35 per day and an active user at about USD 1 per day. These are estimates; the real figures come from `ai_runs` and `chat_messages`. Hosting, database and Lambda costs have not been measured under real customer load. Today the app serves one workspace, so every customer would need its own deployment until multi-tenancy exists.
+## Security
+FindingTrail went through an application security assessment on 2026-12-14. Trivy 0.77.0 (vulnerabilities, secrets, misconfigurations), Semgrep 1.189.0, `npm audit`, CLOC and Lizard were run on the repository, and an OWASP API Security Top 10 review was done on the code.
+- **Scanners:** no secrets found. Semgrep reported nothing in non-test code (its 4 findings are test fixtures). Trivy and `npm audit` report 5 dependency vulnerabilities, 2 of them Critical, all in vitest and its dependencies (dev-only, not shipped). They stay open until a major vitest upgrade. Trivy also reports 2 Low findings for missing X-Ray tracing on the Lambda functions.
+- **OWASP API review:** no Critical or High findings and no object-level authorization (BOLA) issue. It lists 18 findings. 5 are fixed, 1 is partly fixed and 12 are open, including server-side MFA enforcement (F1), the auditor scope (F6) and open sign-up (F15).
+- **Supply chain:** a Dependency Review workflow and a Dependabot configuration are in `.github/`.
+- **Code metrics:** 81,967 lines of code in 301 files (43,600 of them in one bundled build output). Average cyclomatic complexity 2.9, with 68 functions above CCN 15 or 100 lines.
+
+Details: [security assessment](docs/security/assessment.md), [OWASP API review](docs/security/owasp-api-review.md), [code metrics](docs/security/code-metrics.md).
+
 ## Roadmap
 Not built yet, in no particular order:
 - Multi-tenancy, so one deployment can serve several customers as a SaaS.
