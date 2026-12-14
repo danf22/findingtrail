@@ -86,6 +86,9 @@ describe('AuthGate', () => {
       expect(screen.getByText('sofia')).toBeInTheDocument();
       expect(screen.getByText(/AI label: question/)).toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Show the Dependabot example' })).toHaveAttribute('aria-pressed', 'true');
+      await userEvent.click(screen.getByRole('button', { name: 'Show the AWS Continuum example' }));
+      expect(shown()).toHaveTextContent('every AWS Continuum finding');
+      expect(screen.getByText('aws-continuum[bot]')).toBeInTheDocument();
     });
     it('shows the assistant recording with steps that jump to their moment', async () => {
       renderGate(createFakeAuthClient(users()).client, '');

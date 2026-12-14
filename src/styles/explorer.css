@@ -49,7 +49,7 @@
 .sev-dot-low { --dot: var(--sev-low); } .sev-dot-info { --dot: var(--sev-info); } .sev-dot-unknown { --dot: var(--sev-unknown); }
 .q-tool::before { content: ''; display: inline-block; width: 0.5rem; height: 0.5rem; margin-right: 0.4rem; border-radius: 2px; background: var(--tool-c); }
 .qchip.tool-aikido { --tool-c: var(--brand-aikido); } .qchip.tool-snyk { --tool-c: var(--brand-snyk); } .qchip.tool-wiz { --tool-c: var(--brand-wiz); }
-.qchip.tool-sonarqube { --tool-c: var(--brand-sonarqube); } .qchip.tool-dependabot { --tool-c: var(--brand-dependabot); }
+.qchip.tool-sonarqube { --tool-c: var(--brand-sonarqube); } .qchip.tool-dependabot { --tool-c: var(--brand-dependabot); } .qchip.tool-continuum { --tool-c: var(--brand-continuum); }
 .qchip.q-tool { background: var(--surface); color: var(--text); }
 .qchip.q-tool[aria-pressed='true'] { background: var(--accent-soft); }
 .more-panel { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 190px), 1fr)); gap: var(--space-3); padding: var(--space-3); border-radius: var(--radius); background: var(--surface-2); border: 1px solid var(--border); animation: rise 0.2s ease-out; }
@@ -92,7 +92,7 @@
 .pr-open { color: var(--ok); } .pr-merged { color: var(--brand-aikido); } .pr-closed { color: var(--sev-critical-text); }
 .tool-badge .icon { color: var(--brand-c, currentColor); }
 .tool-aikido { --brand-c: var(--brand-aikido); } .tool-snyk { --brand-c: var(--brand-snyk); } .tool-wiz { --brand-c: var(--brand-wiz); }
-.tool-sonarqube { --brand-c: var(--brand-sonarqube); } .tool-dependabot { --brand-c: var(--brand-dependabot); } .tool-other { --brand-c: var(--brand-other); }
+.tool-sonarqube { --brand-c: var(--brand-sonarqube); } .tool-dependabot { --brand-c: var(--brand-dependabot); } .tool-continuum { --brand-c: var(--brand-continuum); } .tool-other { --brand-c: var(--brand-other); }
 .tool-badge { border: 1px solid color-mix(in srgb, var(--brand-c) 45%, transparent); }
 .sev { box-shadow: var(--glow-sev) color-mix(in srgb, currentColor 35%, transparent); }
 

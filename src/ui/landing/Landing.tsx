@@ -6,13 +6,14 @@ import { ThemeToggle } from '../theme/ThemeToggle';
 
 export const SIGN_IN_HASH = '#/signin';
 export const LINKEDIN_URL = 'https://www.linkedin.com/in/daniel-morales-yusty/';
-const SCANNERS = ['Aikido', 'Snyk', 'Wiz Code', 'SonarQube Cloud', 'Dependabot'] as const;
+const SCANNERS = ['Aikido', 'Snyk', 'Wiz Code', 'SonarQube Cloud', 'Dependabot', 'AWS Continuum'] as const;
 const SCANNER_CLASS: Record<(typeof SCANNERS)[number], string> = {
   Aikido: 'aikido',
   Snyk: 'snyk',
   'Wiz Code': 'wiz',
   'SonarQube Cloud': 'sonarqube',
   Dependabot: 'dependabot',
+  'AWS Continuum': 'continuum',
 };
 
 const reduceMotion = () => typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
@@ -142,6 +143,12 @@ const STORIES: Story[] = [
     finding: <>Bump <code>axios</code> from 1.6.0 to 1.7.4 to fix a CSRF advisory.</>,
     dev: 'sofia', reply: 'Will this break the interceptor we patched in auth.ts?',
     label: 'question', confidence: '0.82', outcome: 'Waiting on an answer · 2 d', outcomeTone: 'info',
+  },
+  {
+    tool: 'AWS Continuum', bot: 'aws-continuum[bot]', severity: 'high', severityLabel: 'High',
+    finding: <>Fix PR: <code>GET /orders/:id</code> returns another tenant's order. Adds an ownership check.</>,
+    dev: 'marta', reply: 'Reviewed the check and merged.',
+    label: 'fixed', confidence: '0.90', outcome: 'Merged in 1.5 d', outcomeTone: 'ok',
   },
 ];
 const STORY_MS = 4000;
@@ -292,7 +299,7 @@ function Showcase() {
 }
 
 const FEATURES: { icon: ReactNode; title: string; text: string }[] = [
-  { icon: <LayersIcon size={20} />, title: 'Five scanners, one model', text: 'Aikido, Snyk, Wiz Code, SonarQube Cloud and Dependabot comments are parsed into one severity scale and one finding type list.' },
+  { icon: <LayersIcon size={20} />, title: 'Six scanners, one model', text: 'Aikido, Snyk, Wiz Code, SonarQube Cloud, Dependabot and AWS Continuum comments and pull requests are parsed into one severity scale and one finding type list.' },
   { icon: <ClockIcon size={20} />, title: 'Accountability without blame', text: 'See who answers findings, how fast, and which pull requests were merged with findings still open.' },
   { icon: <SparkIcon size={20} />, title: 'AI that explains, not guesses', text: 'Amazon Bedrock classifies developer replies as fixed, false positive, accepted risk or question, and writes a scanner comparison grounded in your numbers.' },
   { icon: <WandIcon size={20} />, title: 'Dashboards on request', text: 'Describe the view you need. The assistant drafts the widgets; you decide what to save and what to publish.' },

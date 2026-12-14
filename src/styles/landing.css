@@ -59,7 +59,7 @@
 .rotator-word { display: inline-block; white-space: nowrap; background: linear-gradient(120deg, var(--c, var(--accent)), color-mix(in srgb, var(--c, var(--accent)) 45%, #22d3ee)); -webkit-background-clip: text; background-clip: text; color: transparent; animation: word-in 0.55s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
 @keyframes word-in { from { opacity: 0; transform: translateY(0.4em); filter: blur(6px); } to { opacity: 1; transform: none; filter: none; } }
 .tool-aikido { --c: var(--brand-aikido); } .tool-snyk { --c: var(--brand-snyk); } .tool-wiz { --c: var(--brand-wiz); }
-.tool-sonarqube { --c: var(--brand-sonarqube); } .tool-dependabot { --c: var(--brand-dependabot); }
+.tool-sonarqube { --c: var(--brand-sonarqube); } .tool-dependabot { --c: var(--brand-dependabot); } .tool-continuum { --c: var(--brand-continuum); }
 .hero-scanners { list-style: none; display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 1.6rem 0 0; padding: 0; }
 .scanner-chip { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.3rem 0.7rem; border-radius: 999px; font-size: 0.8rem; font-weight: 700; color: var(--text); background: color-mix(in srgb, var(--c) 10%, var(--surface)); border: 1px solid color-mix(in srgb, var(--c) 35%, transparent); }
 .scanner-chip > span { width: 0.5rem; height: 0.5rem; border-radius: 2px; background: var(--c); box-shadow: 0 0 10px var(--c); }

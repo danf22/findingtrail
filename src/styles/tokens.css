@@ -45,6 +45,8 @@
   --tool-sonarqube-text: #9d174d;
   --tool-dependabot-bg: #e2e8f0;
   --tool-dependabot-text: #334155;
+  --tool-continuum-bg: #fef3c7;
+  --tool-continuum-text: #92400e;
   --tool-other-bg: #e5e7eb;
   --tool-other-text: #374151;
   --sev-info-text: #4b5563;
@@ -77,6 +79,7 @@
   --brand-wiz: #0891b2;
   --brand-sonarqube: #db2777;
   --brand-dependabot: #475569;
+  --brand-continuum: #b45309;
   --brand-other: #6b7280;
   --grid-line: rgba(29, 78, 216, 0.06);
   --radius-sm: 6px;
@@ -136,6 +139,8 @@
   --tool-sonarqube-text: #f9a8d4;
   --tool-dependabot-bg: #2b3750;
   --tool-dependabot-text: #cbd5e1;
+  --tool-continuum-bg: #47300f;
+  --tool-continuum-text: #fcd34d;
   --tool-other-bg: #2f3541;
   --tool-other-text: #d1d5db;
   --sev-info-text: #d1d5db;
@@ -167,6 +172,7 @@
   --brand-wiz: #22d3ee;
   --brand-sonarqube: #f472b6;
   --brand-dependabot: #94a3b8;
+  --brand-continuum: #fbbf24;
   --brand-other: #9ca3af;
   --grid-line: rgba(106, 165, 255, 0.07);
 }

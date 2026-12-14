@@ -74,6 +74,7 @@ button:disabled { cursor: not-allowed; opacity: 0.55; }
 .tool-wiz { background: var(--tool-wiz-bg); color: var(--tool-wiz-text); }
 .tool-sonarqube { background: var(--tool-sonarqube-bg); color: var(--tool-sonarqube-text); }
 .tool-dependabot { background: var(--tool-dependabot-bg); color: var(--tool-dependabot-text); }
+.tool-continuum { background: var(--tool-continuum-bg); color: var(--tool-continuum-text); }
 .tool-other { background: var(--tool-other-bg); color: var(--tool-other-text); }
 .type-chip { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); font-weight: 600; }
 .pill-ok { background: var(--ok-soft); color: var(--ok); }
