@@ -5,7 +5,7 @@ export interface RowThread {
   id: string;
   repo: string;
   prNumber: number;
-  kind: 'inline' | 'conversation';
+  kind: 'inline' | 'conversation' | 'pull_request';
   /** Scanner tool that opened the thread ('aikido', 'snyk', ...). */
   tool: string;
   path: string | null;
@@ -20,8 +20,11 @@ export interface RowThread {
   resolvedAt: string | null;
   createdAt: string;
 }
-/** GitHub only lets inline review threads be resolved; conversation comments have no resolution state. */
-export const isResolvable = (t: Pick<RowThread, 'kind'>): boolean => t.kind === 'inline';
+/**
+ * GitHub only lets inline review threads be resolved; conversation comments have no resolution state. A
+ * pull_request thread (AWS Continuum) counts as resolved when its PR is merged.
+ */
+export const isResolvable = (t: Pick<RowThread, 'kind'>): boolean => t.kind === 'inline' || t.kind === 'pull_request';
 export interface RowPullRequest {
   repo: string;
   number: number;

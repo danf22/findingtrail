@@ -33,7 +33,7 @@ export interface DemoThread {
   id: string;
   repo: string;
   prNumber: number;
-  kind: 'inline' | 'conversation';
+  kind: 'inline' | 'conversation' | 'pull_request';
   /** Scanner tool id: 'aikido' for the original demo threads. */
   tool: string;
   path: string | null;

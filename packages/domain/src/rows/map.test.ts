@@ -8,3 +8,11 @@ describe('mapThread resolvedByKind', () => {
     expect(mapThread({ id: 'x', resolved_by_kind: null }).resolvedByKind).toBeNull();
   });
 });
+describe('mapThread kind', () => {
+  it('keeps the three kinds and maps anything else to inline', () => {
+    expect(mapThread({ id: 'x', kind: 'pull_request' }).kind).toBe('pull_request');
+    expect(mapThread({ id: 'x', kind: 'conversation' }).kind).toBe('conversation');
+    expect(mapThread({ id: 'x', kind: 'inline' }).kind).toBe('inline');
+    expect(mapThread({ id: 'x', kind: 'other' }).kind).toBe('inline');
+  });
+});

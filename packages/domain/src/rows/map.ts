@@ -13,7 +13,7 @@ export function mapThread(r: Rec): RowThread {
     id: str(r.id),
     repo: str(r.repo),
     prNumber: Number(r.pr_number ?? 0),
-    kind: r.kind === 'conversation' ? 'conversation' : 'inline',
+    kind: r.kind === 'conversation' || r.kind === 'pull_request' ? r.kind : 'inline',
     tool: str(r.tool, 'aikido'),
     path: strOrNull(r.path),
     line: numOrNull(r.line),

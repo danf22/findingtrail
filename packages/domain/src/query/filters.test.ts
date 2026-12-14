@@ -127,3 +127,16 @@ describe('classification filter', () => {
     expect(filtersFromSearch('classification=bogus')).toEqual({});
   });
 });
+
+describe('pull_request threads', () => {
+  const mk = (resolved: boolean): ThreadRow => ({
+    thread: { id: `c${resolved}`, repo: 'acme/a', prNumber: 1, kind: 'pull_request', tool: 'continuum', path: null, line: null, findingType: 'sast', severity: 'high', resolved, resolvedBy: resolved ? 'ana' : null, resolvedByKind: resolved ? 'person' : null, outdated: false, firstDevReplyAt: null, resolvedAt: resolved ? '2026-01-02T00:00:00Z' : null, createdAt: '2026-01-01T00:00:00Z' },
+    pr: null,
+    comments: [],
+  });
+  it('resolved filter matches a merged Continuum thread and its open counterpart', () => {
+    const list = [mk(true), mk(false)];
+    expect(applyFilters(list, { resolved: true }).map((r) => r.thread.id)).toEqual(['ctrue']);
+    expect(applyFilters(list, { resolved: false }).map((r) => r.thread.id)).toEqual(['cfalse']);
+  });
+});

@@ -93,3 +93,26 @@ describe('buildDevTracking', () => {
     expect(sortDevTracking(dev, 'login', 'desc').map((d) => d.login)).toEqual(['cy', 'bob', 'ana']);
   });
 });
+
+describe('AWS Continuum pull_request threads', () => {
+  const cont = (o: Parameters<typeof row>[0] = {}) => row({ tool: 'continuum', author: 'aws-continuum[bot]', kind: 'pull_request', findingType: 'sast', ...o });
+  it('counts merged, open and closed unmerged PRs', () => {
+    const rows = [cont({ prState: 'merged', resolved: true }), cont({ prState: 'open' }), cont({ prState: 'closed' })];
+    const [a] = buildToolAggregates(rows);
+    expect(a!.tool).toBe('continuum');
+    expect(a!.prOutcomes).toEqual({ prs: 3, merged: 1, closedSuperseded: 0, closedUnmerged: 1, open: 1 });
+    expect(a!.mergedWithOpenFinding).toBe(0);
+  });
+  it('the PR description cannot make a closed PR superseded, a later bot comment can', () => {
+    const description = cont({ prState: 'closed', scanner: 'This is no longer needed', rootId: -1.5e13 });
+    expect(buildToolAggregates([description])[0]!.prOutcomes.closedSuperseded).toBe(0);
+    expect(buildToolAggregates([description])[0]!.prOutcomes.closedUnmerged).toBe(1);
+    const later = cont({ prState: 'closed' });
+    later.comments.push({ githubId: 7, author: 'aws-continuum[bot]', role: 'aikido', body: 'This is no longer needed', createdAt: '', deleted: false, url: '' });
+    expect(buildToolAggregates([later])[0]!.prOutcomes.closedSuperseded).toBe(1);
+  });
+  it('does not list the bot as an engineer', () => {
+    const dev = buildDevTracking([cont({ replyH: 2, responders: ['bob'] }), cont()], {}, new Date(Date.UTC(2026, 0, 3)));
+    expect(dev.map((d) => d.login)).toEqual(['bob']);
+  });
+});

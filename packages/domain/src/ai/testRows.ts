@@ -12,7 +12,10 @@ export function row(o: {
   responders?: string[];
   scanner?: string;
   reply?: string;
-  kind?: 'inline' | 'conversation';
+  kind?: 'inline' | 'conversation' | 'pull_request';
+  prState?: 'open' | 'merged' | 'closed';
+  /** github_id of the first comment (default: derived from the row counter). */
+  rootId?: number;
   findingType?: string;
 }): ThreadRow {
   const at = (h: number) => new Date(Date.UTC(2026, 0, 1) + h * 3_600_000).toISOString();
@@ -42,7 +45,7 @@ export function row(o: {
       number: n,
       title: 't',
       author: o.author ?? 'ana',
-      state: 'open',
+      state: o.prState ?? 'open',
       url: '',
       createdAt: at(0),
       mergedAt: null,
@@ -50,7 +53,7 @@ export function row(o: {
       mergedWithOpenFinding: false,
     },
     comments: [
-      { githubId: n * 10, author: 'bot[bot]', role: 'aikido', body: o.scanner ?? 'finding body', createdAt: at(0), deleted: false, url: '' },
+      { githubId: o.rootId ?? n * 10, author: 'bot[bot]', role: 'aikido', body: o.scanner ?? 'finding body', createdAt: at(0), deleted: false, url: '' },
       ...responders.map((a, i) => ({
         githubId: n * 10 + i + 1,
         author: a,

@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { buildConversationThreads, buildInlineThreads, conversationThreadId } from './threads';
+import {
+  buildConversationThreads,
+  buildInlineThreads,
+  buildPullRequestThreads,
+  conversationThreadId,
+  isPullRequestRootId,
+  pullRequestRootId,
+  pullRequestThreadId,
+  reviewCommentId,
+  type PullRequestInput,
+} from './threads';
 import type { GithubComment } from './types';
 import inline from '../tests/fixtures/inline-with-replies.json';
 import otherBot from '../tests/fixtures/other-bot.json';
@@ -113,5 +123,63 @@ describe('scanner identity needs a bot author', () => {
   });
   it('still opens a thread for the real bot', () => {
     expect(buildInlineThreads([{ ...base, id: 2, author: 'aikido-security[bot]', authorType: 'Bot' }])).toHaveLength(1);
+  });
+});
+
+describe('buildPullRequestThreads', () => {
+  const pr = (o: Partial<PullRequestInput> = {}): PullRequestInput => ({
+    id: 555, repo: 'acme/a', number: 7, title: 'Continuum fix: Check tenant id', body: '## Risk assessment\n**Severity: High**\n',
+    author: 'aws-continuum[bot]', authorType: 'Bot', createdAt: '2026-01-01T00:00:00Z', ...o,
+  });
+  const c = (id: number, author: string, authorType: string, createdAt: string, o: Partial<GithubComment> = {}): GithubComment => ({
+    id, kind: 'conversation', repo: 'acme/a', prNumber: 7, author, authorType, body: 'invented', createdAt, ...o,
+  });
+  it('makes one thread per Continuum PR with a negative synthetic root id', () => {
+    const [t, ...rest] = buildPullRequestThreads([pr()], []);
+    expect(rest).toHaveLength(0);
+    expect(t).toMatchObject({ id: 'acme/a#7:pull_request:continuum', kind: 'pull_request', tool: 'continuum', approximate: false, firstDevReplyAt: null });
+    expect(t.id).toBe(pullRequestThreadId('acme/a', 7, 'continuum'));
+    expect(t.comments).toHaveLength(1);
+    expect(t.comments[0]).toMatchObject({ id: pullRequestRootId(555), role: 'aikido', author: 'aws-continuum[bot]', createdAt: '2026-01-01T00:00:00Z' });
+    expect(t.comments[0]!.id).toBeLessThan(0);
+    expect(isPullRequestRootId(t.comments[0]!.id)).toBe(true);
+    expect(isPullRequestRootId(reviewCommentId(9))).toBe(false);
+    expect(isPullRequestRootId(42)).toBe(false);
+  });
+  it('falls back to the cleaned title when the description is empty', () => {
+    expect(buildPullRequestThreads([pr({ body: '' })], [])[0]!.comments[0]!.body).toBe('Check tenant id');
+    expect(buildPullRequestThreads([pr({ body: null })], [])[0]!.comments[0]!.body).toBe('Check tenant id');
+  });
+  it('a dev comment, review or inline comment sets firstDevReplyAt; bot-only and deleted comments do not', () => {
+    const bot = c(1, 'aws-continuum[bot]', 'Bot', '2026-01-01T01:00:00Z');
+    const other = c(2, 'renovate[bot]', 'Bot', '2026-01-01T02:00:00Z');
+    const gone = c(3, 'ana', 'User', '2026-01-01T03:00:00Z', { deleted: true });
+    expect(buildPullRequestThreads([pr()], [bot, other, gone])[0]!.firstDevReplyAt).toBeNull();
+    const review = c(reviewCommentId(8), 'ana', 'User', '2026-01-02T00:00:00Z');
+    const inlineAsConversation = c(5, 'bob', 'User', '2026-01-03T00:00:00Z', { path: 'a.ts', line: 3 });
+    const t = buildPullRequestThreads([pr()], [inlineAsConversation, gone, review, bot])[0]!;
+    expect(t.firstDevReplyAt).toBe('2026-01-02T00:00:00Z');
+    expect(t.comments.map((x) => x.id)).toEqual([pullRequestRootId(555), 1, 3, reviewCommentId(8), 5]);
+    expect(t.comments.find((x) => x.id === 5)!.role).toBe('dev');
+  });
+  it('ignores comments of other PRs and keeps ids stable between runs', () => {
+    const elsewhere = c(9, 'ana', 'User', '2026-01-02T00:00:00Z', { prNumber: 8 });
+    const a = buildPullRequestThreads([pr()], [elsewhere]);
+    expect(a[0]!.comments).toHaveLength(1);
+    expect(buildPullRequestThreads([pr()], [elsewhere]).map((t) => t.id)).toEqual(a.map((t) => t.id));
+  });
+  it('gives no thread to a PR by a human, another bot or a user named like the bot', () => {
+    expect(buildPullRequestThreads([pr({ author: 'ana', authorType: 'User' })], [])).toHaveLength(0);
+    expect(buildPullRequestThreads([pr({ author: 'aws-continuum', authorType: 'User' })], [])).toHaveLength(0);
+    expect(buildPullRequestThreads([pr({ author: 'renovate[bot]', authorType: 'Bot' })], [])).toHaveLength(0);
+    expect(buildPullRequestThreads([pr({ author: 'aikido-pr-checks[bot]', authorType: 'Bot' })], [])).toHaveLength(0);
+  });
+  it('the conversation builder makes no thread for the Continuum bot', () => {
+    const list = [c(1, 'aws-continuum[bot]', 'Bot', '2026-01-01T01:00:00Z'), c(2, 'ana', 'User', '2026-01-01T02:00:00Z')];
+    expect(buildConversationThreads(list)).toHaveLength(0);
+    const withAikido = [c(3, 'aikido-pr-checks[bot]', 'Bot', '2026-01-01T00:30:00Z'), ...list];
+    const threads = buildConversationThreads(withAikido);
+    expect(threads).toHaveLength(1);
+    expect(threads[0]!.tool).toBe('aikido');
   });
 });

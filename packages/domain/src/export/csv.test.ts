@@ -73,3 +73,12 @@ describe('buildCsv', () => {
     expect(csv).not.toContain('t2');
   });
 });
+
+describe('buildCsv pull_request threads', () => {
+  it('writes the tool and the pull_request kind', () => {
+    const row: ThreadRow = { ...base, thread: { ...base.thread, kind: 'pull_request', tool: 'continuum', path: null, line: null } };
+    const cells = lines(buildCsv([row]))[1]!;
+    expect(cells).toContain('continuum');
+    expect(cells).toContain('pull_request');
+  });
+});

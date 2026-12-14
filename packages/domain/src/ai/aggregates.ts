@@ -2,6 +2,7 @@ import { applyFilters } from '../query/filters';
 import type { ThreadFilters, ThreadRow } from '../query/types';
 import { isResolvable } from '../query/types';
 import { median } from '../metrics/aggregate';
+import { isPullRequestRootId } from '../threads';
 import type { PrOutcomes, ToolAggregate } from './types';
 /** Bot notices that a newer PR replaced this one or that it is no longer needed (Dependabot, Aikido AutoFix). */
 const SUPERSEDED = /\bsuperseded by #\d+|\bis up-to-date now\b|\bno longer updatable\b|\bno longer needed\b|\bopened a newer autofix\b|\ba new autofix has been created\b/i;
@@ -11,7 +12,8 @@ function prOutcomes(list: ThreadRow[]): PrOutcomes {
     if (!r.pr) continue;
     const key = `${r.pr.repo}#${r.pr.number}`;
     const prev = byPr.get(key) ?? { state: r.pr.state, superseded: false };
-    prev.superseded ||= r.comments.some((c) => c.role !== 'dev' && !c.deleted && SUPERSEDED.test(c.body));
+    // The PR description of a pull_request thread is untrusted text: it must not reclassify a rejection.
+    prev.superseded ||= r.comments.some((c) => c.role !== 'dev' && !c.deleted && !isPullRequestRootId(c.githubId) && SUPERSEDED.test(c.body));
     byPr.set(key, prev);
   }
   const out: PrOutcomes = { prs: byPr.size, merged: 0, closedSuperseded: 0, closedUnmerged: 0, open: 0 };
@@ -122,11 +124,12 @@ export function buildDevTracking(rows: ThreadRow[], filters: ThreadFilters = {},
   const scoped = applyFilters(rows, base);
   const logins = new Set<string>();
   for (const r of scoped) {
-    if (r.pr?.author) logins.add(r.pr.author);
+    // The author of a pull_request thread is the tool's bot, not an engineer.
+    if (r.pr?.author && r.thread.kind !== 'pull_request') logins.add(r.pr.author);
     for (const c of r.comments) if (c.role === 'dev' && !c.deleted) logins.add(c.author);
   }
   const out = [...logins].map((login): DevTrackingRow => {
-    const own = scoped.filter((r) => r.pr?.author === login);
+    const own = scoped.filter((r) => r.pr?.author === login && r.thread.kind !== 'pull_request');
     const openBySeverity: Record<string, number> = {};
     const replies: number[] = [];
     const resolutions: number[] = [];

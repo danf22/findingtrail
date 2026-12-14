@@ -6,11 +6,14 @@ export type AuthorRole = 'aikido' | 'dev' | 'other_bot';
 export type Severity = 'critical' | 'high' | 'medium' | 'low' | 'info' | 'unknown';
 /** Finding type: a value configurable through rules, or 'unknown'. */
 export type FindingType = string;
-export type ThreadKind = 'inline' | 'conversation';
+/** 'pull_request': one thread per PR of a PR-level tool (AWS Continuum), rooted in the PR description. */
+export type ThreadKind = 'inline' | 'conversation' | 'pull_request';
+/** Kind of a stored GitHub comment. Comments inside a pull_request thread stay 'conversation'. */
+export type CommentKind = 'inline' | 'conversation';
 
 export interface GithubComment {
   id: number;
-  kind: ThreadKind;
+  kind: CommentKind;
   repo: string;
   prNumber: number;
   /** GitHub login */

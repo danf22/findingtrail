@@ -176,3 +176,27 @@ describe('zen_update threads are not security findings', () => {
     expect(topRepos(all)).toEqual(topRepos(rows));
   });
 });
+
+describe('Continuum pull_request threads in snapshots', () => {
+  const t = (o: Partial<RowThread>): RowThread => ({
+    id: 'x', repo: 'acme/a', prNumber: 1, kind: 'pull_request', tool: 'continuum', path: null, line: null, findingType: 'sast', severity: 'high',
+    resolved: false, resolvedBy: null, resolvedByKind: null, outdated: false, firstDevReplyAt: null, resolvedAt: null, createdAt: '2026-01-05T00:00:00Z', ...o,
+  });
+  it('counts them as resolvable and records a resolution duration only when merged', () => {
+    const [s] = buildSnapshots([
+      t({ id: 'a' }),
+      t({ id: 'b', resolved: true, resolvedAt: '2026-01-05T10:00:00Z', resolvedBy: 'ana', resolvedByKind: 'person' }),
+    ]);
+    expect(s!.threadsResolvable).toBe(2);
+    expect(s!.threadsResolved).toBe(1);
+    expect(s!.resolutionDurations).toEqual([10 * HOUR]);
+    expect(s!.countsByTool).toEqual({ continuum: 2 });
+  });
+  it('leaves the other tools unchanged when Continuum rows are added', () => {
+    const base = rows.map((r) => r.thread);
+    const sum = (list: ReturnType<typeof buildSnapshots>, tool: string) => list.reduce((n, s) => n + (s.countsByTool[tool] ?? 0), 0);
+    const withC = buildSnapshots([...base, t({ id: 'z' })]);
+    for (const tool of ['aikido', 'snyk', 'wiz', 'sonarqube']) expect(sum(withC, tool)).toBe(sum(snapshots, tool));
+    expect(sum(withC, 'continuum')).toBe(1);
+  });
+});
