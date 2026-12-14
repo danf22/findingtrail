@@ -53,7 +53,7 @@ Parameters:
   AlarmTopicArn:
     Type: String
     Default: ''
-    Description: Optional SNS topic notified by the invocation, throttle and error alarms. Empty creates the alarms without a notification.
+    Description: Optional SNS topic notified by the throttle and error alarms. The invocation spike alarms only change state and are not sent to it. Empty creates the alarms without a notification.
   SyncInvocationAlarmThreshold:
     Type: Number
     Default: 500
@@ -413,7 +413,6 @@ Resources:
       Threshold: !Ref SyncInvocationAlarmThreshold
       ComparisonOperator: GreaterThanOrEqualToThreshold
       TreatMissingData: notBreaching
-      AlarmActions: !If [HasAlarmTopic, [!Ref AlarmTopicArn], !Ref AWS::NoValue]
   SyncThrottleAlarm:
     Type: AWS::CloudWatch::Alarm
     Properties:
@@ -461,7 +460,6 @@ Resources:
       Threshold: !Ref ChatInvocationAlarmThreshold
       ComparisonOperator: GreaterThanOrEqualToThreshold
       TreatMissingData: notBreaching
-      AlarmActions: !If [HasAlarmTopic, [!Ref AlarmTopicArn], !Ref AWS::NoValue]
   ChatThrottleAlarm:
     Type: AWS::CloudWatch::Alarm
     Properties:
