@@ -1,0 +1,27 @@
+# Features
+
+The full feature list of FindingTrail. The [README](../README.md#what-findingtrail-does) has the short version.
+
+- Multi-tool: Aikido, Wiz Code, Snyk, SonarQube Cloud and Dependabot (see [Supported tools](../README.md#supported-tools)).
+- Two code hosts: GitHub through a read-only GitHub App, and GitLab (gitlab.com or self-managed) through a `read_api` token (see [GitLab](gitlab.md#gitlab)). Both land in the same threads, metrics, AI analysis and dashboards.
+
+- Thread explorer with filters: source (GitHub or GitLab), repo, date range, tool, finding type, severity, resolved or not, with or without a developer reply, PR author, PR state, reply label, free text.
+- Thread detail: chronological conversation, sanitized Markdown, links to the comment and the PR on GitHub or the merge request on GitLab, credential masking. Admins can change the reply label of a thread with a developer reply; it only changes how FindingTrail counts the reply.
+- Metrics dashboard: findings by type, severity and repo, weekly trend, reply and resolution rates, median time to first reply and to resolution, open backlog, merged PRs with open findings. Every metric drills down into the explorer.
+- CSV export of the active filters (UTF-8 with BOM, formula neutralization, credential masking). The audit row is written before the file is produced.
+- Sign-in with email and password plus mandatory TOTP (authenticator app) and backup codes; roles `admin`, `auditor` (read-only admin) and `viewer`.
+- Self sign-up for the Amplify Your Ideas judges: anyone can create an account, but only a verified @amazon.com address reads data, as a read-only admin, with the same mandatory TOTP as every account (see [Judge access](../README.md#judge-access)).
+- Public product page at the site root, with sign-in, sign-up and a live demo that runs in the browser on synthetic data. In the public demo the assistant is shown behind a trial offer and never calls a model.
+- Light and dark themes with a persisted toggle.
+- AI analysis with Amazon Bedrock (see [Bedrock AI analysis](bedrock-ai.md#bedrock-ai-analysis)):
+  - **Insights** screen: a per-tool diagnosis (noise, response, resolution) with recommendations, based on server-computed numbers.
+  - **Developers** screen: open findings, time to first reply and time to resolution per engineer, with drill-downs into the explorer.
+  - **Reply classification**: each thread with a developer reply gets a label (`false_positive`, `fixed`, `risk_accepted`, `question`, `other`) and a confidence; admins can correct it, and the AI never overwrites a correction. The explorer can filter by label.
+  - **Admin controls**: model picker, max tokens, "Test model", "Classify replies", "Generate insights" and a scheduled-analysis toggle.
+- **Assistant**: a chat panel for every signed-in user that answers CISO and AppSec questions about the findings and guides you through the app, with in-app links to the matching pages (see [Chat assistant](chat-assistant.md#chat-assistant)).
+- **Admin made simple**: Admin opens with a **Set up your repositories** guide (connect, choose repositories, import history, classify replies, generate the analysis), an **Add repositories** flow (installation, public GitHub repositories or GitLab projects, then Classify and analyze), and a **Latest AI runs** card. Every detailed panel sits under **Advanced options**. A public repository that GitHub no longer shows is marked "No longer public" and keeps its data.
+- **Dashboards**: build your own in Metrics from templates or a copy of the Overview, with a visual editor (drag and drop, sizes, colors, chart styles, filters), or ask the **Dashboard builder**, the assistant mode that opens on Metrics, for one and save its preview (also viewable full size); admins can share them, and each user can pick a start dashboard (see [Dashboards](dashboards.md#dashboards)).
+- **Cost of false positives**: an estimate of the developer hours and money spent on findings that developers called false positives, per scanner: false positives × minutes per false positive × hourly cost. An admin sets the assumptions under Advanced options → **Cost assumptions** (defaults: 15 minutes, USD 75 per hour; stored in `app_config`, migration `20260118000000_false_positive_cost.sql`). It shows on Insights (total and a **Time lost** column), as the `false_positive_cost` dashboard widget, and in the data of the AI analysis, which must call it an estimate. GitHub does not record how long anyone spent on a finding, so the number is only as good as the assumptions.
+- **Executive report (PDF)**: Insights → **Executive report (PDF)** opens a one-page summary for the chosen repository and dates: key numbers, the cost of false positives, the latest AI summary and recommendations, a scorecard per scanner, the repositories with the most open critical findings, the oldest open critical and high findings, and the weekly trend. **Download PDF** opens the browser's print dialog ("Save as PDF"); the page prints in the light theme on A4. It is built in the browser from the data the reader can see, so it needs no server and costs nothing. Sending it by email (Amazon SES) is not built yet.
+- **Guardrails**: every Bedrock call goes through one Amazon Bedrock guardrail, enforced by IAM (see [Guardrails](bedrock-ai.md#guardrails)).
+- Demo mode with synthetic data and no sign-in. In demo mode the AI screens show deterministic sample output labelled "sample, no model called"; Bedrock is never called from the browser.

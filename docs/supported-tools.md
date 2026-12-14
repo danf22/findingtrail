@@ -1,0 +1,31 @@
+# Supported tools: details
+
+The full tool table (with the repositories each parser was verified against), the severity rules and how tools are handled. The README has the short table.
+
+| Tool | Status | What is parsed | Verified against |
+| --- | --- | --- | --- |
+| Aikido | Verified | Inline findings (type, severity) and conversation comments | encoredev/encore, codeforamerica/vita-min, Aikido-demo-apps/vulnerable-demo-app-1, danf22/SanantonioAWS |
+| Wiz Code | Verified | Inline findings and the summary comment; bot logins are per tenant, so set the login pattern in Admin | m0n7i-Labs/insecure-java-app, mrichardson-wiz/juice-shop |
+| Snyk | Verified | Summary comment with counts per engine; Merge Risk reviews are stored as upgrade risk, outside the finding metrics | elise-jones-snyk/juice-shop, z4ce/node-goof1, SherfeyInv/nx, didik-snyk/nodejs-goof, Astainba/juice-shop, snyk-playground/juice-shop, stack-spot/citron-navigator |
+| SonarQube Cloud | Verified | Quality Gate summary only: type and severity from the failed conditions | AntaresSimulatorTeam/antares-datamanager-back, suitenumerique/meet, ansible/ansible-ui, thkruz/keeptrack.space, OneCommunityGlobal/HGNRest, ddev/ddev-intellij-plugin, timothe/demo-java-security |
+| Dependabot | Verified | The bumps listed in the PR description, matched against the GitHub Advisory Database. Off by default | ansible/ansible-ui, suitenumerique/meet, extensionchecker/extensionchecker-site, codeforamerica/vita-min, awslabs/aws-healthomics-tools, thkruz/keeptrack.space, SherfeyInv/nx, plus 7 other repositories (695 threads) |
+
+The "Verified against" repositories are the public GitHub repositories tracked in production today. The same parsers read GitLab merge request comments; GitLab bot logins differ per instance, so set the login patterns in Admin if a bot is not recognized.
+
+Only the comment formats observed in those repositories are parsed. Summary comments from Snyk, SonarQube Cloud and Wiz carry counts, not individual findings.
+
+How severity is derived when the comment has no severity label:
+
+- **Aikido:** an AI code review comment has no bold title and no severity badge. It is recognized by an `AI Reasoning` section, or by a plain sentence followed by a `Feedback` block, and gets severity `info`.
+- **SonarQube Cloud:** a failed rating condition maps its letter the way SonarQube defines it (E critical, D high, C medium, B low); Security Hotspots count as medium SAST; a gate that failed only on coverage or duplication is `info`. "The last analysis has failed" is a scan error, not a finding.
+- **Snyk:** a `Merge Risk` badge rates how likely an upgrade is to break the build, not a vulnerability, so it becomes `upgrade_risk` (info) and is left out of the finding metrics.
+- **Dependabot:** the Lambda reads the packages and versions from the PR description (or title) and asks the GitHub GraphQL API (`securityVulnerabilities`, filtered by the ecosystem from the `dependabot/<ecosystem>/...` branch) which advisories the update fixes. The highest fixed advisory sets the severity (type `dependencies`); an update that fixes none is a routine `dependency_update` outside the finding metrics. When the lookup fails, the thread keeps unknown severity.
+
+## How tools are handled
+
+- **Tool filter**: the explorer filter bar and the URL carry a `tool` filter. The dashboard has a "By tool" panel.
+- **CSV**: the export has a `tool` column.
+- **Threading**: an inline thread is rooted at a scanner comment and belongs to that tool. There is one conversation thread per PR and tool. A comment from a non-bot author goes to the latest preceding tool thread (a comment can belong to only one thread). Thread ids are `repo#pr:inline:<rootId>`, plus `repo#pr:conversation` for Aikido (so existing ids stay valid) or `repo#pr:conversation:<tool>` for the other tools.
+- **`scan_passed`**: summaries that report a passing scan get the type `scan_passed`. Like `zen_update`, it is excluded from findings.
+- **Admin**: Settings has a Scanner tools table to enable or disable each tool and edit its bot login pattern.
+- **Stored values**: the role value `aikido` and `resolved_by_kind = 'aikido'` are kept as the generic "scanner bot" value (no data migration). The UI shows the tool name.

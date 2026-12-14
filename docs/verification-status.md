@@ -1,0 +1,18 @@
+# Verification status
+
+What was checked, where. The README summarizes it.
+
+Verified in production (https://findingtrail.app, also served at https://findingtrail.amplify.app):
+
+- Deployments from `main`, all migrations applied, `/health` 200, demo seed loaded.
+- Sign-in with mandatory TOTP in a browser and the admin role.
+- Self sign-up: on the local stack, @gmail.com, a look-alike `@amazon.com.evil.io` and an unverified @amazon.com account read no rows; after its emailed link was opened, the @amazon.com account read data as an auditor. In production, a non-Amazon sign-up got `can_read: false`, no threads, and 403 from the chat Lambda. A full sign-up with a real @amazon.com mailbox in production is not verified yet.
+- GitHub App install and webhook (`ping` delivered and accepted with a valid signature), repository list, public repositories outside the installation, backfill of real repositories (Aikido, Wiz, Snyk, SonarQube Cloud comments).
+- Amazon Bedrock with Amazon Ergo 1.0: model access enabled, IAM simulated for the Lambda role, a successful insights run (11,286 input and 12,507 output tokens, 30 s) and a reply classification run (150 threads, 54 s). Measured cost: about $0.05 per insights run and $0.11 per 150 classified threads.
+
+- Bedrock guardrails are covered by mocked-request tests and template tests only. The live test is pending (see [Guardrails](bedrock-ai.md#what-is-not-verified)).
+- Cost of false positives, the executive report and its PDF (checked with a generated A4 PDF), the dashboard editor and the dashboard builder on Metrics: unit and UI tests, and screenshots of the demo build; the migrations for cost and GitLab are applied in production.
+- Sign-in and the assistant on the custom domain https://findingtrail.app, and the app rendering in Safari, checked by the owner.
+- GitLab: the connect, project and sync routes are deployed and answer in production, and the sync is covered by tests built on GitLab's documented API shapes. The owner then connected a live GitLab project in production and its sync runs without errors, but that project has no scanner comments yet, so no GitLab thread has been parsed.
+
+Not verified: scanner comments read from a live GitLab project, the weekly scheduled analysis (off by default), `verifyBackupCode` against the real backend, lockout and rate-limit messages, 360 px layouts on a phone, and `db lint` on the deployed database.
