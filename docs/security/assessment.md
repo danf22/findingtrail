@@ -27,7 +27,7 @@ Semgrep and Lizard were installed with pip in a temporary virtual environment ou
 | Semgrep (ERROR / WARNING) | n/a | n/a | n/a | n/a | 3 ERROR and 1 WARNING, all in test files. Semgrep reports ERROR/WARNING, not the Critical-to-Low scale |
 | npm audit, `--omit=dev` | 2 | 0 | 1 | 0 | 3 advisories, same vitest chain |
 | npm audit, full tree | 2 | 0 | 1 | 0 | Same 3 advisories |
-| OWASP API manual review | 0 | 0 | 5 | 1 Low-Medium, 11 Low or Info | 18 findings (F1 to F18), see below |
+| OWASP API manual review | 0 | 0 | 5 | 1 Low-Medium, 12 Low or Info | 18 findings (F1 to F18), see below |
 
 Counts for the manual review: F1 to F5 are Medium, F6 is Low-Medium, F7 to F15 and F17 are Low, F16 and F18 are Info.
 
