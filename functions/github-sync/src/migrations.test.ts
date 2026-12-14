@@ -34,3 +34,40 @@ describe('chat global daily cap', () => {
     expect(cap.slice(cap.indexOf('function public.chat_release_message'))).toContain('update public.chat_global_quota set used = greatest(used - 1, 0)');
   });
 });
+describe('slack notifications', () => {
+  const slack = readFileSync(join(dir, '20260122000000_slack_notifications.sql'), 'utf8');
+  it('adds the settings with safe defaults and bounds', () => {
+    expect(slack).toMatch(/add column slack_enabled boolean not null default false/);
+    expect(slack).toMatch(/add column slack_enabled_at timestamptz,/);
+    expect(slack).toMatch(/add column slack_connected_at timestamptz,/);
+    expect(slack).toMatch(/slack_min_severity text not null default 'high' check \(slack_min_severity in \('critical', 'high'\)\)/);
+    expect(slack).toMatch(/slack_no_reply_hours integer not null default 48 check \(slack_no_reply_hours between 1 and 720\)/);
+    for (const c of ['slack_rule_new_finding', 'slack_rule_merged_open', 'slack_rule_no_reply']) expect(slack).toMatch(new RegExp(`add column ${c} boolean not null default true`));
+  });
+  it('cannot be switched on without a stored webhook', () => {
+    expect(slack).toMatch(/check \(slack_enabled = false or slack_connected_at is not null\)/);
+  });
+  it('grants admins exactly the six settings and never the Lambda-owned columns', () => {
+    const grants = [...slack.matchAll(/grant update \(([^)]*)\)\s+on public\.app_config to authenticated/g)];
+    expect(grants).toHaveLength(1);
+    expect(grants[0]![1]!.split(',').map((c) => c.trim()).sort()).toEqual(
+      ['slack_enabled', 'slack_min_severity', 'slack_no_reply_hours', 'slack_rule_merged_open', 'slack_rule_new_finding', 'slack_rule_no_reply'],
+    );
+    expect(slack).not.toMatch(/grant [^;]*slack_enabled_at/);
+    expect(slack).not.toMatch(/grant [^;]*slack_connected_at/);
+    expect(slack).not.toMatch(/grant (all|update|select|insert|delete)\s+on (table )?public\.app_config/i);
+  });
+  it('stamps enabled_at only when the switch goes from false to true', () => {
+    expect(slack).toMatch(/function public\.slack_set_enabled_at\(\) returns trigger\s+language plpgsql set search_path = ''/);
+    expect(slack).toMatch(/if new\.slack_enabled and not old\.slack_enabled then\s+new\.slack_enabled_at := now\(\);/);
+    expect(slack).toMatch(/create trigger app_config_slack_enabled_at before update on public\.app_config\s+for each row execute function public\.slack_set_enabled_at\(\)/);
+  });
+  it('keeps the dedupe table closed to browser roles', () => {
+    expect(slack).toMatch(/primary key \(thread_id, rule\)/);
+    expect(slack).toMatch(/rule text not null check \(rule in \('new_finding', 'merged_open', 'no_reply'\)\)/);
+    expect(slack).toMatch(/outcome text not null default 'sent' check \(outcome in \('sent', 'summarized'\)\)/);
+    expect(slack).toMatch(/alter table public\.slack_notifications_sent enable row level security/);
+    expect(slack).not.toMatch(/grant [^;]* on public\.slack_notifications_sent/);
+    expect(slack).not.toMatch(/create policy [^;]* on public\.slack_notifications_sent/);
+  });
+});
