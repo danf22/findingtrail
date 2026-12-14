@@ -10,6 +10,12 @@ export interface GitlabTokenStore {
   put(token: string): Promise<void>;
 }
 
+/** A secret stored as one SSM SecureString parameter (the Slack webhook URL). `get` answers null while none is stored. */
+export interface SecretStore {
+  get(): Promise<string | null>;
+  put(value: string): Promise<void>;
+  remove(): Promise<void>;
+}
 /** Everything a route needs; built once per invocation by the handler (and by tests). */
 export interface Ctx {
   secrets: AppSecrets;
@@ -27,6 +33,12 @@ export interface Ctx {
   now(): number;
   log(entry: Record<string, unknown>): void;
   gitlabToken?: GitlabTokenStore;
+  /** Slack incoming webhook URL in SSM; absent in deployments and tests without Slack. */
+  slackWebhook?: SecretStore;
+  /** Public https origin of the app, for links in notifications; messages carry no link when unset. */
+  appUrl?: string;
+  /** Pause between Slack messages; real timer when absent. */
+  sleep?(ms: number): Promise<void>;
   /** fetch for clients built inside routes (GitLab); the global one when absent. */
   fetch?: typeof fetch;
   /** Client for the connected GitLab host, or null when GitLab is not connected. */

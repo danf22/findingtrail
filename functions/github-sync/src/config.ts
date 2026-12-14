@@ -1,3 +1,4 @@
+import type { SecretStore } from './context';
 export interface AppSecrets {
   appId: string;
   privateKey: string;
@@ -53,6 +54,35 @@ export function ssmTokenStore(name: string): { get(): Promise<string | null>; pu
     async put(token) {
       const { SSMClient, PutParameterCommand } = await import('@aws-sdk/client-ssm');
       await new SSMClient({}).send(new PutParameterCommand({ Name: name, Value: token, Type: 'SecureString', Overwrite: true, Tier: 'Standard' }));
+    },
+  };
+}
+
+/** One SSM SecureString parameter (the Slack webhook URL). `ParameterNotFound` counts as absent. SDK imported lazily. */
+export function ssmSecretStore(name: string): SecretStore {
+  const notFound = (e: unknown) => e instanceof Error && e.name === 'ParameterNotFound';
+  return {
+    async get() {
+      const { SSMClient, GetParameterCommand } = await import('@aws-sdk/client-ssm');
+      try {
+        const out = await new SSMClient({}).send(new GetParameterCommand({ Name: name, WithDecryption: true }));
+        return out.Parameter?.Value || null;
+      } catch (e) {
+        if (notFound(e)) return null;
+        throw e;
+      }
+    },
+    async put(value) {
+      const { SSMClient, PutParameterCommand } = await import('@aws-sdk/client-ssm');
+      await new SSMClient({}).send(new PutParameterCommand({ Name: name, Value: value, Type: 'SecureString', Overwrite: true, Tier: 'Standard' }));
+    },
+    async remove() {
+      const { SSMClient, DeleteParameterCommand } = await import('@aws-sdk/client-ssm');
+      try {
+        await new SSMClient({}).send(new DeleteParameterCommand({ Name: name }));
+      } catch (e) {
+        if (!notFound(e)) throw e;
+      }
     },
   };
 }

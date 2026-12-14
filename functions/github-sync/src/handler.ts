@@ -2,8 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { defaultBedrock, type BedrockInvoker } from './ai/bedrock';
 import { guardrailFromEnv, type GuardrailRef } from './ai/guardrail';
 import { bearerToken, tokenSubject } from './auth';
-import { createConfigLoader, ssmParamGetter, ssmTokenStore, type AppSecrets } from './config';
-import { reply, type Ctx, type GitlabTokenStore, type Reply } from './context';
+import { createConfigLoader, ssmParamGetter, ssmSecretStore, ssmTokenStore, type AppSecrets } from './config';
+import { reply, type Ctx, type GitlabTokenStore, type Reply, type SecretStore } from './context';
 import { createGitlabClient, normalizeGitlabHost } from './gitlab/client';
 import { serviceDb, userDb, type Db } from './db';
 import { createAppJwt, createInstallationTokens } from './github/auth';
@@ -48,6 +48,9 @@ export interface Deps {
   now(): number;
   log(entry: Record<string, unknown>): void;
   gitlabToken?: GitlabTokenStore;
+  slackWebhook?: SecretStore;
+  /** Public https origin of the app for links in Slack messages. */
+  appUrl?: string;
 }
 
 const json = (r: Reply) => ({
@@ -79,6 +82,8 @@ function buildCtx(deps: Deps, secrets: AppSecrets, service: Db): Ctx {
     now: deps.now,
     log: deps.log,
     gitlabToken: deps.gitlabToken,
+    slackWebhook: deps.slackWebhook,
+    appUrl: deps.appUrl,
     fetch: deps.fetch,
     gitlab: async () => {
       if (!deps.gitlabToken) return null;
@@ -211,6 +216,7 @@ function defaultDeps(): Deps {
   const backendUrl = env.AMPLIFY_BACKEND_URL ?? '';
   const key = env.AMPLIFY_BACKEND_PUBLISHABLE_KEY ?? '';
   const loader = createConfigLoader(ssmParamGetter(), env.SSM_PREFIX ?? '/aikido-pr-insights/production/github');
+  const ssmBase = (env.SSM_PREFIX ?? '/aikido-pr-insights/production/github').replace(/\/+$/, '');
   return {
     secrets: loader,
     service: () => serviceDb(backendUrl),
@@ -221,6 +227,8 @@ function defaultDeps(): Deps {
     guardrail: guardrailFromEnv(env),
     now: Date.now,
     log: (entry) => console.log(JSON.stringify(entry)),
-    gitlabToken: ssmTokenStore(`${(env.SSM_PREFIX ?? '/aikido-pr-insights/production/github').replace(/\/+$/, '')}/gitlab-token`),
+    gitlabToken: ssmTokenStore(`${ssmBase}/gitlab-token`),
+    slackWebhook: ssmSecretStore(`${ssmBase}/slack-webhook`),
+    appUrl: env.APP_URL || undefined,
   };
 }

@@ -1,7 +1,7 @@
 import type { Db, DbQuery, DbResult } from '../db';
 
 type Rec = Record<string, unknown>;
-const PK: Record<string, string> = { repos: 'full_name', github_installations: 'installation_id', webhook_deliveries: 'delivery_id', ai_runs: 'id', reply_classifications: 'thread_id' };
+const PK: Record<string, string> = { repos: 'full_name', github_installations: 'installation_id', webhook_deliveries: 'delivery_id', ai_runs: 'id', reply_classifications: 'thread_id', slack_notifications_sent: 'thread_id,rule' };
 const same = (a: Rec, b: Rec, cols: string) => cols.split(',').every((c) => a[c] === b[c]);
 
 /** In-memory backend with PostgREST-like insert/upsert (merge) semantics for the tables the Lambda writes. */
@@ -54,7 +54,7 @@ export function fakeDb(seed: Record<string, Rec[]> = {}, opts: { whoami?: unknow
             writes.push(`insert:${table}`);
             const pk = PK[table];
             for (const r of arr(input)) {
-              if (pk && rows(table).some((x) => x[pk] === r[pk])) return { data: null, error: { message: 'duplicate' } };
+              if (pk && rows(table).some((x) => same(x, r, pk))) return { data: null, error: { message: 'duplicate' } };
               rows(table).push({ ...r });
             }
             return { data: null, error: null };
