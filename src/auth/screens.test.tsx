@@ -90,6 +90,11 @@ describe('AuthGate', () => {
       expect(shown()).toHaveTextContent('every AWS Continuum finding');
       expect(screen.getByText('aws-continuum[bot]')).toBeInTheDocument();
     });
+    it('says that AWS Continuum fix pull requests are tracked', async () => {
+      renderGate(createFakeAuthClient(users()).client, '');
+      await screen.findByRole('heading', { level: 1, name: /Know what your team did/ });
+      expect(screen.getByText(/AWS Continuum fix pull requests are parsed/)).toBeInTheDocument();
+    });
     it('shows the assistant recording with steps that jump to their moment', async () => {
       renderGate(createFakeAuthClient(users()).client, '');
       const video = (await screen.findByLabelText(/Recording of the FindingTrail assistant/)) as HTMLVideoElement;

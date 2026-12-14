@@ -215,7 +215,7 @@ const SHOWCASE: { id: string; label: string; title: string; text: string; image:
     title: 'Every finding, in one searchable timeline',
     text: 'Filter thousands of scanner threads by severity, tool, status and reply. Open any thread to see the bot comment, every developer answer and the outcome.',
     image: '/landing/explorer.webp',
-    alt: 'Thread explorer with severity KPIs, filters and finding cards from five scanners',
+    alt: 'Thread explorer with severity KPIs, filters and finding cards from several scanners',
   },
   {
     id: 'metrics',
@@ -299,7 +299,7 @@ function Showcase() {
 }
 
 const FEATURES: { icon: ReactNode; title: string; text: string }[] = [
-  { icon: <LayersIcon size={20} />, title: 'Six scanners, one model', text: 'Aikido, Snyk, Wiz Code, SonarQube Cloud, Dependabot and AWS Continuum comments and pull requests are parsed into one severity scale and one finding type list.' },
+  { icon: <LayersIcon size={20} />, title: 'Six scanners, one model', text: 'Aikido, Snyk, Wiz Code, SonarQube Cloud, Dependabot comments and AWS Continuum fix pull requests are parsed into one severity scale and one finding type list.' },
   { icon: <ClockIcon size={20} />, title: 'Accountability without blame', text: 'See who answers findings, how fast, and which pull requests were merged with findings still open.' },
   { icon: <SparkIcon size={20} />, title: 'AI that explains, not guesses', text: 'Amazon Bedrock classifies developer replies as fixed, false positive, accepted risk or question, and writes a scanner comparison grounded in your numbers.' },
   { icon: <WandIcon size={20} />, title: 'Dashboards on request', text: 'Describe the view you need. The assistant drafts the widgets; you decide what to save and what to publish.' },
@@ -535,7 +535,7 @@ export function Landing({ onSignIn, onDemo, onSignUp }: { onSignIn: () => void; 
           <div className="hero-visual reveal" onFocus={() => setStoryPaused(true)} onBlur={() => setStoryPaused(false)}>
             <div className="browser hero-shot">
               <div className="browser-bar" aria-hidden="true"><span /><span /><span /><em>findingtrail.amplify.app</em></div>
-              <img src="/landing/explorer.webp" alt="FindingTrail thread explorer with live data from five scanners" width={1800} height={834} decoding="async" />
+              <img src="/landing/explorer.webp" alt="FindingTrail thread explorer with live data from several scanners" width={1800} height={834} decoding="async" />
             </div>
             <FindingStory index={story} onPick={setStory} />
           </div>
