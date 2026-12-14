@@ -127,7 +127,7 @@ describe('by tool', () => {
   it('counts threads per tool, never counts scan_passed, and drills down by tool', () => {
     const agg = aggregateSnapshots(snapshots);
     const keys = agg.byTool.map((b) => b.key).sort();
-    expect(keys).toEqual(['aikido', 'dependabot', 'snyk', 'sonarqube', 'wiz']);
+    expect(keys).toEqual(['aikido', 'continuum', 'dependabot', 'snyk', 'sonarqube', 'wiz']);
     for (const b of agg.byTool) expect(b.drillDown.tool).toBe(b.key);
     expect(agg.byTool.reduce((n, b) => n + b.count, 0)).toBe(agg.total.count);
     expect(snapshots.every((s) => s.countsByType['scan_passed'] === undefined)).toBe(true);
@@ -197,6 +197,6 @@ describe('Continuum pull_request threads in snapshots', () => {
     const sum = (list: ReturnType<typeof buildSnapshots>, tool: string) => list.reduce((n, s) => n + (s.countsByTool[tool] ?? 0), 0);
     const withC = buildSnapshots([...base, t({ id: 'z' })]);
     for (const tool of ['aikido', 'snyk', 'wiz', 'sonarqube']) expect(sum(withC, tool)).toBe(sum(snapshots, tool));
-    expect(sum(withC, 'continuum')).toBe(1);
+    expect(sum(withC, 'continuum')).toBe(sum(snapshots, 'continuum') + 1);
   });
 });

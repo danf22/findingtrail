@@ -37,7 +37,7 @@ describe('buildSeedSql()', () => {
     expect(count('threads')).toBe(ds.threads.length);
     // Comment bodies can span lines, so rows are counted by their leading github_id.
     const comments = out.match(/insert into public\.comments \([^)]*\) values\n([\s\S]*?)\non conflict/)![1]!;
-    expect(comments.match(/^  \(\d+, /gm)).toHaveLength(ds.comments.length);
+    expect(comments.match(/^  \(-?\d+, /gm)).toHaveLength(ds.comments.length);
     expect(count('app_config')).toBe(1);
   });
   it("marks every repo row with source 'demo'", () => {

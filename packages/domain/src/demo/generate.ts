@@ -1,4 +1,4 @@
-import { buildConversationThreads, buildInlineThreads } from '../threads';
+import { buildConversationThreads, buildInlineThreads, buildPullRequestThreads, type PullRequestInput } from '../threads';
 import { DEPENDENCY_UPDATE_TYPE, parseFinding, withPrTitleSeverity } from '../parser';
 import { parseToolComment } from '../tool-parsers';
 import { DEFAULT_TOOLS, type ToolConfig } from '../tools';
@@ -91,6 +91,7 @@ export const DEMO_SNYK_LOGIN = 'snyk-io[bot]';
 export const DEMO_WIZ_LOGIN = 'wiz-demo-tenant-app[bot]';
 export const DEMO_SONAR_LOGIN = 'sonarqubecloud[bot]';
 export const DEMO_DEPENDABOT_LOGIN = 'dependabot[bot]';
+export const DEMO_CONTINUUM_LOGIN = 'aws-continuum[bot]';
 /** What the advisory lookup gives a demo Dependabot PR, by PR number (no PRNG draw, so the rest of the data is unchanged). */
 const DEMO_DEPENDABOT_FINDINGS: ParsedFinding[] = [
   { type: 'dependencies', severity: 'high' },
@@ -314,6 +315,7 @@ export function generateDemoDataset(options: DemoOptions = {}): DemoDataset {
   }
 
   appendOtherToolThreads(seed + 1, nowMs, prs, threads, comments);
+  appendContinuumPullRequests(seed + 2, nowMs, prs, threads, comments);
   for (const pr of prs) {
     pr.mergedWithOpenFinding =
       pr.mergedAt !== null &&
@@ -550,6 +552,129 @@ function appendOtherToolThreads(
       firstDevReplyAt: th.firstDevReplyAt,
       resolvedAt: resolved ? m!.at : null,
       createdAt: th.comments[0].createdAt,
+      tool: th.tool,
+    });
+    for (const c of th.comments) {
+      comments.push({
+        githubId: c.id,
+        threadId: th.id,
+        author: c.author,
+        role: c.role,
+        body: c.body,
+        createdAt: c.createdAt,
+        updatedAt: c.updatedAt ?? c.createdAt,
+        deleted: false,
+        url: c.url ?? '',
+      });
+    }
+  }
+}
+
+/** Invented fix descriptions in the shape of a Continuum PR: a risk assessment with the severity line. */
+const CONTINUUM_FIXES: { title: string; path: string; text: string }[] = [
+  { title: 'Check ownership before returning an order', path: 'src/orders/handler.ts', text: 'The order handler returns any order by id. The fix compares the order owner with the caller.' },
+  { title: 'Require a role on the export endpoint', path: 'src/reports/export.ts', text: 'The export route skips the role check. The fix rejects callers without the reports role.' },
+  { title: 'Scope the document query to the tenant', path: 'src/docs/queries.ts', text: 'The document query filters only by id. The fix adds the tenant to the filter.' },
+  { title: 'Validate the redirect target after sign-in', path: 'src/auth/callback.ts', text: 'The callback follows any redirect parameter. The fix allows only relative paths.' },
+];
+/** Planned outcome per demo Continuum PR, in order: 5 open, 2 merged, 1 closed without merge. */
+const CONTINUUM_STATES: DemoPullRequest['state'][] = ['open', 'merged', 'open', 'open', 'closed', 'open', 'merged', 'open'];
+/**
+ * Adds 8 synthetic AWS Continuum fix PRs (numbers 900+) with their own PRNG (`seed + 2`), after every other tool,
+ * so no earlier data changes. Each PR becomes one `pull_request` thread through `buildPullRequestThreads`
+ * and `parseToolComment`. A merged PR is resolved by a developer at merge time.
+ */
+function appendContinuumPullRequests(
+  seed: number,
+  nowMs: number,
+  prs: DemoPullRequest[],
+  threads: DemoThread[],
+  comments: DemoComment[],
+): void {
+  const rng = createRng(seed);
+  const iso = (ms: number) => new Date(ms).toISOString();
+  const repos = [...new Set(prs.map((p) => p.repo))];
+  const tool = DEMO_TOOLS.find((t) => t.id === 'continuum')!;
+  const pulls: PullRequestInput[] = [];
+  const raw: GithubComment[] = [];
+  const mergers = new Map<string, string>();
+  let replyId = 90_000;
+  CONTINUUM_STATES.forEach((state, i) => {
+    const repo = repos[i % repos.length]!;
+    const number = 900 + Math.floor(i / repos.length);
+    const fix = CONTINUUM_FIXES[i % CONTINUUM_FIXES.length]!;
+    const severity = rng.pick(['Critical', 'High', 'Medium', 'Low']);
+    const createdMs = nowMs - rng.int(3, 40) * DAY - rng.int(0, 23) * HOUR;
+    const endMs = Math.min(createdMs + rng.int(1, 5) * DAY, nowMs);
+    const url = `https://github.example/${repo}/pull/${number}`;
+    const dev = rng.pick(DEV_LOGINS);
+    pulls.push({
+      id: 70_000 + i,
+      repo,
+      number,
+      title: `Continuum fix: ${fix.title}`,
+      body: `## Risk assessment\n\n**Severity: ${severity}**\n\n${fix.text}\n\nChanged file: \`${fix.path}\``,
+      author: DEMO_CONTINUUM_LOGIN,
+      authorType: 'Bot',
+      createdAt: iso(createdMs),
+      url,
+    });
+    prs.push({
+      repo,
+      number,
+      title: `Continuum fix: ${fix.title}`,
+      author: DEMO_CONTINUUM_LOGIN,
+      state,
+      baseRef: 'main',
+      createdAt: iso(createdMs),
+      mergedAt: state === 'merged' ? iso(endMs) : null,
+      closedAt: state === 'open' ? null : iso(endMs),
+      url,
+      mergedWithOpenFinding: false,
+    });
+    if (state === 'merged') mergers.set(`${repo}#${number}`, dev);
+    // A reply or two on some PRs, so the demo has response times for Continuum.
+    if (i % 3 === 0 || state === 'merged') {
+      const replies = state === 'merged' ? 2 : 1;
+      let at = createdMs;
+      for (let r = 0; r < replies; r++) {
+        at = Math.min(at + rng.int(1, 20) * HOUR, nowMs);
+        const id = ++replyId;
+        raw.push({
+          id,
+          kind: 'conversation',
+          repo,
+          prNumber: number,
+          author: dev,
+          authorType: 'User',
+          body: rng.pick(['Looking at the change.', 'Checked the test, this looks right.', 'Will review it tomorrow.']),
+          createdAt: iso(at),
+          updatedAt: iso(at),
+          url: `${url}#issuecomment-${id}`,
+        });
+      }
+    }
+  });
+  for (const th of buildPullRequestThreads(pulls, raw, DEMO_TOOLS)) {
+    const finding = parseToolComment(th.tool, th.comments[0]!.body, tool.rules, th.path);
+    const pr = prs.find((p) => p.repo === th.repo && p.number === th.prNumber)!;
+    const merged = pr.state === 'merged';
+    threads.push({
+      id: th.id,
+      repo: th.repo,
+      prNumber: th.prNumber,
+      kind: th.kind,
+      path: th.path,
+      line: th.line,
+      findingType: finding.type,
+      severity: finding.severity,
+      resolved: merged,
+      resolvedBy: merged ? mergers.get(`${th.repo}#${th.prNumber}`)! : null,
+      resolvedByKind: merged ? 'person' : null,
+      outdated: false,
+      firstDevReplyAt: th.firstDevReplyAt,
+      resolvedAt: merged ? pr.mergedAt : null,
+      createdAt: th.comments[0]!.createdAt,
       tool: th.tool,
     });
     for (const c of th.comments) {

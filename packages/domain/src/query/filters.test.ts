@@ -32,7 +32,7 @@ describe('applyFilters', () => {
   it('resolved and dev reply', () => {
     const open = applyFilters(rows, { resolved: false });
     const done = applyFilters(rows, { resolved: true });
-    expect(open.length + done.length).toBe(rows.filter((r) => r.thread.kind === 'inline').length);
+    expect(open.length + done.length).toBe(rows.filter((r) => r.thread.kind !== 'conversation').length);
     const replied = applyFilters(rows, { hasDevReply: true });
     const noReply = applyFilters(rows, { hasDevReply: false });
     expect(replied.length + noReply.length).toBe(rows.length);
