@@ -5,6 +5,8 @@ import type { FindingItem, SlackRule } from './message';
 type Rec = Record<string, unknown>;
 const PAGE = 1000;
 const HOUR_MS = 3_600_000;
+/** Evaluation stops when less than this remains before the Lambda deadline. */
+const EVAL_MIN_REMAINING_MS = 5000;
 export interface SlackConfig {
   enabled: boolean;
   enabledAt: number | null;
@@ -36,9 +38,12 @@ export async function loadSlackConfig(ctx: Ctx): Promise<SlackConfig | null> {
     noReplyHours: Number.isFinite(hours) && hours >= 1 && hours <= 720 ? hours : 48,
   };
 }
-async function pages(read: (from: number, to: number) => PromiseLike<{ data: Rec[] | null; error: unknown }>): Promise<Rec[]> {
+async function pages(read: (from: number, to: number) => PromiseLike<{ data: Rec[] | null; error: unknown }>): Promise<Rec[]>;
+async function pages(read: (from: number, to: number) => PromiseLike<{ data: Rec[] | null; error: unknown }>, stop: () => boolean): Promise<Rec[] | null>;
+async function pages(read: (from: number, to: number) => PromiseLike<{ data: Rec[] | null; error: unknown }>, stop?: () => boolean): Promise<Rec[] | null> {
   const out: Rec[] = [];
   for (let from = 0; ; from += PAGE) {
+    if (stop?.()) return null;
     const rows = (await ok(read(from, from + PAGE - 1))) ?? [];
     out.push(...rows);
     if (rows.length < PAGE) return out;
@@ -59,23 +64,26 @@ async function openThreads(ctx: Ctx, severity: 'critical' | 'high'): Promise<Rec
  * keep each rule to one message. Rules A and C only look at threads created after the switch went on; rule B only at
  * pull requests merged after that.
  */
-export async function evaluateRules(ctx: Ctx, cfg: SlackConfig): Promise<{ candidates: Candidate[] }> {
-  if (!cfg.enabled || cfg.enabledAt === null || !(cfg.ruleNewFinding || cfg.ruleMergedOpen || cfg.ruleNoReply)) return { candidates: [] };
+export async function evaluateRules(ctx: Ctx, cfg: SlackConfig, deadline = Infinity): Promise<{ candidates: Candidate[]; timedOut: boolean }> {
+  if (!cfg.enabled || cfg.enabledAt === null || !(cfg.ruleNewFinding || cfg.ruleMergedOpen || cfg.ruleNoReply)) return { candidates: [], timedOut: false };
   const enabledAt = cfg.enabledAt;
   const now = ctx.now();
   const sent = await sentKeys(ctx);
   const threads = [...(await openThreads(ctx, 'critical')), ...(await openThreads(ctx, 'high'))];
-  const mergedCache = new Map<string, number | null>();
-  const mergedAt = async (repo: string, n: number): Promise<number | null> => {
-    const key = `${repo}#${n}`;
-    if (!mergedCache.has(key)) {
-      const pr = ((await ok(ctx.service.from('pull_requests').select('repo,number,merged_at').eq('repo', repo).eq('number', n))) ?? [])[0];
-      mergedCache.set(key, time(pr?.merged_at));
-    }
-    return mergedCache.get(key) ?? null;
-  };
+  const outOfTime = () => deadline - ctx.now() < EVAL_MIN_REMAINING_MS;
+  let merged: Map<string, number | null> | null = null;
+  if (cfg.ruleMergedOpen) {
+    const prs = await pages((a, b) => ctx.service.from('pull_requests').select('repo,number,merged_at').order('repo').order('number').range(a, b), outOfTime);
+    if (!prs) return { candidates: [], timedOut: true };
+    merged = new Map(prs.map((r) => [`${String(r.repo)}#${Number(r.number)}`, time(r.merged_at)]));
+  }
   const candidates: Candidate[] = [];
+  let timedOut = false;
   for (const t of threads) {
+    if (outOfTime()) {
+      timedOut = true;
+      break;
+    }
     const type = typeof t.finding_type === 'string' ? t.finding_type : null;
     if (!type || (NON_FINDING_TYPES as readonly string[]).includes(type)) continue;
     const id = String(t.id);
@@ -85,16 +93,16 @@ export async function evaluateRules(ctx: Ctx, cfg: SlackConfig): Promise<{ candi
     const rules: SlackRule[] = [];
     const todo = (rule: SlackRule) => !sent.has(`${id}|${rule}`);
     if (cfg.ruleNewFinding && todo('new_finding') && fresh && (severity === 'critical' || cfg.minSeverity === 'high')) rules.push('new_finding');
-    if (cfg.ruleMergedOpen && todo('merged_open')) {
-      const merged = await mergedAt(String(t.repo), Number(t.pr_number));
-      if (merged !== null && merged >= enabledAt) rules.push('merged_open');
+    if (merged && todo('merged_open')) {
+      const at = merged.get(`${String(t.repo)}#${Number(t.pr_number)}`) ?? null;
+      if (at !== null && at >= enabledAt) rules.push('merged_open');
     }
     if (cfg.ruleNoReply && todo('no_reply') && fresh && severity === 'critical' && !t.first_dev_reply_at && now - (createdAt as number) >= cfg.noReplyHours * HOUR_MS) rules.push('no_reply');
     if (!rules.length) continue;
     candidates.push({ createdAt: createdAt ?? 0, item: { threadId: id, tool: String(t.tool ?? ''), repo: String(t.repo), prNumber: Number(t.pr_number), severity, findingType: type, rules } });
   }
   candidates.sort((a, b) => Number(b.item.severity === 'critical') - Number(a.item.severity === 'critical') || a.createdAt - b.createdAt);
-  return { candidates };
+  return { candidates, timedOut };
 }
 /** Records notified rules so they never fire again. Idempotent. */
 export async function recordSent(ctx: Ctx, items: FindingItem[], outcome: 'sent' | 'summarized'): Promise<void> {

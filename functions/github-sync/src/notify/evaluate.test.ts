@@ -58,3 +58,23 @@ describe('evaluateRules', () => {
     expect(cand[0]).toEqual({ id: 'c', rules: ['no_reply'] });
   });
 });
+describe('evaluateRules time budget', () => {
+  it('stops with the candidates found so far when the deadline is crossed during evaluation', async () => {
+    const s = setup({ seed: { threads: [thread('a'), thread('b'), thread('c')] } });
+    const cfg = (await loadSlackConfig(s.ctx))!;
+    let calls = 0;
+    s.ctx.now = () => NOW + (calls++ >= 3 ? 10_000 : 0);
+    const res = await evaluateRules(s.ctx, cfg, NOW + 8000);
+    expect(res.timedOut).toBe(true);
+    expect(res.candidates.length).toBeLessThan(3);
+  });
+  it('reads merged pull requests in bulk, not one query per pull request', async () => {
+    const s = setup({ seed: { threads: [thread('a', { pr_number: 1 }), thread('b', { pr_number: 2 })], pull_requests: [{ repo: 'acme/a', number: 1, merged_at: AFTER }] } });
+    const cfg = (await loadSlackConfig(s.ctx))!;
+    const from = s.ctx.service.from.bind(s.ctx.service);
+    const tables: string[] = [];
+    s.ctx.service.from = ((t: string) => (tables.push(t), from(t))) as typeof s.ctx.service.from;
+    await evaluateRules(s.ctx, cfg);
+    expect(tables.filter((t) => t === 'pull_requests')).toHaveLength(1);
+  });
+});
