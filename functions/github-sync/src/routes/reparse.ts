@@ -9,8 +9,11 @@ import { getPull } from '../sync/ingest';
 import type { SyncEnv } from '../sync/config';
 
 type Rec = Record<string, unknown>;
-/** Tools whose stored threads can be parsed again. Aikido is left out: its AutoFix severity needs the PR body. */
-export const REPARSE_TOOLS = ['sonarqube', 'snyk', 'dependabot', 'wiz'] as const;
+/**
+ * Tools whose stored threads can be parsed again. Aikido AutoFix threads are left alone (their severity can come from
+ * the PR body, which is not stored); every other Aikido thread is parsed from its stored first comment.
+ */
+export const REPARSE_TOOLS = ['aikido', 'sonarqube', 'snyk', 'dependabot', 'wiz'] as const;
 const PAGE = 200;
 const GUARD_MS = 15_000;
 
@@ -27,7 +30,7 @@ const isCursor = (v: unknown): v is Cursor =>
   typeof v === 'object' && v !== null && typeof (v as Cursor).tool === 'string' && Number.isInteger((v as Cursor).offset) && (v as Cursor).offset >= 0;
 
 /**
- * Recomputes `finding_type` and `severity` of stored threads after a parser change. SonarQube, Snyk and Wiz are
+ * Recomputes `finding_type` and `severity` of stored threads after a parser change. Aikido, SonarQube, Snyk and Wiz are
  * parsed again from the stored first scanner comment; Dependabot reads the PR body from GitHub and looks up the
  * advisories the bumps fix. Pages through threads by id and stops with `partial` and a `next` cursor near the deadline.
  * Invoked directly (IAM), never through the function URL.
@@ -98,6 +101,8 @@ export async function reparseThreads(ctx: Ctx, input: ReparseInput, deadline: nu
             const sorted = [...comments].sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)) || Number(a.github_id) - Number(b.github_id));
             const first = sorted.find((c) => c.role === 'aikido') ?? sorted[0];
             if (first) finding = parseToolComment(tool, String(first.body ?? ''), rules, (t.path as string | null) ?? null);
+            // The stored severity of an AutoFix thread may come from the PR title or body, which are not available here.
+            if (tool === 'aikido' && finding?.type === 'autofix') finding = null;
           }
           if (!finding) {
             stats.skipped++;
@@ -112,11 +117,14 @@ export async function reparseThreads(ctx: Ctx, input: ReparseInput, deadline: nu
       }
     }
   } catch (e) {
-    if (!(e instanceof Error && e.message === 'time_budget')) throw e;
+    const timeBudget = e instanceof Error && e.message === 'time_budget';
+    // Any other failure is turned into a resumable answer too, e.g. a transient network error ("fetch failed") while
+    // reading a pull request: the work done so far is saved and the caller continues from the same cursor.
+    const code = timeBudget ? null : e instanceof Error ? e.message.split(' ')[0] : 'unknown';
     if (pending.length) await upsertBatches(ctx.service, 'threads', pending, 'id');
     stats.changed += pending.length;
-    ctx.log({ event: 'reparse_partial', ...stats, next: cursor });
-    return reply(200, { status: 'partial', ...stats, next: cursor });
+    ctx.log({ event: 'reparse_partial', ...stats, next: cursor, ...(code ? { code } : {}) });
+    return reply(200, { status: 'partial', ...stats, next: cursor, ...(code ? { error: code } : {}) });
   }
   ctx.log({ event: 'reparse_done', ...stats });
   return reply(200, { status: 'ok', ...stats, next: null });

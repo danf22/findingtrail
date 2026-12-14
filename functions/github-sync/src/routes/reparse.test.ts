@@ -98,9 +98,37 @@ describe('reparseThreads', () => {
     expect(byId(s.db.rows('threads'), 'a2')).toMatchObject({ finding_type: 'upgrade_risk' });
   });
 
-  it('rejects unknown tools, Aikido and a bad cursor', async () => {
+  it('rates stored Aikido AI code review threads as info and leaves AutoFix threads alone', async () => {
+    const AI = 'Prefer a plain callback here.\n<details>\n<summary>**:sparkles: AI Reasoning**</summary>\nSynthetic reasoning text.\n</details>';
+    const AUTOFIX = '**Fix 1 issue** [Aikido] Fix 1 critical issue in synthetic-lib';
+    const s = setup({
+      threads: [
+        thread('a1', 'aikido', 3, { kind: 'inline', path: 'src/a.ts', finding_type: 'code_quality' }),
+        thread('a2', 'aikido', 3, { finding_type: 'autofix', severity: 'high' }),
+      ],
+      comments: [comment(1, 'a1', AI), comment(2, 'a1', 'Fixed', 'dev', '2026-01-11T00:00:00Z'), comment(3, 'a2', AUTOFIX)],
+    });
+    const r = await reparseThreads(s.ctx, { tools: ['aikido'] }, NOW + 300_000);
+    expect(body(r)).toMatchObject({ status: 'ok', checked: 2, changed: 1, skipped: 1 });
+    expect(byId(s.db.rows('threads'), 'a1')).toMatchObject({ finding_type: 'code_quality', severity: 'info' });
+    expect(byId(s.db.rows('threads'), 'a2')).toMatchObject({ finding_type: 'autofix', severity: 'high' });
+  });
+  it('answers partial with the error code when a read fails, keeping the work done', async () => {
+    const s = setup({ threads: [thread('k1', 'snyk', 4), thread('k2', 'snyk', 5)], comments: [comment(1, 'k1', MERGE_RISK), comment(2, 'k2', MERGE_RISK)] });
+    let reads = 0;
+    const from = s.db.db.from.bind(s.db.db);
+    s.db.db.from = (t: string) => {
+      if (t === 'comments' && ++reads === 2) throw new Error('fetch failed');
+      return from(t);
+    };
+    const r = await reparseThreads(s.ctx, { tools: ['snyk'] }, NOW + 300_000);
+    expect(r.statusCode).toBe(200);
+    expect(body(r)).toMatchObject({ status: 'partial', changed: 1, error: 'fetch', next: { tool: 'snyk', offset: 1 } });
+    expect(byId(s.db.rows('threads'), 'k1')).toMatchObject({ finding_type: 'upgrade_risk' });
+  });
+  it('rejects unknown tools and a bad cursor', async () => {
     const s = setup({});
-    for (const input of [{ tools: ['aikido'] }, { tools: [] }, { tools: 'snyk' }, { tools: ['snyk'], next: { tool: 'wiz', offset: 0 } }, { next: { tool: 'snyk', offset: -1 } }]) {
+    for (const input of [{ tools: ['gitlab'] }, { tools: [] }, { tools: 'snyk' }, { tools: ['snyk'], next: { tool: 'wiz', offset: 0 } }, { next: { tool: 'snyk', offset: -1 } }]) {
       expect((await reparseThreads(s.ctx, input, NOW + 300_000)).statusCode).toBe(400);
     }
   });
