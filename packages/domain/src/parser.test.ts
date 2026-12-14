@@ -31,6 +31,29 @@ describe('parseFinding', () => {
     expect(parseFinding(body, DEFAULT_PARSER_RULES, 'src/a.ts', 'snyk').severity).not.toBe('info');
     expect(parseFinding(`**SQL injection** - high severity\n${body}`).severity).toBe('high');
   });
+  it('rates the Feedback-block variant of Aikido AI code review comments as info', () => {
+    const body = [
+      'The placeholder value in this file looks like temporary scaffolding and would break a real deployment.',
+      '',
+      '<details>',
+      '<summary>Feedback</summary>',
+      '',
+      'Post a comment with the following structure to provide feedback on this finding:',
+      '',
+      '```',
+      '@AikidoSec feedback: [FEEDBACK]',
+      '```',
+      '</details>',
+    ].join('\n');
+    expect(parseFinding(body, DEFAULT_PARSER_RULES, 'config/compute.tf')).toEqual({ type: 'iac', severity: 'info' });
+    expect(parseFinding(body).severity).toBe('info');
+    expect(parseFinding(body, DEFAULT_PARSER_RULES, 'a.ts', 'snyk').severity).not.toBe('info');
+    expect(parseFinding(`**Hardcoded secret**\n${body}`).severity).toBe('unknown');
+  });
+  it('keeps human replies to Aikido threads unknown', () => {
+    expect(parseFinding('why is this one not flagged?').severity).toBe('unknown');
+    expect(parseFinding('Addressed in 07cf692: function broken down into smaller helpers').severity).toBe('unknown');
+  });
   it('uses configurable rules and ignores invalid regexes', () => {
     const rules = {
       types: [{ value: 'x', pattern: '(' }, { value: 'custom', pattern: 'foo' }],

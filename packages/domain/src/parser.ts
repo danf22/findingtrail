@@ -56,8 +56,11 @@ const ZEN_UPDATE_TITLE = /\bupdate zen firewall\b/i;
 const IAC_PATH = /(\.tf|\.tfvars|\.hcl|dockerfile|\.ya?ml|\.template\.json|\.bicep)$/i;
 /** Aikido findings open with a bold title; AI code review comments do not. */
 const HAS_TITLE = /^\s*\*\*[^*]+\*\*/;
-/** Aikido AI code review comments carry an "AI Reasoning" section and never a severity badge. */
-const AI_REVIEW = /\*\*:sparkles:\s*AI Reasoning\*\*/i;
+/**
+ * Aikido AI code review comments never carry a severity badge. They either have an "AI Reasoning" section
+ * or a plain sentence followed by a "Feedback" block that explains the `@AikidoSec feedback:` command.
+ */
+const AI_REVIEW = /\*\*:sparkles:\s*AI Reasoning\*\*|<summary>\s*Feedback\s*<\/summary>[\s\S]*@AikidoSec feedback:/i;
 function firstMatch<T extends string>(body: string, rules: { value: T; pattern: string }[]): T | null {
   for (const r of rules) {
     try {
