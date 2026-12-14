@@ -73,7 +73,7 @@ The [OWASP API review](owasp-api-review.md) is a read-only static review of comm
 | F1 | Medium | MFA is enforced only in the browser, not by the data API or the Lambdas | Open |
 | F2 | Medium | Admins could write any `app_config` column, including `gitlab_host` | Fixed (`6328aff`, column-level grant) |
 | F3 | Medium | Scanner identity matched by an unanchored substring of the comment author's login | Fixed (`3cb9bc6`, bot author required and patterns anchored) |
-| F4 | Medium | Unauthenticated Function URLs, a database row per rejected webhook, no throttle | Partly fixed (`67e5a5e` stops the per-request rows and adds alarms; `6af4a03` and the template add optional reserved concurrency). Both Function URLs are still `AuthType: NONE` and no WAF or CloudFront rate limit is in place. |
+| F4 | Medium | Unauthenticated Function URLs, a database row per rejected webhook, no throttle | Partly fixed (`67e5a5e` stops the per-request rows and adds alarms; `6af4a03` and the template add optional reserved concurrency, which production now applies: 20 for the sync function and 50 for the chat function; the error and throttle alarms notify through an SNS topic). Both Function URLs are still `AuthType: NONE` and no WAF or CloudFront rate limit is in place. |
 | F5 | Medium | No global AI spend cap, chat quota refunded after billed failures | Fixed (`c0a0064`, global daily cap and refund only when unbilled) |
 | F6 | Low-Medium | Every verified `@amazon.com` self sign-up is an auditor | Open |
 | F7 | Low | `/connect/complete` accepts any installation id the App JWT can read | Open |
