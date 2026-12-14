@@ -29,7 +29,7 @@ How severity is derived when the comment has no severity label:
 - **Admin**: Settings has a Scanner tools table to enable or disable each tool and edit its bot login pattern.
 - **Stored values**: the role value `aikido` and `resolved_by_kind = 'aikido'` are kept as the generic "scanner bot" value (no data migration). The UI shows the tool name.
 
-Live URL: https://findingtrail.app (also at https://findingtrail.amplify.app). Judges: create an account with your @amazon.com email, see [Judge access](#judge-access). Built in Kiro with the AWS Agent Toolkit Amplify skill: see [docs/agent-toolkit.md](docs/agent-toolkit.md).
+Live URL: https://findingtrail.app (also at https://findingtrail.amplify.app). Judges: create an account with your @amazon.com email, see [Judge access](#judge-access). No account? Follow the 2 to 3 minute [demo script](docs/demo-script.md) in the public demo. Built in Kiro with the AWS Agent Toolkit Amplify skill: see [docs/agent-toolkit.md](docs/agent-toolkit.md).
 
 ## Screenshots
 All screenshots use the built-in demo data (synthetic repositories and developers).
@@ -76,6 +76,28 @@ All screenshots use the built-in demo data (synthetic repositories and developer
 - **Guardrails**: every Bedrock call goes through one Amazon Bedrock guardrail, enforced by IAM (see [Guardrails](#guardrails)).
 - Demo mode with synthetic data and no sign-in. In demo mode the AI screens show deterministic sample output labelled "sample, no model called"; Bedrock is never called from the browser.
 
+## Business model
+**The problem.** Teams that run several scanners get findings in several places. Each scanner console shows only its own findings, so nobody sees what developers did about them, which scanner is noisy, or how much time false positives take. The people who feel this are AppSec leads and engineering managers at small and mid-size software teams that run two or more of Aikido, Snyk, Wiz Code, SonarQube Cloud and Dependabot, on GitHub, GitLab or both.
+**What is bought.** The value metric is time and money lost to noise, plus proof of how findings were handled:
+- **Cost of false positives**: false positives × minutes × hourly rate per scanner (defaults 15 minutes, USD 75), so a team can see what each scanner's noise costs.
+- **Scanner comparison**: a per-scanner rating from reply, resolution and false-positive rates, to decide which tools to keep paying for.
+- **Evidence**: every finding thread with the developer's reply, the reply label (fixed, false positive, risk accepted), who resolved it and when, plus an executive PDF report and CSV export for audits and board reviews.
+**How it differs from a scanner console.** A scanner console shows that scanner's findings. FindingTrail reads the comments the scanners leave on pull and merge requests, so it works across tools and across GitHub and GitLab in one view, and it tracks what happened after the finding: the replies, the outcome and the time to respond. It also prices the false positives. It does not scan code and does not replace a scanner.
+**Pricing hypothesis (not validated).** No customer has paid for this and no pricing has been tested. These numbers are proposals to test in interviews:
+| Tier | Proposed price | Scope |
+| --- | --- | --- |
+| Free | USD 0 | Up to 3 repositories, one code host, thread explorer and metrics, no AI features |
+| Team | USD 8 per repository per month, minimum 10 repositories | GitHub and GitLab, AI report, assistant and Dashboard builder, executive PDF, CSV export |
+| Business | USD 15 per repository per month, or a flat annual price above 100 repositories | Team plus a dedicated workspace and priority support (needs multi-tenancy, see [Roadmap](#roadmap)) |
+A per-seat alternative (for example USD 12 per user per month for the people who read the dashboards) is also worth testing, because the readers are few compared with repositories.
+**Cost to serve (from the architecture, not from production billing).** The app runs on Amplify Gen 3 hosting and backend (PostgreSQL, auth) and two Lambda functions: one syncs GitHub and GitLab on demand and every 6 hours, one streams the assistant. Sync is mostly API calls and database writes. The executive report is built in the browser and costs nothing to serve. Bedrock is the main variable cost and it is capped: 30 assistant messages per user per UTC day and 1,000 messages per day for all users together (both adjustable by an admin), plus one guardrail on every call. With the default model, one assistant turn is about 18k input and 4.5k output tokens, roughly USD 0.035, so the daily ceiling bounds assistant spend at about USD 35 per day and an active user at about USD 1 per day. These are estimates; the real figures come from `ai_runs` and `chat_messages`. Hosting, database and Lambda costs have not been measured under real customer load. Today the app serves one workspace, so every customer would need its own deployment until multi-tenancy exists.
+## Roadmap
+Not built yet, in no particular order:
+- Multi-tenancy, so one deployment can serve several customers as a SaaS.
+- GitLab webhooks. Today GitLab syncs every 6 hours.
+- Report delivery by email (the executive report is a PDF you save from the browser).
+- Server-side MFA enforcement (today it is enforced in the app, see [Known limitation](#known-limitation-mfa-is-enforced-in-the-client)) and narrower auditor access. Both come from an internal security review.
+- More scanners.
 ## Architecture
 
 ![FindingTrail architecture on AWS: Amplify Gen 3 hosting and backend, two SAM Lambda functions reading GitHub and GitLab, EventBridge Scheduler, SSM Parameter Store and Amazon Bedrock with a guardrail](docs/architecture/findingtrail-architecture.png)
