@@ -56,6 +56,8 @@ const ZEN_UPDATE_TITLE = /\bupdate zen firewall\b/i;
 const IAC_PATH = /(\.tf|\.tfvars|\.hcl|dockerfile|\.ya?ml|\.template\.json|\.bicep)$/i;
 /** Aikido findings open with a bold title; AI code review comments do not. */
 const HAS_TITLE = /^\s*\*\*[^*]+\*\*/;
+/** Aikido AI code review comments carry an "AI Reasoning" section and never a severity badge. */
+const AI_REVIEW = /\*\*:sparkles:\s*AI Reasoning\*\*/i;
 function firstMatch<T extends string>(body: string, rules: { value: T; pattern: string }[]): T | null {
   for (const r of rules) {
     try {
@@ -85,9 +87,10 @@ export function parseFinding(
   let type = firstMatch(text, rules.types);
   if (aikido && !type && path && IAC_PATH.test(path)) type = 'iac';
   if (aikido && !type && text.trim() !== '' && !HAS_TITLE.test(text)) type = 'code_quality';
+  const aiReview = aikido && !HAS_TITLE.test(text) && AI_REVIEW.test(text);
   return {
     type: type ?? 'unknown',
-    severity: label ?? ((firstMatch(text, rules.severities) ?? 'unknown') as Severity),
+    severity: label ?? (aiReview ? 'info' : ((firstMatch(text, rules.severities) ?? 'unknown') as Severity)),
   };
 }
 

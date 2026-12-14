@@ -14,6 +14,23 @@ describe('parseFinding', () => {
   it('treats free text without a bold title as code quality, with unknown severity', () => {
     expect(parseFinding(noTypeSeverity[0].body)).toEqual({ type: 'code_quality', severity: 'unknown' });
   });
+  it('gives Aikido AI code review comments without a severity badge info severity', () => {
+    const body = [
+      'The comment says only the lockfile-resolved local binary is trusted, but `run_tool` still runs a global binary when found.',
+      '<details>',
+      '<summary>Details</summary>',
+      '',
+      '**:sparkles: AI Reasoning**',
+      '- The high risk path is reachable when the global binary exists.',
+      '',
+      '**:wrench: How do I fix it?**',
+      'Trace execution paths carefully.',
+      '</details>',
+    ].join('\n');
+    expect(parseFinding(body)).toEqual({ type: 'code_quality', severity: 'info' });
+    expect(parseFinding(body, DEFAULT_PARSER_RULES, 'src/a.ts', 'snyk').severity).not.toBe('info');
+    expect(parseFinding(`**SQL injection** - high severity\n${body}`).severity).toBe('high');
+  });
   it('uses configurable rules and ignores invalid regexes', () => {
     const rules = {
       types: [{ value: 'x', pattern: '(' }, { value: 'custom', pattern: 'foo' }],
