@@ -8,15 +8,16 @@ FindingTrail tracks every security finding that scanners post on pull and merge 
 | --- | --- | --- | --- |
 | Aikido | Verified | Inline findings (type, severity) and conversation comments | The original target of the app |
 | Wiz Code | Verified | Inline findings and the summary comment; bot logins are per tenant, so set the login pattern in Admin | wiz-demo/sorcery-solutions-frontend, m0n7i-Labs/insecure-java-app, mrichardson-wiz/juice-shop, Andrew-Klaas/juice-shop, sunnyg-ux/Vulnerabilities, aluiziod/juice-shop-test-sast, maheshwarigithub/testmahijuiceshop |
-| Snyk | Verified | Summary comment with counts per engine; Merge Risk reviews are stored as upgrade risk, outside the finding metrics | kt-npm-modules/svelte-adapter-azure-swa, Astainba/juice-shop, AfikApprisk/juiceshop15.3.0, didik-snyk/juice-shop-16, GoogleChrome/lighthouse |
-| SonarQube Cloud | Verified | Quality Gate summary only: type and severity from the failed conditions | timothe/demo-java-security, ansible/ansible-ui, plus private repositories |
-| Dependabot | Verified | The bumps listed in the PR description, matched against the GitHub Advisory Database. Off by default | Aikido-demo-apps/vulnerable-demo-app-1, ddev/ddev-intellij-plugin, plus other public repositories (341 threads) |
+| Snyk | Verified | Summary comment with counts per engine; Merge Risk reviews are stored as upgrade risk, outside the finding metrics | kt-npm-modules/svelte-adapter-azure-swa, Astainba/juice-shop, AfikApprisk/juiceshop15.3.0, didik-snyk/juice-shop-16, GoogleChrome/lighthouse, snyk-playground/juice-shop, elise-jones-snyk/juice-shop, didik-snyk/nodejs-goof, SherfeyInv/nx, stack-spot/citron-navigator |
+| SonarQube Cloud | Verified | Quality Gate summary only: type and severity from the failed conditions | timothe/demo-java-security, ansible/ansible-ui, thkruz/keeptrack.space, plus private repositories |
+| Dependabot | Verified | The bumps listed in the PR description, matched against the GitHub Advisory Database. Off by default | Aikido-demo-apps/vulnerable-demo-app-1, ddev/ddev-intellij-plugin, awslabs/aws-healthomics-tools, plus other public repositories (341 threads) |
 
 The "Verified against" repositories are on GitHub. The same parsers read GitLab merge request comments; GitLab bot logins differ per instance, so set the login patterns in Admin if a bot is not recognized.
 
 Only the comment formats observed in those repositories are parsed. Summary comments from Snyk, SonarQube Cloud and Wiz carry counts, not individual findings.
 
 How severity is derived when the comment has no severity label:
+- **Aikido:** an AI code review comment has no bold title and no severity badge. It is recognized by an `AI Reasoning` section, or by a plain sentence followed by a `Feedback` block, and gets severity `info`.
 - **SonarQube Cloud:** a failed rating condition maps its letter the way SonarQube defines it (E critical, D high, C medium, B low); Security Hotspots count as medium SAST; a gate that failed only on coverage or duplication is `info`. "The last analysis has failed" is a scan error, not a finding.
 - **Snyk:** a `Merge Risk` badge rates how likely an upgrade is to break the build, not a vulnerability, so it becomes `upgrade_risk` (info) and is left out of the finding metrics.
 - **Dependabot:** the Lambda reads the packages and versions from the PR description (or title) and asks the GitHub GraphQL API (`securityVulnerabilities`, filtered by the ecosystem from the `dependabot/<ecosystem>/...` branch) which advisories the update fixes. The highest fixed advisory sets the severity (type `dependencies`); an update that fixes none is a routine `dependency_update` outside the finding metrics. When the lookup fails, the thread keeps unknown severity.
@@ -100,7 +101,7 @@ Not built yet, in no particular order:
 - More scanners.
 ## Architecture
 
-![FindingTrail architecture on AWS: Amplify Gen 3 hosting and backend, two SAM Lambda functions reading GitHub and GitLab, EventBridge Scheduler, SSM Parameter Store and Amazon Bedrock with a guardrail](docs/architecture/findingtrail-architecture.png)
+![FindingTrail architecture on AWS: Amplify Gen 3 hosting on findingtrail.app and findingtrail.amplify.app, backend, two SAM Lambda functions reading GitHub and GitLab with CloudWatch logs and alarms, EventBridge Scheduler, SSM Parameter Store and Amazon Bedrock with a guardrail](docs/architecture/findingtrail-architecture.png)
 
 The diagram is drawn with the official AWS architecture icons; edit [`docs/architecture/findingtrail-architecture.drawio`](docs/architecture/findingtrail-architecture.drawio) in draw.io and export it again to update the image.
 
@@ -467,7 +468,7 @@ aws amplifygen3 db query "select column_name from information_schema.columns whe
 The last query confirms that `twoFactorEnabled` exists on `auth."user"`. The app reads that flag from the sign-in response and `getSession()`, not from SQL. No database function depends on it (an earlier `private.mfa_ok()` gate was dropped because SQL cannot read the column). Then sign in to https://findingtrail.amplify.app with an admin user, complete TOTP enrollment, and open the explorer, a thread, the dashboard and the CSV export; the export should add a row visible to admins in `audit_log`.
 
 ## Verification status
-Verified in production (https://findingtrail.amplify.app):
+Verified in production (https://findingtrail.app, also served at https://findingtrail.amplify.app):
 - Deployments from `main`, all migrations applied, `/health` 200, demo seed loaded.
 - Sign-in with mandatory TOTP in a browser and the admin role.
 - Self sign-up: on the local stack, @gmail.com, a look-alike `@amazon.com.evil.io` and an unverified @amazon.com account read no rows; after its emailed link was opened, the @amazon.com account read data as an auditor. In production, a non-Amazon sign-up got `can_read: false`, no threads, and 403 from the chat Lambda. A full sign-up with a real @amazon.com mailbox in production is not verified yet.
