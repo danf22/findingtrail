@@ -17,7 +17,8 @@ export async function postToSlack(url: string, message: SlackMessage, fetchFn: t
     if (res.status >= 200 && res.status < 300) return { ok: true };
     const out: PostResult = { ok: false, status: res.status };
     if (res.status === 429) {
-      const n = Number(res.headers.get('retry-after'));
+      const raw = res.headers.get('retry-after');
+      const n = raw === null || raw.trim() === '' ? NaN : Number(raw);
       if (Number.isFinite(n) && n >= 0) out.retryAfterSec = n;
     }
     return out;

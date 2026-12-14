@@ -19,6 +19,10 @@ describe('postToSlack', () => {
     expect(s.calls[0].init.signal).toBeInstanceOf(AbortSignal);
     expect(s.calls[0].init.method).toBe('POST');
   });
+  it('treats a 429 without Retry-After as unknown', async () => {
+    expect(await postToSlack(URL_OK, buildTestMessage(), fakeFetch(() => new Response('', { status: 429 })).f)).toEqual({ ok: false, status: 429 });
+  });
+
   it('maps 429 with Retry-After, 500 and a thrown error', async () => {
     expect(await postToSlack(URL_OK, buildTestMessage(), fakeFetch(() => new Response('', { status: 429, headers: { 'retry-after': '3' } })).f)).toEqual({ ok: false, status: 429, retryAfterSec: 3 });
     expect(await postToSlack(URL_OK, buildTestMessage(), fakeFetch(() => new Response('boom', { status: 500 })).f)).toEqual({ ok: false, status: 500 });
