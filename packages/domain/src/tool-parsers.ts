@@ -1,3 +1,4 @@
+import { parseContinuumBody } from './continuum';
 import { parseFinding, SCAN_ERROR_TYPE, SCAN_PASSED_TYPE, UPGRADE_RISK_TYPE } from './parser';
 import { DEFAULT_TOOLS } from './tools';
 import type { ParsedFinding, ParserRules, Severity } from './types';
@@ -153,5 +154,6 @@ export function parseToolComment(
   if (toolId === 'snyk') parsed = parseSnyk(text);
   else if (toolId === 'sonarqube') parsed = parseSonarQube(text);
   else if (toolId === 'wiz') parsed = parseWizSummary(text);
+  else if (toolId === 'continuum') parsed = parseContinuumBody(text);
   return parsed ?? parseFinding(text, rules, path, toolId);
 }

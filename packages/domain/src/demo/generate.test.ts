@@ -48,7 +48,7 @@ describe('generateDemoDataset', () => {
   });
   it('has threads for every tool, with a distinct id per (PR, tool) conversation', () => {
     expect(new Set(ds.threads.map((t) => t.tool))).toEqual(new Set(['aikido', 'snyk', 'wiz', 'sonarqube', 'dependabot']));
-    expect(ds.appConfig.tools.map((t) => t.id)).toEqual(['aikido', 'snyk', 'wiz', 'sonarqube', 'dependabot']);
+    expect(ds.appConfig.tools.map((t) => t.id)).toEqual(['aikido', 'snyk', 'wiz', 'sonarqube', 'dependabot', 'continuum']);
     expect(new Set(ds.threads.map((t) => t.id)).size).toBe(ds.threads.length);
     expect(new Set(ds.comments.map((c) => c.githubId)).size).toBe(ds.comments.length);
     const other = ds.threads.filter((t) => t.tool !== 'aikido');

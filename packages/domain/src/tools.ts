@@ -56,7 +56,12 @@ export const DEFAULT_TOOLS: ToolConfig[] = [
   // Observed login: sonarqubecloud[bot].
   { id: 'sonarqube', name: 'SonarQube Cloud', botPattern: '^(sonarqube?cloud|sonarcloud)(\\[bot\\])?$', enabled: true, verified: true, rules: NO_RULES },
   { id: 'dependabot', name: 'Dependabot', botPattern: '^dependabot(\\[bot\\])?$', enabled: false, verified: true, rules: DEPENDABOT_RULES },
+  // Continuum opens fix PRs and posts no comments: the finding is read from the PR description (see continuum.ts).
+  { id: 'continuum', name: 'AWS Continuum', botPattern: '^aws-continuum\\[bot\\]$', enabled: true, verified: true, rules: NO_RULES },
 ];
+/** Tools whose finding is the pull request itself (one thread per PR) instead of a comment. */
+export const PULL_REQUEST_TOOL_IDS: readonly string[] = ['continuum'];
+export const isPullRequestTool = (id: string): boolean => PULL_REQUEST_TOOL_IDS.includes(id);
 
 export const toolById = (tools: ToolConfig[], id: string): ToolConfig | undefined => tools.find((t) => t.id === id);
 

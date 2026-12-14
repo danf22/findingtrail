@@ -40,6 +40,12 @@ describe('classifyAuthor', () => {
     expect(classifyAuthor('snyk-io[bot]', 'Bot', 'aikido')).toBe('other_bot');
     expect(classifyAuthor('dev-snyk', 'User')).toBe('dev');
   });
+  it('classifies only the Continuum bot as a scanner', () => {
+    expect(classifyAuthor('aws-continuum[bot]', 'Bot')).toBe('aikido');
+    expect(classifyAuthor('aws-continuum', 'User')).toBe('dev');
+    expect(classifyAuthor('my-aws-continuum-bot', 'User')).toBe('dev');
+    expect(classifyAuthor('x-aws-continuum[bot]', 'Bot')).toBe('other_bot');
+  });
 });
 
 describe('toResolverKind', () => {

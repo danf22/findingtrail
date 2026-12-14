@@ -100,3 +100,10 @@ describe('Dependabot', () => {
     expect(parse('dependabot', dependabot, 'dependabot-superseded')).toEqual({ type: 'dependencies', severity: 'unknown' });
   });
 });
+describe('Continuum', () => {
+  it('reads severity and type from the PR description', () => {
+    const body = 'Invented fix.\n\n## Risk assessment\n**Severity: High**\n';
+    expect(parseToolComment('continuum', body)).toEqual({ type: 'sast', severity: 'high' });
+    expect(parseToolComment('continuum', 'no section')).toEqual({ type: 'sast', severity: 'unknown' });
+  });
+});

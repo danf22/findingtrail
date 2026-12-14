@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_PARSER_RULES } from './parser';
-import { DEFAULT_TOOLS, matchTool, resolveTools, type ToolConfig } from './tools';
+import { DEFAULT_TOOLS, isPullRequestTool, matchTool, resolveTools, type ToolConfig } from './tools';
 describe('matchTool', () => {
   it('matches each observed login to its tool (dependabot is disabled by default)', () => {
     const id = (login: string) => matchTool(login, DEFAULT_TOOLS, 'Bot')?.id;
@@ -51,12 +51,31 @@ describe('resolveTools', () => {
     const snyk = { ...DEFAULT_TOOLS[1]!, enabled: false, botPattern: 'my-snyk' };
     const custom: ToolConfig = { id: 'custom', name: 'Custom', botPattern: 'cust', enabled: true, verified: false, rules: DEFAULT_PARSER_RULES };
     const tools = resolveTools([custom, snyk, { ...snyk }], 'legacy');
-    expect(tools.map((t) => t.id)).toEqual(['custom', 'snyk', 'aikido', 'wiz', 'sonarqube', 'dependabot']);
+    expect(tools.map((t) => t.id)).toEqual(['custom', 'snyk', 'aikido', 'wiz', 'sonarqube', 'dependabot', 'continuum']);
     expect(tools[1]).toEqual(snyk);
     expect(tools[2]!.botPattern).toBe('legacy');
   });
   it('a stored aikido tool wins over the legacy values', () => {
     const stored = [{ ...DEFAULT_TOOLS[0]!, botPattern: 'stored' }];
     expect(resolveTools(stored, 'legacy')[0]!.botPattern).toBe('stored');
+  });
+});
+describe('AWS Continuum tool', () => {
+  it('is the sixth default tool, enabled, and matches only the anchored bot login', () => {
+    expect(DEFAULT_TOOLS).toHaveLength(6);
+    expect(DEFAULT_TOOLS[5]).toMatchObject({ id: 'continuum', name: 'AWS Continuum', enabled: true });
+    expect(matchTool('aws-continuum[bot]', DEFAULT_TOOLS, 'Bot')?.id).toBe('continuum');
+    expect(matchTool('aws-continuum', DEFAULT_TOOLS, 'User')).toBeUndefined();
+    expect(matchTool('my-aws-continuum-bot[bot]', DEFAULT_TOOLS, 'Bot')).toBeUndefined();
+    expect(matchTool('x-aws-continuum[bot]', DEFAULT_TOOLS, 'Bot')).toBeUndefined();
+  });
+  it('resolveTools appends it to a stored five-tool list', () => {
+    const tools = resolveTools(DEFAULT_TOOLS.slice(0, 5));
+    expect(tools.map((t) => t.id)).toEqual(['aikido', 'snyk', 'wiz', 'sonarqube', 'dependabot', 'continuum']);
+    expect(tools[5]!.enabled).toBe(true);
+  });
+  it('is the only pull-request level tool', () => {
+    expect(isPullRequestTool('continuum')).toBe(true);
+    expect(isPullRequestTool('dependabot')).toBe(false);
   });
 });
