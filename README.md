@@ -477,9 +477,10 @@ Verified in production (https://findingtrail.app, also served at https://finding
 
 - Bedrock guardrails are covered by mocked-request tests and template tests only. The live test is pending (see [Guardrails](#what-is-not-verified)).
 - Cost of false positives, the executive report and its PDF (checked with a generated A4 PDF), the dashboard editor and the dashboard builder on Metrics: unit and UI tests, and screenshots of the demo build; the migrations for cost and GitLab are applied in production.
-- GitLab: the connect, project and sync routes are deployed and answer in production, and the sync is covered by tests built on GitLab's documented API shapes.
+- Sign-in and the assistant on the custom domain https://findingtrail.app, and the app rendering in Safari, checked by the owner.
+- GitLab: the connect, project and sync routes are deployed and answer in production, and the sync is covered by tests built on GitLab's documented API shapes. The owner then ran a sync against a live GitLab project in production and confirmed it works.
 
-Not verified: a sync against a live GitLab project with scanner comments, the weekly scheduled analysis (off by default), `verifyBackupCode` against the real backend, lockout and rate-limit messages, 360 px layouts on a phone, Safari rendering (only Chrome was checked), and `db lint` on the deployed database.
+Not verified: the weekly scheduled analysis (off by default), `verifyBackupCode` against the real backend, lockout and rate-limit messages, 360 px layouts on a phone, and `db lint` on the deployed database.
 ## Judge access
 Judges create their own account with an @amazon.com email:
 1. Open https://findingtrail.app and choose **Create an account with your @amazon.com email** (or **Sign in**, then the same link).

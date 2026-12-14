@@ -13,5 +13,5 @@ Open https://findingtrail.app and choose **Explore the live demo** (or **Live de
 The assistant and Dashboard builder work only in a signed-in account. A judge creates one with an @amazon.com address (see [Judge access](../README.md#judge-access)). On **Metrics**, click **Dashboard builder** and send a prompt such as "Build a board-level dashboard with open critical findings and a weekly trend". Review the preview and click **Save to Metrics**.
 ## Notes for the presenter
 - In the demo, AI screens show deterministic sample output labelled "sample, no model called".
-- GitLab is not in the demo data. GitLab support was tested with recorded API shapes, not against a live GitLab project.
+- GitLab is not in the demo data. GitLab support was checked against a live GitLab project in production, but its data is not part of the demo.
 - Light and dark themes: the sun/moon button in the top bar.
