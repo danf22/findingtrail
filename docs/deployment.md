@@ -20,6 +20,12 @@ aws amplifygen3 backend seed --app findingtrail --env production # optional demo
 ```
 The free plan pauses an unused backend after 7 days; resume it with `aws amplifygen3 backend resume`.
 
+## Slack notifications
+Optional; see [Slack notifications](slack-notifications.md). What deployment needs:
+- Migration `20260122000000_slack_notifications` (settings columns, trigger and the `slack_notifications_sent` table). It applies on push to `main` like the others.
+- SSM parameter `<prefix>/slack-webhook` (SecureString, default `aws/ssm` key). Admin creates it when you paste the webhook URL; you do not create it by hand. The SAM stack grants the sync Lambda `ssm:GetParameter` and `ssm:PutParameter` on it and `ssm:DeleteParameter` on that one parameter only. Redeploy the stack with `sam deploy` and the existing parameters to apply the policy.
+- Environment variable `APP_URL` on the sync Lambda, used for thread links. The template sets it to `CustomOrigin` when that is not empty, otherwise `AppOrigin`. No new required parameter.
+
 ## Names kept until after the hackathon
 These identifiers still use the old product name and are intentionally unchanged, so nothing deployed breaks. Do not rename them before the hackathon ends:
 
