@@ -140,7 +140,7 @@ FindingTrail went through an application security assessment on 2026-12-14. Triv
 - **Scanners:** no secrets found. Semgrep reported nothing in non-test code (its 4 findings are test fixtures). Trivy reports 5 dependency findings (2 Critical, 3 Medium) and `npm audit` reports 3 advisories (2 Critical, 1 Medium) for the same lockfile, all in vitest and its dependencies (dev-only, not shipped). They stay open until a major vitest upgrade. Trivy also reports 2 Low findings for missing X-Ray tracing on the Lambda functions.
 - **OWASP API review:** no Critical or High findings and no object-level authorization (BOLA) issue. It lists 18 findings. 5 are fixed, 1 is partly fixed and 12 are open, including server-side MFA enforcement (F1), the auditor scope (F6) and open sign-up (F15).
 - **Supply chain:** a Dependency Review workflow and a Dependabot configuration are in `.github/`.
-- **Code metrics:** 82,474 lines of code in 308 files (43,604 of them in one bundled build output). Lizard finds 2,171 functions with an average cyclomatic complexity of 2.9, and 68 of them are above CCN 15 or 100 lines (CLOC and Lizard run on 2026-12-14, commands in `docs/security/code-metrics.md`).
+- **Code metrics:** 38,876 lines of code in 307 files, build output excluded. Lizard finds 2,171 functions with an average cyclomatic complexity of 2.9, and 68 of them are above CCN 15 or 100 lines (CLOC and Lizard run on 2026-12-14, commands in `docs/security/code-metrics.md`).
 
 Details: [security assessment](docs/security/assessment.md), [OWASP API review](docs/security/owasp-api-review.md), [code metrics](docs/security/code-metrics.md).
 

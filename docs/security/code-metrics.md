@@ -6,13 +6,13 @@ Complexity and size numbers for FindingTrail, measured on 2026-12-14. Part of th
 
 | Tool | Version | Scope |
 | --- | --- | --- |
-| CLOC | 2.12 | Whole working tree, excluding `node_modules`, `dist`, `.git`, `.agents` and `screenshots` |
+| CLOC | 2.12 | Whole working tree, excluding `node_modules`, `dist`, `dist-chat` (build output), `.git`, `.agents` and `screenshots` |
 | Lizard | 1.26.1 | `src/`, `packages/` and `functions/`, TypeScript and TSX, test files (`*.test.ts`, `*.test.tsx`) excluded |
 
 All numbers on this page come from one fresh run on 2026-12-14, on the working tree after the resolver-kind fix. The commands:
 
 ```
-cloc --exclude-dir=node_modules,dist,.git,.agents,screenshots .
+cloc --exclude-dir=node_modules,dist,dist-chat,.git,.agents,screenshots .
 lizard -l typescript -l tsx -C 15 -L 100 -x "*.test.ts" -x "*.test.tsx" src packages functions
 ```
 
@@ -24,18 +24,17 @@ Lizard ran with thresholds `-C 15 -L 100`: a function is flagged when its cyclom
 
 | Language | Files | Blank | Comment | Code |
 | --- | --- | --- | --- | --- |
-| JavaScript | 1 | 619 | 4,471 | 43,604 |
 | TypeScript | 240 | 959 | 1,262 | 26,970 |
 | JSON | 16 | 0 | 0 | 6,815 |
 | SQL | 25 | 95 | 160 | 1,823 |
 | CSS | 10 | 67 | 97 | 1,399 |
-| Markdown | 11 | 243 | 0 | 1,309 |
+| Markdown | 11 | 246 | 0 | 1,315 |
 | YAML | 3 | 9 | 23 | 504 |
 | HTML | 1 | 0 | 0 | 25 |
 | SVG | 1 | 0 | 2 | 25 |
-| **Total** | **308** | **1,992** | **6,015** | **82,474** |
+| **Total** | **307** | **1,376** | **1,544** | **38,876** |
 
-The single JavaScript file is `functions/github-sync/dist-chat/index.mjs`, a bundled build output of the chat Lambda. It is git-ignored and built by `npm run build:function`, but CLOC reads the working tree, so it is counted: 43,604 of the 82,474 code lines. Hand-written code is mostly the 26,970 TypeScript lines (tests included).
+CLOC skips `dist-chat`, the git-ignored bundle of the chat Lambda built by `npm run build:function`, so the totals count source files only.
 
 ## Lizard
 
