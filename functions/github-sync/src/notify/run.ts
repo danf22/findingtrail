@@ -1,6 +1,6 @@
 import type { Ctx } from '../context';
 import { evaluateRules, loadSlackConfig, recordSent } from './evaluate';
-import { buildFindingMessage, buildSummaryMessage, type SlackMessage } from './message';
+import { buildFindingMessage, buildSummaryMessage, type FindingItem, type SlackMessage } from './message';
 import { postToSlack, type PostResult } from './slack';
 import { parseSlackWebhookUrl } from './validate';
 /** Messages per run; the rest is summarized in one extra message. */
@@ -9,6 +9,14 @@ const MIN_REMAINING_MS = 20_000;
 const SPACING_MS = 1100;
 const MAX_RETRY_AFTER_SEC = 10;
 const realSleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+/** The message is already out, so a failed dedupe write is retried once before the run gives up. */
+async function recordSentRetry(ctx: Ctx, items: FindingItem[], outcome: 'sent' | 'summarized'): Promise<void> {
+  try {
+    await recordSent(ctx, items, outcome);
+  } catch {
+    await recordSent(ctx, items, outcome);
+  }
+}
 /**
  * Sends the Slack notifications that became due, at the end of a scheduled reconcile or a backfill. Never throws:
  * a Slack or database failure is logged by code only and the sync reply stays as it was.
@@ -27,7 +35,8 @@ export async function notifyAfterSync(ctx: Ctx, deadline: number): Promise<void>
       ctx.log({ event: 'slack_notify_skipped', reason: 'no_webhook' });
       return;
     }
-    const { candidates } = await evaluateRules(ctx, cfg);
+    const { candidates, timedOut } = await evaluateRules(ctx, cfg, deadline);
+    if (timedOut) ctx.log({ event: 'slack_notify_skipped', reason: 'time_budget' });
     if (!candidates.length) return;
     const sleep = ctx.sleep ?? realSleep;
     const send = ctx.fetch;
@@ -50,13 +59,13 @@ export async function notifyAfterSync(ctx: Ctx, deadline: number): Promise<void>
       if (deadline - ctx.now() < 5000) break;
       const res = await post(buildFindingMessage(c.item, ctx.appUrl));
       if (!res.ok) return fail(res);
-      await recordSent(ctx, [c.item], 'sent');
+      await recordSentRetry(ctx, [c.item], 'sent');
       sentCount++;
     }
     if (sentCount === head.length && overflow.length) {
       const res = await post(buildSummaryMessage(overflow.length, ctx.appUrl));
       if (!res.ok) return fail(res);
-      await recordSent(ctx, overflow.map((c) => c.item), 'summarized');
+      await recordSentRetry(ctx, overflow.map((c) => c.item), 'summarized');
     }
     ctx.log({ event: 'slack_notified', sent: sentCount, summarized: sentCount === head.length ? overflow.length : 0 });
   } catch (e) {
