@@ -15,6 +15,8 @@ const GUARD_MS = 10_000;
 /** Merge requests read per page; each one then costs one or more discussion requests. */
 const MR_PAGE = 50;
 const MAX_DISCUSSION_PAGES = 20;
+/** Merge requests stored between two saved cursors inside a page. */
+export const CHECKPOINT_MRS = 5;
 
 /** The ingest and Dependabot paths call GitHub only for PRs and roots they lack; GitLab passes both in. */
 const noGithub: GithubClient = {
@@ -51,18 +53,24 @@ const errorInfo = (e: unknown): { code: string; message: string } =>
 /**
  * Syncs one GitLab project: merge requests updated since the cursor (oldest first), each with all its
  * discussions. Notes become the same thread, comment and PR rows as GitHub comments; diff discussions carry their
- * resolution. The cursor (the last merge request's updated_at) is saved after every page, so a run cut by the time
- * budget resumes there.
+ * resolution. The cursor (the last stored merge request's updated_at) is saved every CHECKPOINT_MRS merge requests
+ * and when the run stops, so a run cut by the time budget resumes there. updated_after includes the boundary, so
+ * merge requests that share the cursor's updated_at are read again, never skipped; the writes are idempotent.
  */
-export async function syncGitlabRepo(ctx: Ctx, row: Rec, cfg: SyncConfig, opts: RunOptions, gl: GitlabClient, advisories?: GithubClient): Promise<RepoOutcome> {
+export async function syncGitlabRepo(ctx: Ctx, row: Rec, cfg: SyncConfig, opts: RunOptions, shared: GitlabClient, advisories?: GithubClient): Promise<RepoOutcome> {
   const repo = String(row.full_name);
   const projectId = Number(row.provider_project_id);
   const runId = randomUUID();
+  // Waits for 429 and 5xx must end before the guard fires, so they are bound to this repository's slice.
+  const gl = shared.withBudget(opts.deadline - GUARD_MS);
   const started = new Date(ctx.now()).toISOString();
   await ok(ctx.service.from('sync_runs').insert({ id: runId, type: opts.type, repo, started_at: started, status: 'running', progress: {} }));
   await ok(ctx.service.from('repos').update({ sync_state: 'running' }).eq('full_name', repo));
   let outcome: RepoOutcome = { repo, status: 'ok', comments: 0, threads: 0 };
   let cursor = (row.cursor as string | null) ?? null;
+  let savedCursor = cursor;
+  let mergeRequests = 0;
+  let sinceCheckpoint = 0;
   let gone = false;
   try {
     if (!Number.isSafeInteger(projectId) || projectId <= 0) throw new GitlabError('gitlab_no_project_id');
@@ -102,30 +110,50 @@ export async function syncGitlabRepo(ctx: Ctx, row: Rec, cfg: SyncConfig, opts: 
             await savePullRequests(ctx, repo, new Map([[mr.iid, rowOf]]));
           }
         }
-        // updated_after is inclusive of later updates only; the merge request just stored is not read again.
+        // The cursor moves only after the merge request is stored, and never backwards. The next run re-reads the
+        // boundary (updated_after is inclusive), so merge requests with an equal updated_at are not skipped.
+        mergeRequests++;
         if (!cursor || mr.updated_at > cursor) {
           cursor = mr.updated_at;
           progressed = true;
         }
+        if (++sinceCheckpoint >= CHECKPOINT_MRS) {
+          sinceCheckpoint = 0;
+          if (cursor !== savedCursor) {
+            await ok(ctx.service.from('repos').update({ cursor }).eq('full_name', repo));
+            savedCursor = cursor;
+          }
+        }
       }
-      if (progressed) await ok(ctx.service.from('repos').update({ cursor }).eq('full_name', repo));
+      if (cursor !== savedCursor) {
+        await ok(ctx.service.from('repos').update({ cursor }).eq('full_name', repo));
+        savedCursor = cursor;
+      }
       if (!more || !progressed) break;
     }
   } catch (e) {
     const info = errorInfo(e);
     // A project that answers 404 was deleted, moved or made private for this token: stop syncing it, keep its data.
     gone = e instanceof GitlabError && e.code === 'gitlab_not_found' && (await projectGone(gl, projectId));
-    outcome = { repo, status: info.code === 'time_budget' ? 'partial' : 'error', comments: outcome.comments, threads: outcome.threads, error: gone ? { code: 'not_public', message: 'not_public' } : info };
+    outcome = { ...outcome, repo, status: info.code === 'time_budget' ? 'partial' : 'error', comments: outcome.comments, threads: outcome.threads, error: gone ? { code: 'not_public', message: 'not_public' } : info };
   }
   const finished = new Date(ctx.now()).toISOString();
-  const progress = { comments: outcome.comments, threads: outcome.threads };
+  const { retries, waitedMs } = gl.stats();
+  outcome = { ...outcome, mergeRequests };
+  const progress = { comments: outcome.comments, threads: outcome.threads, mergeRequests };
   try {
     if (gone) {
       await ok(ctx.service.from('repos').update({ access_state: 'no_access', sync_state: 'done', last_error: 'gitlab_not_found' }).eq('full_name', repo));
     } else if (outcome.status === 'ok') {
       await ok(ctx.service.from('repos').update({ sync_state: 'done', last_sync_ok_at: finished, cursor, last_error: null }).eq('full_name', repo));
     } else {
-      await ok(ctx.service.from('repos').update({ sync_state: outcome.status === 'partial' ? 'pending' : 'error', last_error: outcome.error?.code ?? null }).eq('full_name', repo));
+      // Merge requests stored before the stop keep their cursor, so the next run resumes after them.
+      await ok(
+        ctx.service
+          .from('repos')
+          .update({ sync_state: outcome.status === 'partial' ? 'pending' : 'error', last_error: outcome.error?.code ?? null, ...(cursor !== savedCursor ? { cursor } : {}) })
+          .eq('full_name', repo),
+      );
     }
     await ok(
       ctx.service
@@ -136,6 +164,6 @@ export async function syncGitlabRepo(ctx: Ctx, row: Rec, cfg: SyncConfig, opts: 
   } catch {
     outcome = { ...outcome, status: 'error', error: { code: 'db_error', message: 'db_error' } };
   }
-  ctx.log({ event: 'repo_synced', provider: 'gitlab', repo, status: outcome.status, ...progress, errorCode: outcome.error?.code });
+  ctx.log({ event: 'repo_synced', provider: 'gitlab', repo, status: outcome.status, ...progress, retries, waitedMs, errorCode: outcome.error?.code });
   return outcome;
 }

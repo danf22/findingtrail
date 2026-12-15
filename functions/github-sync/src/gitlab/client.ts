@@ -17,9 +17,23 @@ export interface GitlabClientOptions {
   now?: () => number;
   maxAttempts?: number;
   maxWaitMs?: number;
+  /** Epoch ms after which no wait may end. A wait that does not fit throws `time_budget` instead of sleeping. */
+  deadline?: number;
+  /** Per-request timeout; a request that hangs is aborted and retried like a transient failure. */
+  requestTimeoutMs?: number;
 }
+/** Waits the client performed. Counts only: no URLs, headers or bodies. */
+export interface GitlabClientStats {
+  retries: number;
+  waitedMs: number;
+}
+/** Longest a single request may take before it is aborted. */
+export const REQUEST_TIMEOUT_MS = 20_000;
 export interface GitlabClient {
   readonly baseUrl: string;
+  /** A client with the same settings, its own wait counters and a deadline that waits must fit in. */
+  withBudget(deadline: number): GitlabClient;
+  stats(): GitlabClientStats;
   get<T = unknown>(path: string): Promise<T>;
   /** Reads at most `maxPages` pages (`x-next-page` header); `more` is true when GitLab has further pages. */
   pages<T = unknown>(path: string, maxPages: number): Promise<{ items: T[]; more: boolean }>;
@@ -49,17 +63,28 @@ export function createGitlabClient(opts: GitlabClientOptions): GitlabClient {
   const now = opts.now ?? Date.now;
   const maxAttempts = opts.maxAttempts ?? 5;
   const maxWait = opts.maxWaitMs ?? 120_000;
+  const timeoutMs = opts.requestTimeoutMs ?? REQUEST_TIMEOUT_MS;
+  const stats: GitlabClientStats = { retries: 0, waitedMs: 0 };
+  const isTimeout = (e: unknown) => e instanceof Error && (e.name === 'TimeoutError' || e.name === 'AbortError');
   async function send(url: string): Promise<Response> {
     for (let attempt = 1; ; attempt++) {
-      const res = await opts.fetch(url, {
-        method: 'GET',
-        headers: { 'private-token': opts.token, accept: 'application/json', 'user-agent': 'findingtrail' },
-        // A token must never follow a redirect to another host.
-        redirect: 'error',
-      });
-      if (res.ok) return res;
+      let res: Response | null = null;
+      try {
+        res = await opts.fetch(url, {
+          method: 'GET',
+          headers: { 'private-token': opts.token, accept: 'application/json', 'user-agent': 'findingtrail' },
+          // A token must never follow a redirect to another host.
+          redirect: 'error',
+          signal: AbortSignal.timeout(timeoutMs),
+        });
+      } catch (e) {
+        if (!isTimeout(e)) throw e;
+      }
+      if (res?.ok) return res;
       let wait: number | null = null;
-      if (res.status === 429) {
+      if (!res) {
+        wait = 1000 * 2 ** (attempt - 1);
+      } else if (res.status === 429) {
         const retry = Number(res.headers.get('retry-after'));
         const reset = Number(res.headers.get('ratelimit-reset'));
         wait = Number.isFinite(retry) && retry > 0 ? retry * 1000 : Number.isFinite(reset) && reset > 0 ? Math.max(0, reset * 1000 - now()) : 1000 * 2 ** (attempt - 1);
@@ -69,13 +94,19 @@ export function createGitlabClient(opts: GitlabClientOptions): GitlabClient {
         const code = res.status === 401 ? 'gitlab_unauthorized' : res.status === 403 ? 'gitlab_forbidden' : res.status === 404 ? 'gitlab_not_found' : 'gitlab_error';
         throw new GitlabError(code, res.status);
       }
-      if (wait > maxWait) throw new GitlabError('gitlab_rate_limited', res.status);
-      if (attempt >= maxAttempts) throw new GitlabError('gitlab_retries_exhausted', res.status);
+      // Waiting past the deadline would overrun the repository slice: stop and let the next run resume.
+      if (opts.deadline !== undefined && now() + wait > opts.deadline) throw new Error('time_budget');
+      if (wait > maxWait) throw new GitlabError('gitlab_rate_limited', res?.status);
+      if (attempt >= maxAttempts) throw new GitlabError(res ? 'gitlab_retries_exhausted' : 'gitlab_timeout', res?.status);
+      stats.retries++;
+      stats.waitedMs += wait;
       await sleep(wait);
     }
   }
   return {
     baseUrl: opts.baseUrl,
+    withBudget: (deadline) => createGitlabClient({ ...opts, deadline }),
+    stats: () => ({ ...stats }),
     async get<T>(path: string) {
       return (await (await send(`${api}${path}`)).json()) as T;
     },

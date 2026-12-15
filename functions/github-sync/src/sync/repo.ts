@@ -44,6 +44,8 @@ export interface RepoOutcome {
   status: 'ok' | 'error' | 'partial';
   comments: number;
   threads: number;
+  /** GitLab only: merge requests stored in the run. */
+  mergeRequests?: number;
   error?: { code: string; message: string };
 }
 export interface RunResult {

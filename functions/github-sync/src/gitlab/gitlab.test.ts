@@ -5,6 +5,7 @@ import { fakeDb } from '../testing/fakeDb';
 import { jsonRes } from '../testing/fakeGithub';
 import { loadSyncConfig } from '../sync/config';
 import { runSync } from '../sync/repo';
+import { CHECKPOINT_MRS } from './sync';
 import { gitlabAddProject, gitlabConnect, gitlabProjectsSync, gitlabStatus, parseGitlabProject } from '../routes/gitlab';
 import { createGitlabClient, normalizeGitlabHost, type GitlabClient } from './client';
 import { discussionStates, discussionsToComments, gitlabRepoName, mergeRequestToPull, type GlDiscussion, type GlMergeRequest } from './map';
@@ -296,5 +297,151 @@ describe('GitLab scanner accounts', () => {
       const stored = DEFAULT_TOOLS.map((t) => ({ ...t, accounts: ['mallory'] }));
       expect(resolveTools(stored).every((t) => t.accounts === undefined)).toBe(true);
     });
+  });
+});
+describe('GitLab sync checkpoints and time budget', () => {
+  const day = (n: number) => `2026-01-${String(n).padStart(2, '0')}T00:00:00Z`;
+  const withStamp = (iid: number, stamp: string) => mr(iid, { updated_at: stamp });
+  const hit = (iid: number) => ({ id: `d${iid}`, notes: [diff(1000 + iid, SECRET)] });
+  /** Merge requests filtered like GitLab does: updated_after is inclusive, oldest first. */
+  const listOf = (all: GlMergeRequest[]) => (u: URL) => {
+    const after = u.searchParams.get('updated_after') ?? '';
+    return jsonRes(all.filter((m) => m.updated_at >= after));
+  };
+  /** Each discussion request advances the fake clock by `stepMs` and records the saved cursor it sees. */
+  function harness(all: GlMergeRequest[], stepMs: number, extra: Record<string, (url: URL) => Response> = {}) {
+    let clock = NOW;
+    const read: number[] = [];
+    const seen: (unknown | null)[] = [];
+    const discussionsOf = (u: URL) => {
+      const iid = Number(/merge_requests\/(\d+)\/discussions/.exec(u.pathname)![1]);
+      read.push(iid);
+      seen.push(s.db.rows('repos')[0]!.cursor ?? null);
+      clock += stepMs;
+      return jsonRes([hit(iid)]);
+    };
+    // Keys must replace the ones setup() defines for MR 1 and 2, because the first matching prefix wins.
+    const perMr = Object.fromEntries(all.map((m) => [`/projects/77/merge_requests/${m.iid}/discussions`, discussionsOf]));
+    const s = setup({ repos: [{ ...PROJECT }] }, { '/projects/77/merge_requests?': listOf(all), ...perMr, ...extra });
+    s.ctx.now = () => clock;
+    s.ctx.gitlab = async () => createGitlabClient({ fetch: s.gl.fetch, baseUrl: HOST, token: TOKEN, sleep: async () => undefined, now: () => clock });
+    const run = () => runSync(s.ctx, { type: 'backfill', deadline: clock + 300_000 });
+    return { s, read, seen, run, cursor: () => s.db.rows('repos')[0]!.cursor };
+  }
+
+  it('keeps the cursor at the last stored merge request when the budget stops a page, and resumes from it', async () => {
+    const all = Array.from({ length: 8 }, (_, i) => withStamp(i + 1, day(i + 1)));
+    const h = harness(all, 10_000);
+    const first = await h.run();
+    // 75 s slice, 10 s guard: MR 7 is read at 60 s but its comments are stored at 70 s, past the guard, so it is not stored.
+    expect(h.read).toEqual([1, 2, 3, 4, 5, 6, 7]);
+    expect(first.repos[0]).toMatchObject({ status: 'partial', error: { code: 'time_budget' }, mergeRequests: 6 });
+    expect(h.s.db.rows('repos')[0]).toMatchObject({ sync_state: 'pending', last_error: 'time_budget', cursor: day(6) });
+    h.read.length = 0;
+    await h.run();
+    // Only the inclusive boundary (6) is read again, never the earlier ones.
+    expect(h.read).toEqual([6, 7, 8]);
+    expect(h.s.db.rows('repos')[0]).toMatchObject({ sync_state: 'done', cursor: day(8) });
+    expect(h.s.db.rows('pull_requests').map((p) => p.number).sort()).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+  });
+
+  it('saves the cursor every CHECKPOINT_MRS merge requests', async () => {
+    expect(CHECKPOINT_MRS).toBe(5);
+    const all = Array.from({ length: 11 }, (_, i) => withStamp(i + 1, day(i + 1)));
+    const h = harness(all, 1000);
+    await h.run();
+    // The cursor a request sees is the one saved before it: still unset through MR 5, day(5) for MR 6..10, day(10) for MR 11.
+    expect(h.seen.slice(0, 5).every((c) => c === null)).toBe(true);
+    expect(h.seen.slice(5, 10)).toEqual(Array(5).fill(day(5)));
+    expect(h.seen[10]).toBe(day(10));
+    expect(h.cursor()).toBe(day(11));
+  });
+
+  it('never moves the cursor backwards and does not skip merge requests that share the boundary updated_at', async () => {
+    const all = [1, 2, 3, 4, 5, 6].map((i) => withStamp(i, day(i < 4 ? i : 4)));
+    const h = harness(all, 14_000);
+    await h.run();
+    expect(h.read).toEqual([1, 2, 3, 4, 5]);
+    expect(h.cursor()).toBe(day(4));
+    h.read.length = 0;
+    await h.run();
+    // MR 6 shares the boundary timestamp: it is read in the next run along with the boundary ones.
+    expect(h.read).toEqual([4, 5, 6]);
+    expect(h.cursor()).toBe(day(4));
+    expect(h.s.db.rows('pull_requests').map((p) => p.number).sort()).toEqual([1, 2, 3, 4, 5, 6]);
+    // A run over older data never lowers a saved cursor.
+    h.s.db.rows('repos')[0]!.sync_state = 'pending';
+    await h.run();
+    expect(h.cursor()).toBe(day(4));
+  });
+
+  it('turns a 429 whose wait does not fit into a resumable stop that keeps the cursor', async () => {
+    const all = [1, 2, 3].map((i) => withStamp(i, day(i)));
+    const h = harness(all, 1000, {
+      '/projects/77/merge_requests/3/discussions': () => new Response('{}', { status: 429, headers: { 'retry-after': '600' } }),
+    });
+    const out = (await h.run()).repos[0]!;
+    expect(out).toMatchObject({ status: 'partial', error: { code: 'time_budget' }, mergeRequests: 2 });
+    expect(h.cursor()).toBe(day(2));
+  });
+
+  it('logs how many merge requests the run stored and the waits the client made, without secrets', async () => {
+    const all = [1, 2, 3].map((i) => withStamp(i, day(i)));
+    const h = harness(all, 1000);
+    await h.run();
+    const ev = h.s.logs.find((l) => l.event === 'repo_synced')!;
+    expect(ev).toMatchObject({ provider: 'gitlab', repo: REPO, status: 'ok', mergeRequests: 3, retries: 0, waitedMs: 0 });
+    expect(JSON.stringify(h.s.logs)).not.toContain(TOKEN);
+    expect(h.s.db.rows('sync_runs')[0]!.progress).toMatchObject({ mergeRequests: 3 });
+  });
+});
+describe('GitLab client deadline and timeout', () => {
+  const limited = (headers: Record<string, string>) => new Response('{}', { status: 429, headers });
+  it('does not sleep for a 429 whose Retry-After exceeds the remaining time', async () => {
+    const sleeps: number[] = [];
+    const fetch = (async () => limited({ 'retry-after': '30' })) as unknown as typeof globalThis.fetch;
+    const gl = createGitlabClient({ fetch, baseUrl: HOST, token: TOKEN, sleep: async (ms) => void sleeps.push(ms), now: () => NOW }).withBudget(NOW + 10_000);
+    await expect(gl.get('/x')).rejects.toThrow('time_budget');
+    expect(sleeps).toEqual([]);
+    expect(gl.stats()).toEqual({ retries: 0, waitedMs: 0 });
+  });
+  it('sleeps when the wait fits, and counts the retry and the wait', async () => {
+    const sleeps: number[] = [];
+    let n = 0;
+    const fetch = (async () => (n++ === 0 ? limited({ 'retry-after': '5' }) : jsonRes({ ok: true }))) as unknown as typeof globalThis.fetch;
+    const gl = createGitlabClient({ fetch, baseUrl: HOST, token: TOKEN, sleep: async (ms) => void sleeps.push(ms), now: () => NOW }).withBudget(NOW + 10_000);
+    await expect(gl.get('/x')).resolves.toEqual({ ok: true });
+    expect(sleeps).toEqual([5000]);
+    expect(gl.stats()).toEqual({ retries: 1, waitedMs: 5000 });
+  });
+  it('applies the deadline to 5xx backoff too', async () => {
+    const sleeps: number[] = [];
+    const fetch = (async () => new Response('{}', { status: 503 })) as unknown as typeof globalThis.fetch;
+    const gl = createGitlabClient({ fetch, baseUrl: HOST, token: TOKEN, sleep: async (ms) => void sleeps.push(ms), now: () => NOW }).withBudget(NOW + 1500);
+    await expect(gl.get('/x')).rejects.toThrow('time_budget');
+    expect(sleeps).toEqual([1000]);
+  });
+  it('sends a timeout signal and retries a timed-out request as a transient failure', async () => {
+    const signals: unknown[] = [];
+    let n = 0;
+    const fetch = (async (_u: unknown, init?: RequestInit) => {
+      signals.push(init?.signal);
+      if (n++ === 0) throw new DOMException('timed out', 'TimeoutError');
+      return jsonRes({ ok: true });
+    }) as unknown as typeof globalThis.fetch;
+    const gl = createGitlabClient({ fetch, baseUrl: HOST, token: TOKEN, sleep: async () => undefined, now: () => NOW });
+    await expect(gl.get('/x')).resolves.toEqual({ ok: true });
+    expect(signals.every((s) => s instanceof AbortSignal)).toBe(true);
+    expect(gl.stats()).toEqual({ retries: 1, waitedMs: 1000 });
+  });
+  it('gives up with gitlab_timeout after the usual number of attempts', async () => {
+    let n = 0;
+    const fetch = (async () => {
+      n++;
+      throw new DOMException('timed out', 'TimeoutError');
+    }) as unknown as typeof globalThis.fetch;
+    const gl = createGitlabClient({ fetch, baseUrl: HOST, token: TOKEN, sleep: async () => undefined, now: () => NOW });
+    await expect(gl.get('/x')).rejects.toMatchObject({ code: 'gitlab_timeout' });
+    expect(n).toBe(5);
   });
 });
