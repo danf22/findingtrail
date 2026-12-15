@@ -55,6 +55,14 @@ describe('Snyk', () => {
       expect(parseToolComment('snyk', `![Merge Risk: ${level}](https://img.shields.io/badge/x) This upgrade includes breaking changes.`)).toEqual({ type: 'upgrade_risk', severity: 'info' });
     }
   });
+  it('an incomplete scan with no issues is a scan error, not a finding', () => {
+    const body = '### :warning: **Snyk checks are incomplete.**\n\n| Status | Scan Engine | Critical | High | Medium | Low | Total (0) |\n|---|---|---|---|---|---|---|\n| :warning: | Open Source Security| 0 | 0 | 0 | 0 | [ See details ](x) |\n| :end: | Licenses| 0 | 0 | 0 | 0 | [ 0 issues](x) |';
+    expect(parseToolComment('snyk', body)).toEqual({ type: 'scan_error', severity: 'info' });
+  });
+  it('an incomplete scan that lists issues from another engine is parsed like a failed scan', () => {
+    const body = '### :warning: **Snyk checks are incomplete.**\n\n| Status | Scan Engine | Critical | High | Medium | Low | Total (3) |\n|---|---|---|---|---|---|---|\n| :warning: | Open Source Security| 0 | 0 | 0 | 0 | [ See details ](x) |\n| :no_entry: | Licenses| 0 | 0 | 2 | 1 | [ 3 issues](x) |';
+    expect(parseToolComment('snyk', body)).toEqual({ type: 'licenses', severity: 'medium' });
+  });
   it('other comments stay unknown', () => {
     expect(parseToolComment('snyk', 'Thanks, merging now.')).toEqual({ type: 'unknown', severity: 'unknown' });
   });

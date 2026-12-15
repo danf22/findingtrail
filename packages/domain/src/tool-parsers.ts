@@ -33,7 +33,9 @@ function parseSnyk(body: string): ParsedFinding | null {
   if (/Snyk checks have passed/i.test(body)) return PASSED;
   // Merge Risk rates how likely an upgrade breaks the code, not a vulnerability: kept out of the finding metrics.
   if (SNYK_MERGE_RISK.test(body)) return { type: UPGRADE_RISK_TYPE, severity: 'info' };
-  if (!/Snyk checks have failed/i.test(body)) return null;
+  // "Incomplete" means an engine did not finish. Other engines can still list issues, which are read like a failed scan.
+  const incomplete = /Snyk checks are incomplete/i.test(body);
+  if (!incomplete && !/Snyk checks have failed/i.test(body)) return null;
   let best: ParsedFinding | null = null;
   for (const m of body.matchAll(SNYK_ROW)) {
     const type = SNYK_ENGINE_TYPES[m[1]!.toLowerCase()];
@@ -44,6 +46,7 @@ function parseSnyk(body: string): ParsedFinding | null {
     const severity = ORDER[idx]!;
     if (!best || rank(severity) < rank(best.severity)) best = { type, severity };
   }
+  if (incomplete) return best ?? { type: SCAN_ERROR_TYPE, severity: 'info' };
   return best ?? parseSnykLegacy(body) ?? { type: 'unknown', severity: 'unknown' };
 }
 
