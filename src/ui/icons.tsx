@@ -39,4 +39,5 @@ export const ClockIcon = (p: P) => <Svg {...p}><circle cx="12" cy="12" r="9" /><
 export const FolderIcon = (p: P) => <Svg {...p}><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" /></Svg>;
 export const TrendIcon = (p: P) => <Svg {...p}><path d="m3 17 6-6 4 4 8-8M15 7h6v6" /></Svg>;
 export const ClipboardIcon = (p: P) => <Svg {...p}><rect x="6" y="4" width="12" height="17" rx="2" /><path d="M9 4h6v3H9ZM9 12h6M9 16h4" /></Svg>;
+export const BellIcon = (p: P) => <Svg {...p}><path d="M6 17V11a6 6 0 0 1 12 0v6l1.5 2h-15ZM10 21h4" /></Svg>;
 export const PlugIcon = (p: P) => <Svg {...p}><path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0ZM12 17v4" /></Svg>;

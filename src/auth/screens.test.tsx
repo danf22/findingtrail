@@ -95,6 +95,17 @@ describe('AuthGate', () => {
       await screen.findByRole('heading', { level: 1, name: /Know what your team did/ });
       expect(screen.getByText(/AWS Continuum fix pull requests are parsed/)).toBeInTheDocument();
     });
+    it('describes the optional Slack alerts and shows a synthetic example', async () => {
+      renderGate(createFakeAuthClient(users()).client, '');
+      await screen.findByRole('heading', { level: 1, name: /Know what your team did/ });
+      expect(screen.getByRole('heading', { level: 3, name: 'Slack alerts' })).toBeInTheDocument();
+      expect(screen.getByText(/Incoming Webhook when a critical or high finding appears/)).toBeInTheDocument();
+      expect(screen.getByText(/every 6 hours and not in real time/)).toBeInTheDocument();
+      expect(screen.getByLabelText('Notifications')).toHaveTextContent('Slack alerts');
+      const example = screen.getByLabelText('Example Slack alert with synthetic data');
+      expect(example).toHaveTextContent('CRITICAL finding in demo-org/payments-api #42');
+      expect(example).toHaveTextContent('Open in FindingTrail');
+    });
     it('shows the assistant recording with steps that jump to their moment', async () => {
       renderGate(createFakeAuthClient(users()).client, '');
       const video = (await screen.findByLabelText(/Recording of the FindingTrail assistant/)) as HTMLVideoElement;

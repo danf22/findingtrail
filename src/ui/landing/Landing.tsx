@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { BrandMark } from '../BrandMark';
-import { ClipboardIcon, ClockIcon, LayersIcon, PlugIcon, ShieldIcon, SparkIcon, TrendIcon, WandIcon } from '../icons';
+import { BellIcon, ClipboardIcon, ClockIcon, LayersIcon, PlugIcon, ShieldIcon, SparkIcon, TrendIcon, WandIcon } from '../icons';
 import { CONTACT_EMAIL } from '../../config/contact';
 import { ThemeToggle } from '../theme/ThemeToggle';
 
@@ -305,7 +305,30 @@ const FEATURES: { icon: ReactNode; title: string; text: string }[] = [
   { icon: <WandIcon size={20} />, title: 'Dashboards on request', text: 'Describe the view you need. The assistant drafts the widgets; you decide what to save and what to publish.' },
   { icon: <ClipboardIcon size={20} />, title: 'Audit evidence on demand', text: 'Export filtered threads to CSV and show auditors the full trail from finding to decision for SOC 2 or ISO 27001.' },
   { icon: <PlugIcon size={20} />, title: 'GitHub and GitLab', text: 'Install the read-only GitHub App, or connect gitlab.com or your own GitLab with a read-only token. Pull and merge request comments land in the same threads, metrics and dashboards.' },
+  { icon: <BellIcon size={20} />, title: 'Slack alerts', text: 'Post an alert to a Slack channel through an Incoming Webhook when a critical or high finding appears, when a pull request is merged with one still open, or when a critical finding has no developer reply after a set time. Rules run after every sync, which is every 6 hours and not in real time. Off by default and configured by an admin; messages carry structured fields, never the scanner comment text.' },
 ];
+const SLACK_EXAMPLE: [string, string][] = [
+  ['Scanner', 'SonarQube Cloud'],
+  ['Repository', 'demo-org/payments-api'],
+  ['Pull request', '#42'],
+  ['Severity', 'Critical'],
+  ['Type', 'SAST'],
+  ['Rule', 'New finding'],
+];
+function SlackAlertExample({ onMouseMove }: { onMouseMove: (e: MouseEvent<HTMLElement>) => void }) {
+  return (
+    <figure className="feature slack-example reveal" aria-label="Example Slack alert with synthetic data" onMouseMove={onMouseMove}>
+      <span className="slack-example-tag">Example alert, synthetic data</span>
+      <p className="slack-example-title">CRITICAL finding in demo-org/payments-api #42</p>
+      <dl className="slack-example-fields">
+        {SLACK_EXAMPLE.map(([k, v]) => (
+          <div key={k}><dt>{k}</dt><dd>{v}</dd></div>
+        ))}
+      </dl>
+      <span className="slack-example-button" aria-hidden="true">Open in FindingTrail</span>
+    </figure>
+  );
+}
 
 const SECURITY: { title: string; text: string }[] = [
   { title: 'Bedrock Guardrails on every call', text: 'Prompt attacks, denied topics and harmful content are blocked, and every block is explained in the admin view.' },
@@ -420,7 +443,7 @@ function AssistantShowcase() {
   );
 }
 
-const STACK = ['AWS Amplify Gen 3', 'Amazon Bedrock', 'Bedrock Guardrails', 'AWS Lambda', 'PostgreSQL + RLS', 'GitHub App', 'GitLab API'];
+const STACK = ['AWS Amplify Gen 3', 'Amazon Bedrock', 'Bedrock Guardrails', 'AWS Lambda', 'PostgreSQL + RLS', 'GitHub App', 'GitLab API', 'Slack webhook'];
 function GithubMark() {
   return (
     <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">
@@ -531,6 +554,9 @@ export function Landing({ onSignIn, onDemo, onSignUp }: { onSignIn: () => void; 
               <li><GithubMark /> GitHub</li>
               <li><GitlabMark /> GitLab <span className="muted">gitlab.com or self-managed</span></li>
             </ul>
+            <ul className="hero-hosts" aria-label="Notifications">
+              <li><BellIcon size={16} /> Slack alerts <span className="muted">optional, via Incoming Webhook</span></li>
+            </ul>
           </div>
           <div className="hero-visual reveal" onFocus={() => setStoryPaused(true)} onBlur={() => setStoryPaused(false)}>
             <div className="browser hero-shot">
@@ -577,6 +603,7 @@ export function Landing({ onSignIn, onDemo, onSignUp }: { onSignIn: () => void; 
                 <p>{f.text}</p>
               </article>
             ))}
+            <SlackAlertExample onMouseMove={glow} />
           </div>
         </section>
 
