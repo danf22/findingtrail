@@ -101,7 +101,7 @@ All screenshots use the built-in demo data (synthetic repositories and developer
 | Dependabot | Verified | The bumps listed in the PR description, matched against the GitHub Advisory Database. Off by default |
 | AWS Continuum | Verified against public repositories (open fix PRs only so far) | One thread per Continuum fix pull request. The severity comes from the PR description (`## Risk assessment`, then `**Severity: High**`); type SAST. Resolved when the PR is merged |
 
-"Verified" means checked against the public GitHub repositories tracked in production today. The repository list for each tool is in [docs/supported-tools.md](docs/supported-tools.md). The same parsers read GitLab merge request comments; GitLab bot logins differ per instance, so set the login patterns in Admin if a bot is not recognized.
+"Verified" means checked against the public GitHub repositories tracked in production today. The repository list for each tool is in [docs/supported-tools.md](docs/supported-tools.md). The same parsers read GitLab merge request comments. Scanners that comment on GitLab as a normal user, such as the Snyk integration (user `snyk`), are not bots for GitLab: an admin lists their exact usernames under Admin → Advanced options → **GitLab scanner accounts** (see [docs/gitlab.md](docs/gitlab.md#scanners-that-comment-as-a-normal-user)). The parser was run on real public Snyk comments from GitLab; no GitLab thread has been created in production yet.
 
 Only the comment formats observed in those repositories are parsed. Summary comments from Snyk, SonarQube Cloud and Wiz carry counts, not individual findings.
 
@@ -257,7 +257,7 @@ Verified in production (https://findingtrail.app): deployments from `main` with 
 
 ### What is not verified
 
-- Scanner comments read from a live GitLab project, the weekly scheduled analysis (off by default), `verifyBackupCode` against the real backend, lockout and rate-limit messages, 360 px layouts on a phone, and `db lint` on the deployed database.
+- Scanner comments read from a live GitLab project (the Snyk parser was run on real public GitLab comments, but no GitLab thread exists in production), the weekly scheduled analysis (off by default), `verifyBackupCode` against the real backend, lockout and rate-limit messages, 360 px layouts on a phone, and `db lint` on the deployed database.
 - A full sign-up with a real @amazon.com mailbox in production.
 - Bedrock guardrails are covered by mocked-request tests and template tests only. The live test is pending; the open questions are listed in [docs/bedrock-ai.md](docs/bedrock-ai.md#what-is-not-verified).
 - Hosting, database and Lambda costs under real customer load, and the pricing hypothesis (see [Business model](#business-model)).
