@@ -29,6 +29,7 @@ import { REPOS_SECTION_ID, SetupGuide } from './SetupGuide';
 import { AddReposWizard } from './AddReposWizard';
 import { LatestAiRuns } from './LatestAiRuns';
 import { SlackCard } from './SlackCard';
+import { GitlabAccountsCard } from './GitlabAccountsCard';
 const WIZARD_ID = 'admin-add-repos';
 const ADVANCED_KEY = 'findingtrail-admin-advanced';
 const readAdvanced = () => {
@@ -151,6 +152,7 @@ function AdminPanel({
         <div className="admin">
           <ConnectionCard api={api} onChanged={reload} readOnly={readOnly} />
           <GitlabCard api={api} onChanged={reload} readOnly={readOnly} />
+          <GitlabAccountsCard api={api} readOnly={readOnly} />
           <SlackCard api={api} readOnly={readOnly} />
           <Section title="Repositories" id={REPOS_SECTION_ID}>
             {readOnly || adding ? null : (

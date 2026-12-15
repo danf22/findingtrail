@@ -42,6 +42,7 @@ function fakeAdmin(repos: RepoSetting[], over: Partial<AdminApi> = {}) {
     startBackfill: vi.fn(async () => ({ status: 'ok' as const, remaining: [] })),
     getAdminSettings: vi.fn(async () => ({ tools: DEFAULT_TOOLS.map((t) => ({ ...t })), demoMode: true })),
     setTools: vi.fn(async () => {}),
+    setGitlabScannerAccounts: vi.fn(async () => {}),
     setDemoMode: vi.fn(async () => {}),
     listSyncRuns: vi.fn(async () => []),
     getAiSettings: vi.fn(async () => ({ modelId: 'us.amazon.ergo-1.0', maxTokens: 8192, scheduleEnabled: false })),

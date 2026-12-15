@@ -14,6 +14,8 @@ import {
   resolveCostSettings,
   resolveModelId,
   resolveTools,
+  checkGitlabScannerAccounts,
+  gitlabScannerAccountsOrEmpty,
 } from '@findingtrail/domain';
 import type { InsightsReport, InsightsRun, MetricsSnapshot, ReplyClassification, RowComment, ThreadRow } from '@findingtrail/domain';
 
@@ -350,9 +352,15 @@ function createAdminApi(client: BackendClientLike, sync: SyncEndpoint): AdminApi
         tools: resolveTools(c.tools, strOrNull(c.bot_pattern), isParserRules(c.parser_rules) ? c.parser_rules : null),
         demoMode: c.demo_mode === true,
         historyStart: strOrNull(c.history_start),
+        gitlabAccounts: gitlabScannerAccountsOrEmpty(c.gitlab_scanner_accounts),
       };
     },
     setTools: (tools) => updateRow(client, 'app_config', { tools }, 'id', 'singleton'),
+    async setGitlabScannerAccounts(accounts) {
+      const checked = checkGitlabScannerAccounts(accounts);
+      if (!checked.ok) throw new Error('Invalid GitLab scanner accounts.');
+      await updateRow(client, 'app_config', { gitlab_scanner_accounts: checked.accounts }, 'id', 'singleton');
+    },
     setDemoMode: (on) => updateRow(client, 'app_config', { demo_mode: on }, 'id', 'singleton'),
     setCostSettings: (cost) =>
       updateRow(client, 'app_config', { cost_minutes_per_fp: cost.minutesPerFalsePositive, cost_hourly_rate: cost.hourlyRate, cost_currency: cost.currency }, 'id', 'singleton'),

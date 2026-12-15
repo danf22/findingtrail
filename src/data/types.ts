@@ -1,4 +1,4 @@
-import type { ChatEvent, ChatMode, ChatQuota, CostSettings, DashboardDraft, DashboardSpec, InsightsRun, MetricsSnapshot, ReplyLabel, ThreadFilters, ThreadRow, ToolConfig } from '@findingtrail/domain';
+import type { ChatEvent, ChatMode, ChatQuota, CostSettings, DashboardDraft, DashboardSpec, GitlabScannerAccount, InsightsRun, MetricsSnapshot, ReplyLabel, ThreadFilters, ThreadRow, ToolConfig } from '@findingtrail/domain';
 export type DataMode = 'demo' | 'amplify';
 export interface PageRequest {
   /** Base 0. */
@@ -84,6 +84,8 @@ export interface AdminSettings {
   demoMode: boolean;
   /** Oldest pull request date the backfill reads; null means the full history. */
   historyStart?: string | null;
+  /** GitLab usernames read as scanners although GitLab does not flag them as bots. */
+  gitlabAccounts?: GitlabScannerAccount[];
 }
 export interface SyncRunInfo {
   id: string;
@@ -210,6 +212,8 @@ export interface AdminApi {
   startBackfill(repos?: string[]): Promise<BackfillResult>;
   getAdminSettings(): Promise<AdminSettings>;
   setTools(tools: ToolConfig[]): Promise<void>;
+  /** Replaces the list of GitLab scanner accounts. A changed list makes the next sync re-read the GitLab projects. */
+  setGitlabScannerAccounts(accounts: GitlabScannerAccount[]): Promise<void>;
   setDemoMode(on: boolean): Promise<void>;
   listSyncRuns(): Promise<SyncRunInfo[]>;
   getAiSettings(): Promise<AiSettings>;

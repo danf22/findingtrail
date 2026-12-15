@@ -240,10 +240,13 @@ function createDemoAdmin(repos: RepoSetting[], ai: DemoAi, chat: DemoChatState, 
       throw new Error(CONNECT_DISABLED);
     },
     async getAdminSettings() {
-      return { tools: settings.tools.map((t) => ({ ...t })), demoMode: settings.demoMode };
+      return { tools: settings.tools.map((t) => ({ ...t })), demoMode: settings.demoMode, gitlabAccounts: [] };
     },
     async setTools(tools) {
       settings.tools = tools.map((t) => ({ ...t }));
+    },
+    async setGitlabScannerAccounts() {
+      throw new Error('GitLab is not available in demo mode.');
     },
     async setDemoMode(on) {
       settings.demoMode = on;
