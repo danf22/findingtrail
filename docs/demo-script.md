@@ -13,5 +13,5 @@ Open https://findingtrail.app and choose **Explore the live demo** (or **Live de
 The assistant and Dashboard builder work only in a signed-in account. A judge creates one with an @amazon.com address (see [Judge access](../README.md#judge-access)). On **Metrics**, click **Dashboard builder** and send a prompt such as "Build a board-level dashboard with open critical findings and a weekly trend". Review the preview and click **Save to Metrics**.
 ## Notes for the presenter
 - In the demo, AI screens show deterministic sample output labelled "sample, no model called".
-- The demo includes synthetic GitLab merge requests (2 projects under gitlab.com/demo-group), not a live GitLab project. GitLab support is connected to live GitLab projects in production, and one real Snyk comment (a non-finding) went through the sync into the explorer. No real GitLab finding with a severity has been read yet.
+- The demo includes synthetic GitLab merge requests (2 projects under gitlab.com/demo-group), not a live GitLab project. GitLab support is connected to live GitLab projects in production, and real Snyk threads from a public GitLab project went through the sync into the explorer, including 6 findings with a severity. Other scanners are not verified on GitLab.
 - Light and dark themes: the sun/moon button in the top bar.
