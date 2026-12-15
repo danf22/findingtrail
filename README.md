@@ -110,7 +110,7 @@ How severity is derived when a comment has no severity label, and how tools are 
 ## Architecture
 
 
-![FindingTrail architecture on AWS: Amplify Gen 3 hosting on findingtrail.app and findingtrail.amplify.app, backend, two SAM Lambda functions reading GitHub and GitLab with CloudWatch logs and alarms, EventBridge Scheduler, SSM Parameter Store and Amazon Bedrock with a guardrail](docs/architecture/findingtrail-architecture.png)
+![FindingTrail architecture on AWS: Amplify Gen 3 hosting on findingtrail.app and findingtrail.amplify.app, backend, two SAM Lambda functions reading GitHub and GitLab and sending Slack alerts through an Incoming Webhook, with CloudWatch logs and alarms, EventBridge Scheduler, SSM Parameter Store and Amazon Bedrock with a guardrail](docs/architecture/findingtrail-architecture.png)
 
 The diagram is drawn with the official AWS architecture icons; edit [`docs/architecture/findingtrail-architecture.drawio`](docs/architecture/findingtrail-architecture.drawio) in draw.io and export it again to update the image.
 
