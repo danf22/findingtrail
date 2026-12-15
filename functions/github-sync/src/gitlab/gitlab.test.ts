@@ -392,7 +392,23 @@ describe('GitLab sync checkpoints and time budget', () => {
     const ev = h.s.logs.find((l) => l.event === 'repo_synced')!;
     expect(ev).toMatchObject({ provider: 'gitlab', repo: REPO, status: 'ok', mergeRequests: 3, retries: 0, waitedMs: 0 });
     expect(JSON.stringify(h.s.logs)).not.toContain(TOKEN);
-    expect(h.s.db.rows('sync_runs')[0]!.progress).toMatchObject({ mergeRequests: 3 });
+    expect(h.s.db.rows('sync_runs')[0]!.progress).toMatchObject({ mergeRequests: 3, retries: 0, waitedMs: 0 });
+  });
+  it('reports retries and waits in the result and in sync_runs.progress', async () => {
+    const all = [1, 2].map((i) => withStamp(i, day(i)));
+    let failed = false;
+    const flaky = (u: URL) => {
+      if (!failed) {
+        failed = true;
+        return new Response('{}', { status: 503 });
+      }
+      return listOf(all)(u);
+    };
+    const h = harness(all, 1000, { '/projects/77/merge_requests?': flaky });
+    const out = await h.run();
+    expect(out.repos[0]).toMatchObject({ status: 'ok', mergeRequests: 2, retries: 1, waitedMs: 1000 });
+    expect(h.s.db.rows('sync_runs')[0]!.progress).toMatchObject({ mergeRequests: 2, retries: 1, waitedMs: 1000 });
+    expect(h.s.logs.find((l) => l.event === 'repo_synced')).toMatchObject({ retries: 1, waitedMs: 1000 });
   });
 });
 describe('GitLab client deadline and timeout', () => {

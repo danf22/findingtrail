@@ -139,8 +139,8 @@ export async function syncGitlabRepo(ctx: Ctx, row: Rec, cfg: SyncConfig, opts: 
   }
   const finished = new Date(ctx.now()).toISOString();
   const { retries, waitedMs } = gl.stats();
-  outcome = { ...outcome, mergeRequests };
-  const progress = { comments: outcome.comments, threads: outcome.threads, mergeRequests };
+  outcome = { ...outcome, mergeRequests, retries, waitedMs };
+  const progress = { comments: outcome.comments, threads: outcome.threads, mergeRequests, retries, waitedMs };
   try {
     if (gone) {
       await ok(ctx.service.from('repos').update({ access_state: 'no_access', sync_state: 'done', last_error: 'gitlab_not_found' }).eq('full_name', repo));
