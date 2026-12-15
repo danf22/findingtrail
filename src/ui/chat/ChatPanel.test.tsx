@@ -79,6 +79,13 @@ describe('assistant panel: access and focus', () => {
     expect(await within(dialog).findByText('12 of 30 messages used today')).toBeInTheDocument();
     expect(within(dialog).getAllByRole('button', { name: /\?$|\.$/ }).length).toBeGreaterThanOrEqual(STARTER_QUESTIONS.length);
   });
+  it('renders the full Bedrock subtitle and keeps the Protected badge named (layout is CSS-only, checked visually)', async () => {
+    render(shell(fakeChat().api));
+    const dialog = await openPanel();
+    expect(within(dialog).getByText('Powered by Amazon Bedrock')).toBeInTheDocument();
+    const badge = within(dialog).getByText('Protected');
+    expect(badge.closest('.chat-protected')).toHaveAttribute('title', 'Bedrock Guardrails check every question and answer');
+  });
   it('closes with Escape and returns focus to the launcher', async () => {
     render(shell(fakeChat().api));
     await openPanel();

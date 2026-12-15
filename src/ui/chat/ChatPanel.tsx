@@ -401,10 +401,10 @@ export function ChatPanel({
         <div className="chat-title">
           <h2>{builder ? 'Dashboard builder' : 'Assistant'}</h2>
           <p className="chat-subtitle">{locked ? 'Available in a guided trial' : api.sample ? 'Sample mode · no model call' : 'Powered by Amazon Bedrock'}</p>
+          <span className="chat-protected" title="Bedrock Guardrails check every question and answer">
+            <ShieldIcon size={12} /> Protected
+          </span>
         </div>
-        <span className="chat-protected" title="Bedrock Guardrails check every question and answer">
-          <ShieldIcon size={12} /> Protected
-        </span>
         <div className="chat-header-actions">
           {locked ? null : (
             <>
