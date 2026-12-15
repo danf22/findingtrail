@@ -16,7 +16,7 @@
 
 <p align="center">Built with AWS Amplify Gen 3 · Amazon Bedrock with a guardrail · GitHub and GitLab · AWS "Amplify Your Ideas" hackathon, category <code>#commercial-potential</code></p>
 
-FindingTrail is a web app that collects the comments security scanner bots leave on GitHub pull requests and GitLab merge requests (gitlab.com or self-managed), groups them into threads with the developers' replies, classifies them by tool, finding type and severity, and shows resolution and response metrics. The UI is in English. Built in Kiro with the AWS Agent Toolkit Amplify skill: see [docs/agent-toolkit.md](docs/agent-toolkit.md). The app is also served at https://findingtrail.amplify.app.
+FindingTrail is a web app that collects the comments security scanner bots leave on GitHub pull requests and GitLab merge requests (gitlab.com or self-managed), groups them into threads with the developers' replies, classifies them by tool, finding type and severity, and shows resolution and response metrics. It can also post optional Slack alerts for critical findings (see [Slack notifications](docs/slack-notifications.md)). The UI is in English. Built in Kiro with the AWS Agent Toolkit Amplify skill: see [docs/agent-toolkit.md](docs/agent-toolkit.md). The app is also served at https://findingtrail.amplify.app.
 
 ![Thread explorer with summary cards, severity, tool and source filters and finding cards](docs/screenshots/explorer.png)
 
@@ -253,9 +253,10 @@ This starts a local PostgreSQL, applies `migrations/`, serves the backend at `ht
 
 ## Verification status
 
-Verified in production (https://findingtrail.app): deployments from `main` with all migrations applied, sign-in with mandatory TOTP and the admin role, GitHub App install and webhook, backfill of real repositories (Aikido, Wiz, Snyk, SonarQube Cloud comments), and Amazon Bedrock with Amazon Ergo 1.0 (a successful insights run and a reply classification run of 150 threads; measured cost about $0.05 per insights run and $0.11 per 150 classified threads). The full list, with what each check covered, is in [docs/verification-status.md](docs/verification-status.md).
+Verified in production (https://findingtrail.app): deployments from `main` with all migrations applied, sign-in with mandatory TOTP and the admin role, GitHub App install and webhook, backfill of real repositories (Aikido, Wiz, Snyk, SonarQube Cloud comments), Slack notifications (a test message and a real critical SonarQube Cloud alert from the scheduled sync, checked by the owner), and Amazon Bedrock with Amazon Ergo 1.0 (a successful insights run and a reply classification run of 150 threads; measured cost about $0.05 per insights run and $0.11 per 150 classified threads). The full list, with what each check covered, is in [docs/verification-status.md](docs/verification-status.md).
 
 ### What is not verified
+- Slack notifications: only the new finding rule has fired in production. The merged-while-open and no-reply rules, the spacing of several messages and a Slack 429 answer have not been observed there (tests only).
 
 - GitLab scanners other than Snyk (Aikido, SonarQube Cloud, Wiz, Continuum, Dependabot), the weekly scheduled analysis (off by default), `verifyBackupCode` against the real backend, lockout and rate-limit messages, 360 px layouts on a phone, and `db lint` on the deployed database.
 - A full sign-up with a real @amazon.com mailbox in production.

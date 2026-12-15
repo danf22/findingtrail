@@ -44,3 +44,5 @@ Scanner, repository, pull request number, severity, finding type, the rule, and 
 - Not real time: at most one check every 6 hours, plus manual backfills.
 - Slack only. No email or Microsoft Teams.
 - Resolved findings and findings from before you turned notifications on are not announced.
+## Verification
+Checked in production by the owner on 2026-12-15: the test message, then a real `New finding` alert for a critical SonarQube Cloud finding sent by the scheduled sync. The merged-while-open and no-reply rules and a Slack 429 answer have not been observed in production; see [Verification status](verification-status.md).
