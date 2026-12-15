@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { withGitlabAccounts } from '@findingtrail/domain';
 import type { Ctx } from '../context';
 import { GithubError, type GithubClient } from '../github/client';
 import type { SyncConfig, SyncEnv } from '../sync/config';
@@ -67,6 +68,8 @@ export async function syncGitlabRepo(ctx: Ctx, row: Rec, cfg: SyncConfig, opts: 
     if (!Number.isSafeInteger(projectId) || projectId <= 0) throw new GitlabError('gitlab_no_project_id');
     const env: SyncEnv = {
       ...cfg,
+      // The listed accounts apply to GitLab projects only: this list never reaches the GitHub sync paths.
+      tools: withGitlabAccounts(cfg.tools, cfg.gitlabAccounts),
       // Advisory lookups for Dependabot threads go to GitHub's public advisory data when a GitHub client exists.
       gh: advisories ?? noGithub,
       guard: () => {
@@ -82,7 +85,7 @@ export async function syncGitlabRepo(ctx: Ctx, row: Rec, cfg: SyncConfig, opts: 
       for (const mr of mrs) {
         env.guard();
         const { items: discussions } = await gl.pages<GlDiscussion>(`/projects/${projectId}/merge_requests/${mr.iid}/discussions?per_page=100`, MAX_DISCUSSION_PAGES);
-        const comments = discussionsToComments(repo, mr, discussions);
+        const comments = discussionsToComments(repo, mr, discussions, cfg.gitlabAccounts);
         if (comments.length) {
           const pull = mergeRequestToPull(mr);
           const ing = await ingestComments(ctx, repo, { inline: [], issue: [], comments, pulls: new Map([[mr.iid, pull]]) }, env);

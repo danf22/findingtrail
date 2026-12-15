@@ -1,10 +1,12 @@
-import { isParserRules, resolveTools, type ToolConfig } from '@findingtrail/domain';
+import { gitlabScannerAccountsOrEmpty, isParserRules, resolveTools, type GitlabScannerAccount, type ToolConfig } from '@findingtrail/domain';
 import type { Ctx } from '../context';
 import type { GithubClient } from '../github/client';
 export interface SyncConfig {
   /** Configured scanner tools (enabled or not), in display order. */
   tools: ToolConfig[];
   historyStart: string | null;
+  /** GitLab usernames read as scanners of a tool although GitLab does not flag them as bots. GitLab sources only. */
+  gitlabAccounts: GitlabScannerAccount[];
 }
 /** Per-repo working set: configuration plus the GitHub client of the repo's installation. */
 export interface SyncEnv extends SyncConfig {
@@ -24,5 +26,6 @@ export async function loadSyncConfig(ctx: Ctx): Promise<SyncConfig> {
       isParserRules(row.parser_rules) ? row.parser_rules : null,
     ),
     historyStart: typeof row.history_start === 'string' ? row.history_start : null,
+    gitlabAccounts: gitlabScannerAccountsOrEmpty(row.gitlab_scanner_accounts),
   };
 }

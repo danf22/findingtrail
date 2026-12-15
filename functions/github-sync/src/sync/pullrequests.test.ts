@@ -164,6 +164,7 @@ describe('listToolPulls', () => {
     return {
       tools: DEFAULT_TOOLS,
       historyStart: null,
+      gitlabAccounts: [],
       guard: () => undefined,
       gh: createGithubClient({ fetch: gh.fetch, token: async () => 't', sleep: async () => undefined, now: () => NOW }),
     };

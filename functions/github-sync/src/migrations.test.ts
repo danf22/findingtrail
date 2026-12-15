@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { DEFAULT_TOOLS } from '@findingtrail/domain';
 import { describe, expect, it } from 'vitest';
 const dir = join(__dirname, '..', '..', '..', 'migrations');
 const sql = readdirSync(dir).filter((f) => f.endsWith('.sql')).sort().map((f) => readFileSync(join(dir, f), 'utf8')).join('\n');
@@ -69,5 +70,36 @@ describe('slack notifications', () => {
     expect(slack).toMatch(/alter table public\.slack_notifications_sent enable row level security/);
     expect(slack).not.toMatch(/grant [^;]* on public\.slack_notifications_sent/);
     expect(slack).not.toMatch(/create policy [^;]* on public\.slack_notifications_sent/);
+  });
+});
+describe('gitlab scanner accounts', () => {
+  const m = readFileSync(join(dir, '20260123000000_gitlab_scanner_accounts.sql'), 'utf8');
+  it('adds a jsonb column that defaults to an empty list and is checked by the shape function', () => {
+    expect(m).toMatch(/add column gitlab_scanner_accounts jsonb not null default '\[\]'::jsonb\s+constraint app_config_gitlab_scanner_accounts_valid check \(public\.is_gitlab_scanner_accounts\(gitlab_scanner_accounts\)\)/);
+  });
+  it('limits the size, the username alphabet and the tool ids', () => {
+    expect(m).toMatch(/jsonb_array_length\(v\) > 50 then false/);
+    expect(m).toContain("'^[A-Za-z0-9_][A-Za-z0-9_.-]{0,254}$'");
+    expect(m).toMatch(/not in \('aikido', 'snyk', 'wiz', 'sonarqube', 'dependabot', 'continuum'\)/);
+  });
+  it('allows exactly the keys username and tool, and no duplicate usernames', () => {
+    expect(m).toMatch(/jsonb_object_keys\(e\)\) else 0 end\) <> 2/);
+    expect(m).toMatch(/count\(distinct lower\(e ->> 'username'\)\) from jsonb_array_elements\(v\) e\) = jsonb_array_length\(v\)/);
+  });
+  it('lists the same tool ids as the domain', () => {
+    const ids = [...(/not in \(([^)]*)\)/.exec(m)![1]!.matchAll(/'(\w+)'/g))].map((x) => x[1]);
+    expect(ids).toEqual(DEFAULT_TOOLS.map((t) => t.id));
+  });
+  it('grants admins only this column and keeps the function pinned to an empty search path', () => {
+    const grants = [...m.matchAll(/grant update \(([^)]*)\)\s+on public\.app_config to authenticated/g)];
+    expect(grants.map((g) => g[1])).toEqual(['gitlab_scanner_accounts']);
+    expect(m).not.toMatch(/grant (all|update|select|insert|delete)\s+on (table )?public\.app_config/i);
+    expect(m).toMatch(/function public\.is_gitlab_scanner_accounts\(v jsonb\) returns boolean\s+language sql immutable set search_path = ''/);
+  });
+  it('sends only GitLab projects back to the start of their history, only when the list changes', () => {
+    expect(m).toMatch(/security definer set search_path = ''/);
+    expect(m).toMatch(/if new\.gitlab_scanner_accounts is distinct from old\.gitlab_scanner_accounts then\s+update public\.repos set cursor = null, sync_state = 'pending' where source = 'gitlab';/);
+    expect(m).toMatch(/revoke all on function public\.gitlab_accounts_reset_cursors\(\) from public/);
+    expect(m).toMatch(/create trigger app_config_gitlab_accounts_reset after update on public\.app_config\s+for each row/);
   });
 });

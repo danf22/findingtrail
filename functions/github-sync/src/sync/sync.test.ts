@@ -516,3 +516,14 @@ describe('PR with a pull_request thread', () => {
     expect(s.db.rows('threads').find((t) => t.id === 'acme/a#7:conversation')).toMatchObject({ first_dev_reply_at: null });
   });
 });
+describe('GitLab scanner accounts on GitHub', () => {
+  it('a GitHub user named like a listed GitLab account is still a developer, not a scanner', async () => {
+    const s = setup({
+      seed: { app_config: [{ id: 'singleton', history_start: '2026-01-01T00:00:00Z', gitlab_scanner_accounts: [{ username: 'snyk', tool: 'snyk' }] }] },
+      inline: () => jsonRes([]),
+      issue: () => jsonRes([issueComment(301, 7, 'pull', { login: 'snyk', type: 'User' }, 'Snyk checks have passed. No issues have been found so far.', '2026-01-10T00:00:00Z')]),
+    });
+    await run(s);
+    expect(s.db.rows('threads')).toEqual([]);
+  });
+});

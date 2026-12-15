@@ -13,6 +13,11 @@ export interface ToolConfig {
   /** true when the comment formats were checked against real samples. */
   verified: boolean;
   rules: ParserRules;
+  /**
+   * Lower-case GitLab usernames that count as this tool's scanner without matching `botPattern`. Never stored: it is
+   * filled in at run time from `app_config.gitlab_scanner_accounts`, for GitLab projects only (see `withGitlabAccounts`).
+   */
+  accounts?: string[];
 }
 
 export const DEFAULT_TOOL_ID = 'aikido';
@@ -81,10 +86,14 @@ export function loginMatches(login: string, pattern: string): boolean {
 export const isBotAuthor = (login: string, authorType: string): boolean =>
   authorType === 'Bot' || login.toLowerCase().endsWith('[bot]');
 
-/** First enabled tool whose bot pattern matches the login of a bot author; undefined for humans and unmatched bots. */
+/**
+ * First enabled tool that claims the login of a bot author; undefined for humans and unmatched bots. A tool that
+ * lists the login in `accounts` (exact, case-insensitive) wins over a bot pattern match; otherwise the pattern decides.
+ */
 export function matchTool(login: string, tools: ToolConfig[], authorType: string): ToolConfig | undefined {
   if (!isBotAuthor(login, authorType)) return undefined;
-  return tools.find((t) => t.enabled && loginMatches(login, t.botPattern));
+  const lower = login.toLowerCase();
+  return tools.find((t) => t.enabled && t.accounts?.includes(lower)) ?? tools.find((t) => t.enabled && loginMatches(login, t.botPattern));
 }
 /** Tool list for the legacy single-pattern API: only Aikido matches, with the given pattern. */
 export function legacyTools(pattern: string): ToolConfig[] {
@@ -124,7 +133,12 @@ export function resolveTools(
 ): ToolConfig[] {
   const out: ToolConfig[] = [];
   if (Array.isArray(stored)) {
-    for (const t of stored) if (isToolConfig(t) && !out.some((o) => o.id === t.id)) out.push(t);
+    // `accounts` is run-time only: a stored value is dropped so the column is the single source.
+    for (const t of stored) {
+      if (!isToolConfig(t) || out.some((o) => o.id === t.id)) continue;
+      const { accounts: _runtimeOnly, ...tool } = t;
+      out.push(tool);
+    }
   }
   for (const d of DEFAULT_TOOLS) {
     if (out.some((o) => o.id === d.id)) continue;

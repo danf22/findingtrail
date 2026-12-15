@@ -1,7 +1,9 @@
+import { DEFAULT_TOOLS, matchTool, resolveTools, withGitlabAccounts } from '@findingtrail/domain';
 import { describe, expect, it } from 'vitest';
 import type { Ctx } from '../context';
 import { fakeDb } from '../testing/fakeDb';
 import { jsonRes } from '../testing/fakeGithub';
+import { loadSyncConfig } from '../sync/config';
 import { runSync } from '../sync/repo';
 import { gitlabAddProject, gitlabConnect, gitlabProjectsSync, gitlabStatus, parseGitlabProject } from '../routes/gitlab';
 import { createGitlabClient, normalizeGitlabHost, type GitlabClient } from './client';
@@ -191,5 +193,108 @@ describe('GitLab routes', () => {
     expect((await gitlabAddProject(s.ctx, { project: 'https://gitlab.com/acme/web/-/merge_requests/9' })).body).toEqual({ fullName: 'gitlab.com/acme/web' });
     expect(s.db.rows('repos').find((r) => r.full_name === 'gitlab.com/acme/web')).toMatchObject({ included: true });
     expect((await gitlabAddProject(s.ctx, { project: 'https://evil.example/a/b' })).statusCode).toBe(400);
+  });
+});
+describe('GitLab scanner accounts', () => {
+  const PASSED = 'Snyk checks have passed. No issues have been found so far.';
+  const RISK = '![Merge Risk: High](https://img.shields.io/badge/Merge%20Risk-High-red) This upgrade includes breaking changes.';
+  const plain = (username: string) => ({ username, bot: false });
+  const accounts = [
+    { username: 'snyk', tool: 'snyk' },
+    { username: 'service_account_project_1_ab12', tool: 'snyk' },
+  ];
+  const one = (author: { username: string; bot: boolean }, body = PASSED) => [{ id: 'd', individual_note: true, notes: [note(301, body, author)] }];
+
+  describe('mapping', () => {
+    it('reads a listed user as a bot, case-insensitively, and leaves everyone else as before', () => {
+      const types = (author: { username: string; bot: boolean }, list = accounts) => discussionsToComments(REPO, mr(1), one(author), list).map((c) => c.authorType);
+      expect(types(plain('snyk'))).toEqual(['Bot']);
+      expect(types(plain('SNYK'))).toEqual(['Bot']);
+      expect(types(plain('Service_Account_Project_1_AB12'))).toEqual(['Bot']);
+      expect(types(plain('snyk-evil'))).toEqual(['User']);
+      expect(types(plain('Snyk2'))).toEqual(['User']);
+      expect(types(plain('xsnyk'))).toEqual(['User']);
+      expect(types(plain('snyk'), [])).toEqual(['User']);
+      expect(types({ username: 'aikido-security', bot: true }, [])).toEqual(['Bot']);
+    });
+  });
+
+  describe('sync', () => {
+    const app = (list: unknown) => [{ id: 'singleton', history_start: '2026-01-01T00:00:00Z', gitlab_host: HOST, gitlab_account: 'reader', gitlab_scanner_accounts: list }];
+    const run = async (list: unknown, author: { username: string; bot: boolean }, body = PASSED) => {
+      const s = setup(
+        { repos: [{ ...PROJECT }], app_config: app(list) },
+        {
+          '/projects/77/merge_requests?': () => jsonRes([mr(1)]),
+          '/projects/77/merge_requests/1/discussions': () => jsonRes(one(author, body)),
+        },
+      );
+      await runSync(s.ctx, { type: 'backfill', deadline: NOW + 300_000 });
+      return s;
+    };
+    it('opens a thread of the listed tool for a user GitLab does not flag as a bot', async () => {
+      const s = await run(accounts, plain('snyk'));
+      expect(s.db.rows('threads')).toMatchObject([{ id: `${REPO}#1:conversation:snyk`, tool: 'snyk', finding_type: 'scan_passed', severity: 'info' }]);
+      expect(s.db.rows('comments')).toMatchObject([{ author: 'snyk', role: 'aikido' }]);
+    });
+    it('maps a service account by the tool in the list, not by the bot pattern', async () => {
+      const s = await run(accounts, plain('service_account_project_1_ab12'), RISK);
+      expect(s.db.rows('threads')).toMatchObject([{ tool: 'snyk', finding_type: 'upgrade_risk', severity: 'info' }]);
+    });
+    it('uses the tool named in the list even when another pattern would match the name', async () => {
+      const s = await run([{ username: 'aikido-helper', tool: 'snyk' }], plain('aikido-helper'));
+      expect(s.db.rows('threads')).toMatchObject([{ tool: 'snyk' }]);
+    });
+    it.each(['snyk-evil', 'Snyk2', 'ana'])('does not open a thread for the unlisted user %s', async (name) => {
+      const s = await run(accounts, plain(name));
+      expect(s.db.rows('threads')).toEqual([]);
+    });
+    it('does nothing without a list, and ignores a stored list that is not valid', async () => {
+      expect((await run([], plain('snyk'))).db.rows('threads')).toEqual([]);
+      expect((await run([{ username: 'snyk', tool: 'nope' }], plain('snyk'))).db.rows('threads')).toEqual([]);
+      expect((await run('snyk', plain('snyk'))).db.rows('threads')).toEqual([]);
+    });
+    it('does not apply a disabled tool', async () => {
+      const s = setup(
+        { repos: [{ ...PROJECT }], app_config: [{ ...app(accounts)[0], tools: DEFAULT_TOOLS.map((t) => ({ ...t, enabled: t.id !== 'snyk' })) }] },
+        { '/projects/77/merge_requests?': () => jsonRes([mr(1)]), '/projects/77/merge_requests/1/discussions': () => jsonRes(one(plain('snyk'))) },
+      );
+      await runSync(s.ctx, { type: 'backfill', deadline: NOW + 300_000 });
+      expect(s.db.rows('threads')).toEqual([]);
+    });
+    it('re-reading from a reset cursor turns the stored developer comment into a scanner thread', async () => {
+      const s = setup(
+        { repos: [{ ...PROJECT, cursor: null }], app_config: app([]) },
+        { '/projects/77/merge_requests?': () => jsonRes([mr(1)]), '/projects/77/merge_requests/1/discussions': () => jsonRes(one(plain('snyk'))) },
+      );
+      await runSync(s.ctx, { type: 'backfill', deadline: NOW + 300_000 });
+      expect(s.db.rows('threads')).toEqual([]);
+      s.db.rows('app_config')[0]!.gitlab_scanner_accounts = accounts;
+      s.db.rows('repos')[0]!.cursor = null;
+      await runSync(s.ctx, { type: 'reconcile', deadline: NOW + 300_000 });
+      expect(s.db.rows('threads')).toMatchObject([{ tool: 'snyk' }]);
+      expect(s.db.rows('comments')).toHaveLength(1);
+    });
+  });
+
+  describe('GitHub', () => {
+    it('never uses the list: a GitHub user named like a listed account is not a scanner', () => {
+      const tools = withGitlabAccounts(DEFAULT_TOOLS, accounts);
+      // The GitHub sync paths keep the plain list, so the list is not part of what they read.
+      expect(matchTool('snyk', DEFAULT_TOOLS, 'User')).toBeUndefined();
+      // Even with the list in the tools, only a bot-typed author can match: GitHub maps users as 'User'.
+      expect(matchTool('snyk', tools, 'User')).toBeUndefined();
+      expect(matchTool('snyk', tools, 'Bot')?.id).toBe('snyk');
+    });
+    it('loads the list apart from the tools, which stay plain for the GitHub paths', async () => {
+      const db = fakeDb({ app_config: [{ id: 'singleton', gitlab_scanner_accounts: accounts }], repos: [] });
+      const cfg = await loadSyncConfig({ service: db.db } as unknown as Ctx);
+      expect(cfg.gitlabAccounts).toEqual(accounts);
+      expect(cfg.tools.every((t) => t.accounts === undefined)).toBe(true);
+    });
+    it('drops a stored `accounts` key from the tools column', () => {
+      const stored = DEFAULT_TOOLS.map((t) => ({ ...t, accounts: ['mallory'] }));
+      expect(resolveTools(stored).every((t) => t.accounts === undefined)).toBe(true);
+    });
   });
 });

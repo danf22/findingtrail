@@ -1,4 +1,4 @@
-import type { GithubComment } from '@findingtrail/domain';
+import type { GithubComment, GitlabScannerAccount } from '@findingtrail/domain';
 import { capBody, type ApiPull } from '../sync/map';
 import type { ThreadState } from '../sync/resolution';
 
@@ -71,14 +71,25 @@ export function mergeRequestToPull(mr: GlMergeRequest): ApiPull {
   };
 }
 
-const user = (note: GlNote) => ({ author: note.author?.username ?? '', authorType: note.author?.bot ? 'Bot' : 'User' });
+/**
+ * Usernames (lower case) of the accounts the admin listed as scanners. Only an exact username counts: GitLab usernames
+ * are unique, and a pattern would let anyone register a look-alike name and have it read as a scanner.
+ */
+const listed = (accounts: GitlabScannerAccount[]) => new Set(accounts.map((a) => a.username.toLowerCase()));
+const isListed = (set: Set<string>, u: GlUser | null | undefined) => Boolean(u?.username) && set.has(u!.username!.toLowerCase());
+const user = (note: GlNote, accounts: Set<string>) => ({
+  author: note.author?.username ?? '',
+  authorType: note.author?.bot || isListed(accounts, note.author) ? 'Bot' : 'User',
+});
 
 /**
  * Comments of one merge request. A discussion on the diff (`DiffNote`) is an inline thread: the first note is
  * the root, the rest reply to it. Every other note (overview comments and their replies) is a conversation
- * comment. System notes ("added 2 commits") are dropped.
+ * comment. System notes ("added 2 commits") are dropped. An author in `scannerAccounts` is read as a bot even when
+ * GitLab does not flag it (the tool comes from `withGitlabAccounts`, not from the bot pattern).
  */
-export function discussionsToComments(repo: string, mr: GlMergeRequest, discussions: GlDiscussion[]): GithubComment[] {
+export function discussionsToComments(repo: string, mr: GlMergeRequest, discussions: GlDiscussion[], scannerAccounts: GitlabScannerAccount[] = []): GithubComment[] {
+  const accounts = listed(scannerAccounts);
   const out: GithubComment[] = [];
   const url = (n: GlNote) => (mr.web_url ? `${mr.web_url}#note_${n.id}` : undefined);
   for (const d of discussions) {
@@ -93,7 +104,7 @@ export function discussionsToComments(repo: string, mr: GlMergeRequest, discussi
         kind: inline ? 'inline' : 'conversation',
         repo,
         prNumber: mr.iid,
-        ...user(n),
+        ...user(n, accounts),
         body: capBody(n.body),
         createdAt: n.created_at,
         updatedAt: n.updated_at ?? n.created_at,

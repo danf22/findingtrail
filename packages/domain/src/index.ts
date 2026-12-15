@@ -1,5 +1,6 @@
 export * from './types';
 export * from './tools';
+export * from './gitlab-accounts';
 export * from './tool-parsers';
 export * from './dependabot';
 export * from './continuum';
