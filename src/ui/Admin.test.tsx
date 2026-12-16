@@ -40,6 +40,7 @@ function fakeAdmin(repos: RepoSetting[], over: Partial<AdminApi> = {}) {
     removePublicRepo: vi.fn(async () => {}),
     syncRepos: vi.fn(async () => ({ accessible: 2, added: 1, lost: 0 })),
     startBackfill: vi.fn(async () => ({ status: 'ok' as const, remaining: [] })),
+    applyRoles: vi.fn(async () => ({ status: 'ok' as const, checked: 0, changed: 0, removed: 0, next: null })),
     getAdminSettings: vi.fn(async () => ({ tools: DEFAULT_TOOLS.map((t) => ({ ...t })), demoMode: true })),
     setTools: vi.fn(async () => {}),
     setGitlabScannerAccounts: vi.fn(async () => {}),

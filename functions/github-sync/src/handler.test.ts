@@ -73,7 +73,7 @@ describe('auth', () => {
   });
   it('403 for an auditor on every POST action and no side effects', async () => {
     const s = setup({ whoami: { is_admin: false, is_auditor: true } });
-    const posts = ['/connect/start', '/connect/complete', '/repos/sync', '/repos/public', '/repos/public/remove', '/sync/backfill', '/ai/test', '/ai/classify', '/ai/insights'];
+    const posts = ['/connect/start', '/connect/complete', '/repos/sync', '/repos/public', '/repos/public/remove', '/sync/backfill', '/rerole', '/ai/test', '/ai/classify', '/ai/insights'];
     for (const path of posts) expect((await call(s.handler, 'POST', path, jwtFor('j1'), {})).statusCode, path).toBe(403);
     expect(s.gh.calls).toHaveLength(0);
   });
@@ -235,12 +235,27 @@ describe('scheduler and logging', () => {
     expect(parse(r)).toMatchObject({ status: 'ok', checked: 0, next: null });
     expect((await call(s.handler, 'POST', '/reparse', jwtFor('u1'), {})).statusCode).toBe(404);
   });
-  it('runs the rerole only on a direct invocation, never through the function URL', async () => {
-    const s = setup({ seed: { app_config: [{ id: 'singleton' }], repos: [], threads: [], comments: [], reply_classifications: [] } });
+  const roleSeed = { app_config: [{ id: 'singleton' }], repos: [], threads: [], comments: [], reply_classifications: [] };
+  it('runs the rerole on a direct invocation', async () => {
+    const s = setup({ seed: roleSeed });
     const r = await s.handler({ source: 'findingtrail.admin', task: 'rerole', input: {} });
     expect(r.statusCode).toBe(200);
     expect(parse(r)).toMatchObject({ status: 'ok', checked: 0, changed: 0, removed: 0, next: null });
-    expect((await call(s.handler, 'POST', '/rerole', jwtFor('u1'), {})).statusCode).toBe(404);
+  });
+  it('POST /rerole is admin-only and validates the cursor', async () => {
+    const anon = setup({ seed: roleSeed });
+    expect((await call(anon.handler, 'POST', '/rerole', undefined, {})).statusCode).toBe(401);
+    expect((await call(anon.handler, 'GET', '/rerole', jwtFor('u1'))).statusCode).toBe(405);
+    const plain = setup({ whoami: { is_admin: false }, seed: roleSeed });
+    expect((await call(plain.handler, 'POST', '/rerole', jwtFor('u1'), {})).statusCode).toBe(403);
+    const auditor = setup({ whoami: { is_admin: false, is_auditor: true }, seed: roleSeed });
+    expect((await call(auditor.handler, 'POST', '/rerole', jwtFor('u1'), {})).statusCode).toBe(403);
+    const admin = setup({ seed: roleSeed });
+    const r = await call(admin.handler, 'POST', '/rerole', jwtFor('u1'), {});
+    expect(r.statusCode).toBe(200);
+    expect(parse(r)).toMatchObject({ status: 'ok', checked: 0, changed: 0, removed: 0, next: null });
+    expect((await call(admin.handler, 'POST', '/rerole', jwtFor('u1'), { next: { phase: 'nope' } })).statusCode).toBe(400);
+    expect((await call(admin.handler, 'POST', '/rerole', jwtFor('u1'), { next: { phase: 'threads', after: 'x#1' } })).statusCode).toBe(200);
   });
   it('returns a generic 500 and never logs secrets or bodies', async () => {
     const s = setup({ seed: { github_installations: [{ installation_id: 42 }] } });

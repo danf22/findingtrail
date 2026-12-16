@@ -239,6 +239,9 @@ function createDemoAdmin(repos: RepoSetting[], ai: DemoAi, chat: DemoChatState, 
     async startBackfill() {
       throw new Error(CONNECT_DISABLED);
     },
+    async applyRoles() {
+      throw new Error(CONNECT_DISABLED);
+    },
     async getAdminSettings() {
       return { tools: settings.tools.map((t) => ({ ...t })), demoMode: settings.demoMode, gitlabAccounts: [], nonDevelopers: [] };
     },

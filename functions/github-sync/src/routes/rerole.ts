@@ -35,7 +35,8 @@ const sameInstant = (a: unknown, b: string | null): boolean => (a == null || b =
  *    from `person` to `aikido` for a resolver that is a bot or listed.
  * 3. `classifications`: deletes AI labels (`source = 'ai'`) of threads left without a developer reply. Admin
  *    corrections (`source = 'admin'`) are never touched.
- * Idempotent: a second run reports `changed: 0` and `removed: 0`. Invoked directly (IAM), never through the function URL:
+ * Idempotent: a second run reports `changed: 0` and `removed: 0`. Admins call it from the browser at `POST /rerole`
+ * ("Apply to stored comments" in the Admin page; the handler checks the admin role). It can also be invoked directly (IAM):
  *
  *   aws lambda invoke --function-name <function> --payload '{"source":"findingtrail.admin","task":"rerole","input":{}}' --cli-binary-format raw-in-base64-out out.json
  *

@@ -151,7 +151,7 @@ async function route(event: FunctionUrlEvent, deps: Deps, deadline: number): Pro
     return handleWebhook(buildCtx(deps, secrets, await deps.service()), headers['x-github-event'], headers['x-github-delivery'], raw);
   }
 
-  const known = ['/connect/start', '/connect/complete', '/connect/status', '/repos/sync', '/repos/public', '/repos/public/remove', '/sync/backfill', '/ai/test', '/ai/classify', '/ai/insights', '/ai/guardrail', '/gitlab/status', '/gitlab/connect', '/gitlab/projects', '/gitlab/projects/sync', '/slack/status', '/slack/connect', '/slack/test', '/slack/disconnect'];
+  const known = ['/connect/start', '/connect/complete', '/connect/status', '/repos/sync', '/repos/public', '/repos/public/remove', '/sync/backfill', '/rerole', '/ai/test', '/ai/classify', '/ai/insights', '/ai/guardrail', '/gitlab/status', '/gitlab/connect', '/gitlab/projects', '/gitlab/projects/sync', '/slack/status', '/slack/connect', '/slack/test', '/slack/disconnect'];
   if (!known.includes(path)) return reply(404, { error: 'not_found' });
   const expected = path === '/connect/status' || path === '/ai/guardrail' || path === '/gitlab/status' || path === '/slack/status' ? 'GET' : 'POST';
   if (method !== expected) return reply(405, { error: 'method_not_allowed' });
@@ -206,6 +206,10 @@ async function route(event: FunctionUrlEvent, deps: Deps, deadline: number): Pro
     case '/sync/backfill': {
       const input = parseBody(raw);
       return input ? syncBackfill(ctx, input, deadline) : reply(400, { error: 'invalid_request' });
+    }
+    case '/rerole': {
+      const input = parseBody(raw);
+      return input ? reroleComments(ctx, { next: input.next }, deadline) : reply(400, { error: 'invalid_request' });
     }
     case '/ai/classify':
       return aiClassify(ctx, userId, deadline);

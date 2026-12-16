@@ -348,6 +348,16 @@ function createAdminApi(client: BackendClientLike, sync: SyncEndpoint): AdminApi
         remaining: Array.isArray(r.remaining) ? r.remaining.filter((x): x is string => typeof x === 'string') : [],
       };
     },
+    async applyRoles(next) {
+      const r = await call<Rec>('POST', '/rerole', next === undefined || next === null ? {} : { next });
+      return {
+        status: r.status === 'partial' ? 'partial' : 'ok',
+        checked: Number(r.checked ?? 0),
+        changed: Number(r.changed ?? 0),
+        removed: Number(r.removed ?? 0),
+        next: r.next ?? null,
+      };
+    },
     async getAdminSettings() {
       const c = await config();
       return {

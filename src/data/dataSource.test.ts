@@ -336,6 +336,23 @@ describe('AI data (backend source)', () => {
     expect(await admin.testModel('m')).toEqual({ modelId: 'm', latencyMs: 9, inputTokens: 4, outputTokens: 1 });
     expect(await admin.classifyReplies()).toEqual({ status: 'partial', classified: 5, remaining: 7, skipped: 3, blocked: 2 });
   });
+  it('applies the author rules with POST /rerole, sends the cursor and maps the answer', async () => {
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ status: 'partial', checked: '40', changed: 3, removed: 1, next: { phase: 'threads', after: 'a#1' } })));
+    vi.stubGlobal('fetch', fetchMock);
+    const admin = createBackendSource(fakeBackendClient(ds).client, endpoint).admin!;
+    expect(await admin.applyRoles()).toEqual({ status: 'partial', checked: 40, changed: 3, removed: 1, next: { phase: 'threads', after: 'a#1' } });
+    await admin.applyRoles({ phase: 'threads' });
+    const calls = fetchMock.mock.calls as unknown as [string, RequestInit][];
+    expect(calls[0]![0]).toBe('https://fn.example/rerole');
+    expect(JSON.parse(calls[0]![1].body as string)).toEqual({});
+    expect(JSON.parse(calls[1]![1].body as string)).toEqual({ next: { phase: 'threads' } });
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('{"error":"forbidden"}', { status: 403 })));
+    await expect(admin.applyRoles()).rejects.toThrow('Only admins can do this.');
+  });
+  it('applyRoles is refused in demo mode', async () => {
+    const s = createDemoSource();
+    await expect(s.admin!.applyRoles()).rejects.toThrow();
+  });
   it('corrects a classification through the rpc and resets cached rows', async () => {
     const fake = fakeBackendClient(ds);
     const s = createBackendSource(fake.client);

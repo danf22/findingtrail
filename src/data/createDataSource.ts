@@ -94,6 +94,14 @@ export function createDataSource(loader: DataLoader): DataSource {
       reset();
       return r;
     },
+    // Applying roles changes stored comments and threads, so cached rows are dropped even when a pass fails.
+    async applyRoles(next) {
+      try {
+        return await loader.admin!.applyRoles(next);
+      } finally {
+        reset();
+      }
+    },
     // Classification changes the rows (each carries its label), so cached rows are dropped.
     async classifyReplies() {
       try {

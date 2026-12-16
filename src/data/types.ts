@@ -100,6 +100,14 @@ export interface BackfillResult {
   status: 'ok' | 'partial';
   remaining: string[];
 }
+/** One pass of the author-rules task over stored comments. `next` is the resume point of a partial pass. */
+export interface RoleResult {
+  status: 'ok' | 'partial';
+  checked: number;
+  changed: number;
+  removed: number;
+  next: unknown;
+}
 export interface AiSettings {
   modelId: string;
   maxTokens: number;
@@ -217,11 +225,13 @@ export interface AdminApi {
   removePublicRepo(repo: string): Promise<void>;
   syncRepos(): Promise<{ accessible: number; added: number; lost: number }>;
   startBackfill(repos?: string[]): Promise<BackfillResult>;
+  /** Applies the current author rules to stored comments (no GitLab calls). Repeat with `next` while the status is partial. */
+  applyRoles(next?: unknown): Promise<RoleResult>;
   getAdminSettings(): Promise<AdminSettings>;
   setTools(tools: ToolConfig[]): Promise<void>;
   /** Replaces the list of GitLab scanner accounts. A changed list makes the next sync re-read the GitLab projects. */
   setGitlabScannerAccounts(accounts: GitlabScannerAccount[]): Promise<void>;
-  /** Replaces the list of accounts that are not developers. A changed list makes the next sync re-read the GitLab projects. */
+  /** Replaces the list of accounts that are not developers. A changed list does not re-read GitLab: `applyRoles` recomputes the stored comments. */
   setNonDeveloperAccounts(accounts: string[]): Promise<void>;
   setDemoMode(on: boolean): Promise<void>;
   listSyncRuns(): Promise<SyncRunInfo[]>;
