@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import type { InsightsRun } from '@findingtrail/domain';
-import type { AdminApi, GithubStatus, GitlabStatus, RepoSetting } from '../data/types';
+import type { AdminApi, ClassifyResult, GithubStatus, GitlabStatus, RepoSetting } from '../data/types';
+import { MAX_CLASSIFY_PASSES } from './AddReposWizard';
 import { insightsHref } from './router';
 import { ErrorState, Loading } from './states';
 import { useAsync } from './useAsync';
@@ -21,22 +22,35 @@ interface SetupInput {
   gitlab?: string | null;
   repos: RepoSetting[];
   runs: InsightsRun[];
-  /** Developer replies with no classification yet, not counting ones the guardrail refused in the last run. */
-  unclassified?: number;
+  /** Replies that still need a label, not counting ones recent runs skipped or refused. `null` while it is loading. */
+  unclassified?: number | null;
 }
 /** Repositories the backfill reads: GitHub repos that are included and still accessible. */
 export const syncableRepos = (repos: RepoSetting[]) => repos.filter((r) => (r.source === 'github' || r.source === 'gitlab') && r.included && r.accessState === 'ok');
+/** A classify run that left nothing to do. Partial passes do not make an analysis stale. */
+const finishedClassify = (r: InsightsRun) => !(Number(r.stats?.remaining) > 0);
 const okRuns = (runs: InsightsRun[], kind: InsightsRun['kind']) => runs.filter((r) => r.kind === kind && (r.status === 'succeeded' || r.status === 'partial'));
 const latest = (runs: InsightsRun[]) => runs.reduce<string | null>((m, r) => (m === null || r.createdAt > m ? r.createdAt : m), null);
-/** Thread ids the guardrail refused in the most recent classify run: they stay unclassified on purpose. */
-export function refusedInLastClassify(runs: InsightsRun[]): Set<string> {
-  const last = [...runs].filter((r) => r.kind === 'classify').sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
-  const blocked = last?.stats?.blocked;
-  return new Set(Array.isArray(blocked) ? blocked.map((b) => (b as { thread?: unknown }).thread).filter((t): t is string => typeof t === 'string') : []);
+/** Number of recent classify runs whose skipped and refused threads are left out of the pending count. */
+export const RECENT_CLASSIFY_RUNS = 5;
+/**
+ * Thread ids the guardrail refused or the classifier skipped in the last few classify runs (union, not only the
+ * newest run): they stay unclassified on purpose and are tried last.
+ */
+export function refusedInRecentClassify(runs: InsightsRun[], n = RECENT_CLASSIFY_RUNS): Set<string> {
+  const recent = runs.filter((r) => r.kind === 'classify').sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, n);
+  const ids = new Set<string>();
+  for (const r of recent) {
+    const blocked = r.stats?.blocked;
+    if (Array.isArray(blocked)) for (const b of blocked) if (typeof (b as { thread?: unknown })?.thread === 'string') ids.add((b as { thread: string }).thread);
+    const skipped = r.stats?.skippedIds;
+    if (Array.isArray(skipped)) for (const id of skipped) if (typeof id === 'string') ids.add(id);
+  }
+  return ids;
 }
-/** How many unclassified replies are left after dropping the ones the guardrail refused. */
+/** How many unclassified replies are left after dropping the ones recent runs skipped or the guardrail refused. */
 export const pendingReplies = (unclassifiedIds: readonly string[], runs: InsightsRun[]) => {
-  const refused = refusedInLastClassify(runs);
+  const refused = refusedInRecentClassify(runs);
   return unclassifiedIds.filter((id) => !refused.has(id)).length;
 };
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -45,8 +59,9 @@ const repoCount = (n: number) => plural(n, 'repository', 'repositories');
 /** The setup steps in order, with their state derived from what is already stored. */
 export function setupSteps({ status, repos, runs, unclassified = 0, gitlab = null }: SetupInput): SetupStep[] {
   const classifyRuns = okRuns(runs, 'classify');
-  const lastClassify = latest(classifyRuns);
-  // The analysis is current when it ran after the last classification.
+  // The analysis is current when it ran after the last classification that finished its work.
+  const lastClassify = latest(classifyRuns.filter(finishedClassify));
+  const checking = unclassified === null && classifyRuns.length > 0;
   const insightsCurrent = okRuns(runs, 'insights').some((r) => lastClassify === null || r.createdAt > lastClassify);
   const replies = (n: number) => `${n} ${n === 1 ? 'reply' : 'replies'}`;
   const included = syncableRepos(repos);
@@ -84,8 +99,9 @@ export function setupSteps({ status, repos, runs, unclassified = 0, gitlab = nul
       id: 'classify',
       title: 'Classify replies',
       done: classifyRuns.length > 0 && unclassified === 0,
-      detail:
-        classifyRuns.length > 0 && unclassified > 0
+      detail: checking
+        ? 'Checking which replies are not classified yet…'
+        : classifyRuns.length > 0 && unclassified !== null && unclassified > 0
           ? `${replies(unclassified)} from new pull requests or repositories are not classified yet.`
           : 'The AI labels each developer reply: fixed, false positive, risk accepted, question or other.',
     },
@@ -93,8 +109,9 @@ export function setupSteps({ status, repos, runs, unclassified = 0, gitlab = nul
       id: 'insights',
       title: 'Generate analysis',
       done: insightsCurrent && unclassified === 0,
-      detail:
-        okRuns(runs, 'insights').length > 0 && !insightsCurrent
+      detail: checking
+        ? 'Waiting for the reply check above…'
+        : okRuns(runs, 'insights').length > 0 && !insightsCurrent
           ? 'Replies were classified after the last analysis: generate a new one to include them.'
           : 'The AI rates each scanner and suggests what to tune. The report appears in Insights.',
     },
@@ -140,7 +157,13 @@ export function SetupGuide({
   const pendingIds = useAsync(() => listUnclassified(), `setup-pending:${version}`);
   // Keep the last answer while a reload runs, so the card does not flash after every action.
   const [data, setData] = useState<[GithubStatus, InsightsRun[], GitlabStatus | null] | null>(null);
-  const [unclassifiedIds, setUnclassifiedIds] = useState<string[]>([]);
+  // `null` until the first count arrives, so a slow count is never read as "nothing pending".
+  const [unclassifiedIds, setUnclassifiedIds] = useState<string[] | null>(null);
+  // The repository list is `null` in the parent while it reloads: keep the last one so the card stays mounted.
+  const [keptRepos, setKeptRepos] = useState<RepoSetting[] | null>(repos);
+  useEffect(() => {
+    if (repos) setKeptRepos(repos);
+  }, [repos]);
   useEffect(() => {
     if (loaded.state.status === 'ready') setData(loaded.state.data);
   }, [loaded.state]);
@@ -148,9 +171,11 @@ export function SetupGuide({
     if (pendingIds.state.status === 'ready') setUnclassifiedIds(pendingIds.state.data);
   }, [pendingIds.state]);
   const [busy, setBusy] = useState(false);
+  const [pass, setPass] = useState(0);
   const [notice, setNotice] = useState<Notice>(null);
   const [publicInput, setPublicInput] = useState('');
-  if (!data || !repos) {
+  const shownRepos = repos ?? keptRepos;
+  if (!data || !shownRepos) {
     return (
       <section className="panel admin-section setup-guide" aria-label="Setup guide">
         <h3>Set up your repositories</h3>
@@ -169,7 +194,9 @@ export function SetupGuide({
     );
   }
   const [status, runs, gl] = data;
-  const steps = setupSteps({ status, repos, runs, unclassified: pendingReplies(unclassifiedIds, runs), gitlab: gl?.connected ? gl.account : null });
+  // A failed count falls back to "none pending" so the guide still works; a count that is loading stays `null`.
+  const pending = unclassifiedIds ?? (pendingIds.state.status === 'error' ? [] : null);
+  const steps = setupSteps({ status, repos: shownRepos, runs, unclassified: pending === null ? null : pendingReplies(pending, runs), gitlab: gl?.connected ? gl.account : null });
   const doneCount = steps.filter((s) => s.done).length;
   const current = steps.find((s) => !s.done) ?? null;
 
@@ -205,15 +232,29 @@ export function SetupGuide({
   };
   const backfill = () =>
     act(async () => {
-      const r = await api.startBackfill(syncableRepos(repos).map((x) => x.fullName));
+      const r = await api.startBackfill(syncableRepos(shownRepos).map((x) => x.fullName));
       return r.status === 'partial'
         ? `Paused with ${repoCount(r.remaining.length)} left. Press Import history again to continue.`
         : 'History imported.';
     });
   const classify = () =>
     act(async () => {
-      const r = await api.classifyReplies();
-      return r.status === 'partial' ? `Classified ${r.classified} replies; ${r.remaining} left. Press Classify replies again.` : `Classified ${r.classified} replies.`;
+      // Same loop as the Add repositories wizard: capped passes, stopping when a pass makes no progress.
+      let classified = 0;
+      let last: ClassifyResult | null = null;
+      try {
+        for (let n = 1; n <= MAX_CLASSIFY_PASSES; n++) {
+          setPass(n);
+          last = await api.classifyReplies();
+          classified += last.classified;
+          if (last.status !== 'partial' || last.remaining === 0 || last.classified === 0) break;
+        }
+      } finally {
+        setPass(0);
+      }
+      const left = last?.remaining ?? 0;
+      const skipped = last?.skipped ?? 0;
+      return `Classified ${plural(classified, 'reply', 'replies')}; ${left} left; ${skipped} skipped on purpose.${left > 0 ? ' Press Classify replies again to continue.' : ''}`;
     });
   const insights = () =>
     act(async () => {
@@ -258,7 +299,7 @@ export function SetupGuide({
       </>
     ),
     backfill: <button type="button" className="btn-primary" onClick={() => void backfill()} disabled={busy}>{busy ? 'Importing…' : 'Import history'}</button>,
-    classify: <button type="button" className="btn-primary" onClick={() => void classify()} disabled={busy}>{busy ? 'Classifying…' : 'Classify replies'}</button>,
+    classify: <button type="button" className="btn-primary" onClick={() => void classify()} disabled={busy || (pending === null && okRuns(runs, 'classify').length > 0)}>{busy ? `Classifying…${pass > 1 ? ` (pass ${pass})` : ''}` : 'Classify replies'}</button>,
     insights: (
       <div className="setup-actions">
         <button type="button" className="btn-primary" onClick={() => void insights()} disabled={busy}>{busy ? 'Generating…' : 'Generate analysis'}</button>

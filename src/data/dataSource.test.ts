@@ -327,14 +327,14 @@ describe('AI data (backend source)', () => {
   });
   it('posts the scope and maps the responses', async () => {
     const fetchMock = vi.fn(async (url: string) =>
-      new Response(JSON.stringify(url.endsWith('/ai/test') ? { modelId: 'm', latencyMs: 9, inputTokens: 4, outputTokens: 1 } : url.endsWith('/ai/classify') ? { status: 'partial', stats: { classified: 5, remaining: 7 } } : { status: 'succeeded' })),
+      new Response(JSON.stringify(url.endsWith('/ai/test') ? { modelId: 'm', latencyMs: 9, inputTokens: 4, outputTokens: 1 } : url.endsWith('/ai/classify') ? { status: 'partial', stats: { classified: 5, remaining: 7, skipped: 3, blocked: [{ thread: 'x#1' }, { thread: 'x#2' }] } } : { status: 'succeeded' })),
     );
     vi.stubGlobal('fetch', fetchMock);
     const admin = createBackendSource(fakeBackendClient(ds).client, endpoint).admin!;
     expect(await admin.generateInsights({ repo: 'a/b', from: '2026-01-01' })).toEqual({ status: 'succeeded' });
     expect(JSON.parse((fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1].body as string)).toEqual({ repo: 'a/b', from: '2026-01-01' });
     expect(await admin.testModel('m')).toEqual({ modelId: 'm', latencyMs: 9, inputTokens: 4, outputTokens: 1 });
-    expect(await admin.classifyReplies()).toEqual({ status: 'partial', classified: 5, remaining: 7 });
+    expect(await admin.classifyReplies()).toEqual({ status: 'partial', classified: 5, remaining: 7, skipped: 3, blocked: 2 });
   });
   it('corrects a classification through the rpc and resets cached rows', async () => {
     const fake = fakeBackendClient(ds);
@@ -376,7 +376,7 @@ describe('AI data (demo source)', () => {
     await s.admin!.setAiSettings({ modelId: 'us.amazon.nova-lite-v1:0', maxTokens: 1000, scheduleEnabled: true });
     expect(await s.admin!.getAiSettings()).toEqual({ modelId: 'us.amazon.nova-lite-v1:0', maxTokens: 1000, scheduleEnabled: true });
     expect(await s.admin!.testModel()).toMatchObject({ latencyMs: 0, inputTokens: 0, outputTokens: 0 });
-    expect(await s.admin!.classifyReplies()).toEqual({ status: 'ok', classified: 0, remaining: 0 });
+    expect(await s.admin!.classifyReplies()).toEqual({ status: 'ok', classified: 0, remaining: 0, skipped: 0, blocked: 0 });
   });
   it('updates the classification of a thread', async () => {
     const s = createDemoSource();

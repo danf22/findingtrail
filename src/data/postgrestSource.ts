@@ -412,6 +412,8 @@ function createAdminApi(client: BackendClientLike, sync: SyncEndpoint): AdminApi
         status: r.status === 'partial' ? 'partial' : 'ok',
         classified: Number(r.stats?.classified ?? 0),
         remaining: Number(r.stats?.remaining ?? 0),
+        skipped: Number(r.stats?.skipped ?? 0),
+        blocked: Array.isArray(r.stats?.blocked) ? r.stats.blocked.length : 0,
       };
     },
     async correctClassification(threadId, label) {

@@ -114,7 +114,12 @@ export interface AiTestResult {
 export interface ClassifyResult {
   status: 'ok' | 'partial';
   classified: number;
+  /** Threads not yet classified and still worth trying; skipped ones are not counted. */
   remaining: number;
+  /** Threads skipped in this call (guardrail refusals, oversized or unreadable output). */
+  skipped: number;
+  /** Threads the guardrail refused on their own in this call. */
+  blocked: number;
 }
 /** Scope of an insights run. Dates are YYYY-MM-DD. */
 export interface InsightsScope {

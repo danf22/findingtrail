@@ -197,7 +197,7 @@ function createDemoAdmin(repos: RepoSetting[], ai: DemoAi, chat: DemoChatState, 
       return { status: 'succeeded' };
     },
     async classifyReplies() {
-      return { status: 'ok', classified: 0, remaining: 0 };
+      return { status: 'ok', classified: 0, remaining: 0, skipped: 0, blocked: 0 };
     },
     async correctClassification(threadId, label) {
       const current = ai.classes.get(threadId);

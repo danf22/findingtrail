@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import '../test/setup';
 import type { InsightsRun } from '@findingtrail/domain';
 import type { AdminApi, GithubStatus, RepoSetting } from '../data/types';
+import { MAX_CLASSIFY_PASSES } from './AddReposWizard';
 import { pendingReplies, SetupGuide, setupSteps } from './SetupGuide';
 
 const repo = (over: Partial<RepoSetting> = {}): RepoSetting => ({
@@ -40,10 +41,30 @@ describe('setupSteps', () => {
     expect(doneIds(stale)).toEqual(['connect', 'repos', 'backfill', 'classify']);
     expect(stale.find((s) => s.id === 'insights')!.detail).toMatch(/generate a new one/);
   });
-  it('does not count replies the guardrail refused in the last classify run', () => {
+  it('does not count replies that recent classify runs refused or skipped, from the union of the runs', () => {
     const last = { ...aiRun('classify'), createdAt: '2026-01-02T00:00:00Z', stats: { blocked: [{ thread: 't-refused', policies: ['prompt_attack'] }] } };
-    const older = { ...aiRun('classify'), createdAt: '2026-01-01T00:00:00Z', stats: { blocked: [{ thread: 't-old' }] } };
-    expect(pendingReplies(['t-refused', 't-old', 't-new'], [older, last])).toBe(2);
+    const older = { ...aiRun('classify'), createdAt: '2026-01-01T00:00:00Z', stats: { blocked: [{ thread: 't-old' }], skippedIds: ['t-big'] } };
+    expect(pendingReplies(['t-refused', 't-old', 't-big', 't-new'], [older, last])).toBe(1);
+    // Only the last five runs count.
+    const ancient = Array.from({ length: 5 }, (_, i) => ({ ...aiRun('classify'), id: `n${i}`, createdAt: `2026-02-0${i + 1}T00:00:00Z`, stats: {} }));
+    expect(pendingReplies(['t-old'], [older, ...ancient])).toBe(1);
+  });
+  it('shows a checking state, not done, while the pending count is loading', () => {
+    const repos = [repo({ syncState: 'done' })];
+    const steps = setupSteps({ status: connected, repos, runs: [aiRun('classify'), aiRun('insights')], unclassified: null });
+    expect(doneIds(steps)).toEqual(['connect', 'repos', 'backfill']);
+    expect(steps.find((x) => x.id === 'classify')!.detail).toMatch(/Checking/);
+    expect(steps.find((x) => x.id === 'insights')!.detail).toMatch(/Waiting/);
+  });
+  it('does not mark the analysis stale after a partial classify pass', () => {
+    const repos = [repo({ syncState: 'done' })];
+    const insights = { ...aiRun('insights'), createdAt: '2026-01-02T00:00:00Z' };
+    const partial = { ...aiRun('classify', 'partial'), createdAt: '2026-01-03T00:00:00Z', stats: { remaining: 40 } };
+    const first = { ...aiRun('classify'), createdAt: '2026-01-01T00:00:00Z', stats: { remaining: 0 } };
+    const steps = setupSteps({ status: connected, repos, runs: [first, insights, partial], unclassified: 0 });
+    expect(doneIds(steps)).toContain('insights');
+    const finished = { ...partial, stats: { remaining: 0 } };
+    expect(doneIds(setupSteps({ status: connected, repos, runs: [first, insights, finished], unclassified: 0 }))).not.toContain('insights');
   });
   it('marks the AI steps done after a successful or partial run, not a failed one', () => {
     const repos = [repo({ syncState: 'done' })];
@@ -59,7 +80,7 @@ function fakeApi(status: GithubStatus, over: Partial<AdminApi> = {}): AdminApi {
     syncRepos: vi.fn(async () => ({ accessible: 3, added: 2, lost: 0 })),
     addPublicRepo: vi.fn(async (r: string) => r),
     startBackfill: vi.fn(async () => ({ status: 'partial' as const, remaining: ['acme/api'] })),
-    classifyReplies: vi.fn(async () => ({ status: 'ok' as const, classified: 4, remaining: 0 })),
+    classifyReplies: vi.fn(async () => ({ status: 'ok' as const, classified: 4, remaining: 0, skipped: 0, blocked: 0 })),
     generateInsights: vi.fn(async () => ({ status: 'succeeded' as const })),
     ...over,
   } as unknown as AdminApi;
@@ -142,5 +163,77 @@ describe('SetupGuide', () => {
     const guide = await readyGuide();
     expect(within(guide).getByText(/An admin completes these steps/)).toBeInTheDocument();
     expect(within(guide).queryByRole('button')).not.toBeInTheDocument();
+  });
+  describe('classify step', () => {
+    const synced = [repo({ syncState: 'done' })];
+    const pendingRuns = [aiRun('classify')];
+    const reply = (over: Record<string, unknown>) => ({ status: 'partial' as const, classified: 0, remaining: 0, skipped: 0, blocked: 0, ...over });
+    const clickClassify = async () => {
+      const guide = await readyGuide();
+      const button = await within(guide).findByRole('button', { name: 'Classify replies' });
+      await waitFor(() => expect(button).toBeEnabled());
+      await userEvent.click(button);
+      return guide;
+    };
+    const renderPending = (api: AdminApi, onChanged = vi.fn()) =>
+      render(<SetupGuide api={api} repos={synced} listRuns={async () => pendingRuns} listUnclassified={async () => ['t1', 't2']} version={0} onChanged={onChanged} readOnly={false} />);
+
+    it('never shows "Setup complete" before a slow pending count resolves', async () => {
+      let resolve: (ids: string[]) => void = () => undefined;
+      const slow = new Promise<string[]>((r) => { resolve = r; });
+      render(<SetupGuide api={fakeApi(connected)} repos={synced} listRuns={async () => [aiRun('classify'), aiRun('insights')]} listUnclassified={() => slow} version={0} onChanged={vi.fn()} readOnly={false} />);
+      const guide = await readyGuide();
+      expect(within(guide).queryByText('Setup complete')).not.toBeInTheDocument();
+      expect(within(guide).getByText(/Checking which replies/)).toBeInTheDocument();
+      resolve([]);
+      expect(await within(guide).findByText('Setup complete')).toBeInTheDocument();
+    });
+    it('stays mounted while the parent reloads the repository list', async () => {
+      const props = { api: fakeApi(connected), listRuns: async () => pendingRuns, listUnclassified: async () => ['t1'], onChanged: vi.fn(), readOnly: false };
+      const { rerender } = render(<SetupGuide {...props} repos={synced} version={0} />);
+      await readyGuide();
+      await screen.findByRole('button', { name: 'Classify replies' });
+      rerender(<SetupGuide {...props} repos={null} version={1} />);
+      expect(screen.queryByText(/Loading the setup steps/)).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Classify replies' })).toBeInTheDocument();
+    });
+    it('loops passes until the run is complete and keeps the result message', async () => {
+      const classifyReplies = vi
+        .fn()
+        .mockResolvedValueOnce(reply({ classified: 150, remaining: 208, skipped: 2 }))
+        .mockResolvedValueOnce(reply({ classified: 150, remaining: 58, skipped: 2 }))
+        .mockResolvedValueOnce(reply({ status: 'ok', classified: 58, remaining: 0, skipped: 2 }));
+      renderPending(fakeApi(connected, { classifyReplies }));
+      const guide = await clickClassify();
+      expect(await within(guide).findByText('Classified 358 replies; 0 left; 2 skipped on purpose.')).toBeInTheDocument();
+      expect(classifyReplies).toHaveBeenCalledTimes(3);
+    });
+    it('keeps the message after the data reloads', async () => {
+      const classifyReplies = vi.fn(async () => reply({ status: 'ok', classified: 4, skipped: 1 }));
+      const props = { api: fakeApi(connected, { classifyReplies }), listRuns: async () => pendingRuns, listUnclassified: async () => ['t1'], onChanged: vi.fn(), readOnly: false };
+      const { rerender } = render(<SetupGuide {...props} repos={synced} version={0} />);
+      await clickClassify();
+      expect(await screen.findByText('Classified 4 replies; 0 left; 1 skipped on purpose.')).toBeInTheDocument();
+      rerender(<SetupGuide {...props} repos={null} version={1} />);
+      rerender(<SetupGuide {...props} repos={synced} version={1} />);
+      expect(screen.getByText('Classified 4 replies; 0 left; 1 skipped on purpose.')).toBeInTheDocument();
+    });
+    it('stops when a pass makes no progress and offers to continue', async () => {
+      const classifyReplies = vi
+        .fn()
+        .mockResolvedValueOnce(reply({ classified: 5, remaining: 9 }))
+        .mockResolvedValueOnce(reply({ classified: 0, remaining: 9, skipped: 9 }));
+      renderPending(fakeApi(connected, { classifyReplies }));
+      const guide = await clickClassify();
+      expect(await within(guide).findByText(/Classified 5 replies; 9 left; 9 skipped on purpose\. Press Classify replies again/)).toBeInTheDocument();
+      expect(classifyReplies).toHaveBeenCalledTimes(2);
+    });
+    it('caps the passes', async () => {
+      const classifyReplies = vi.fn(async () => reply({ classified: 1, remaining: 50 }));
+      renderPending(fakeApi(connected, { classifyReplies }));
+      await clickClassify();
+      await waitFor(() => expect(classifyReplies).toHaveBeenCalledTimes(MAX_CLASSIFY_PASSES));
+      expect(await screen.findByText(`Classified ${MAX_CLASSIFY_PASSES} replies; 50 left; 0 skipped on purpose. Press Classify replies again to continue.`)).toBeInTheDocument();
+    });
   });
 });

@@ -21,7 +21,7 @@ function fakeApi(over: Partial<AdminApi> = {}): AdminApi {
       return r.replace('https://github.com/', '');
     }),
     startBackfill: vi.fn(async () => ({ status: 'ok' as const, remaining: [] })),
-    classifyReplies: vi.fn(async () => ({ status: 'ok' as const, classified: 3, remaining: 0 })),
+    classifyReplies: vi.fn(async () => ({ status: 'ok' as const, classified: 3, remaining: 0, skipped: 0, blocked: 0 })),
     generateInsights: vi.fn(async () => ({ status: 'succeeded' as const })),
     ...over,
   } as unknown as AdminApi;
