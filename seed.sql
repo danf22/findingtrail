@@ -5,7 +5,9 @@ insert into public.repos (full_name, archived, included, access_state, last_sync
   ('demo-org/payments-api', false, true, 'ok', '2025-01-06T11:00:00.000Z', 'ok', null, 'demo'),
   ('demo-org/web-portal', false, true, 'ok', '2025-01-06T11:00:00.000Z', 'ok', null, 'demo'),
   ('demo-org/infra-terraform', false, true, 'ok', '2025-01-06T11:00:00.000Z', 'ok', null, 'demo'),
-  ('demo-org/mobile-app', false, true, 'ok', '2025-01-06T11:00:00.000Z', 'ok', null, 'demo')
+  ('demo-org/mobile-app', false, true, 'ok', '2025-01-06T11:00:00.000Z', 'ok', null, 'demo'),
+  ('gitlab.com/demo-group/payments-service', false, true, 'ok', '2025-01-06T11:00:00.000Z', 'ok', null, 'demo'),
+  ('gitlab.com/demo-group/web-frontend', false, true, 'ok', '2025-01-06T11:00:00.000Z', 'ok', null, 'demo')
 on conflict (full_name) do update set archived = excluded.archived, included = excluded.included, access_state = excluded.access_state, last_sync_ok_at = excluded.last_sync_ok_at, sync_state = excluded.sync_state, cursor = excluded.cursor, source = excluded.source;
 
 insert into public.pull_requests (repo, number, title, author, state, base_ref, created_at, merged_at, closed_at, url, merged_with_open_finding) values
@@ -19,7 +21,7 @@ insert into public.pull_requests (repo, number, title, author, state, base_ref, 
   ('demo-org/mobile-app', 107, 'Fix session bug #107', 'ana-demo', 'merged', 'main', '2024-11-15T04:00:00.000Z', '2024-11-20T04:00:00.000Z', '2024-11-20T04:00:00.000Z', 'https://github.example/demo-org/mobile-app/pull/107', true),
   ('demo-org/payments-api', 109, 'New reports screen #109', 'marta-demo', 'closed', 'main', '2024-11-25T03:00:00.000Z', null, '2024-12-04T03:00:00.000Z', 'https://github.example/demo-org/payments-api/pull/109', false),
   ('demo-org/web-portal', 109, 'Refactor payments module #109', 'marta-demo', 'merged', 'main', '2024-12-10T10:00:00.000Z', '2024-12-16T10:00:00.000Z', '2024-12-16T10:00:00.000Z', 'https://github.example/demo-org/web-portal/pull/109', true),
-  ('demo-org/infra-terraform', 105, 'Improve audit logs #105', 'sofia-demo', 'merged', 'main', '2024-11-18T01:00:00.000Z', '2024-11-26T01:00:00.000Z', '2024-11-26T01:00:00.000Z', 'https://github.example/demo-org/infra-terraform/pull/105', false),
+  ('demo-org/infra-terraform', 105, 'Improve audit logs #105', 'sofia-demo', 'merged', 'main', '2024-11-18T01:00:00.000Z', '2024-11-26T01:00:00.000Z', '2024-11-26T01:00:00.000Z', 'https://github.example/demo-org/infra-terraform/pull/105', true),
   ('demo-org/mobile-app', 111, 'Move configuration to variables #111', 'luis-demo', 'open', 'main', '2024-11-03T00:00:00.000Z', null, null, 'https://github.example/demo-org/mobile-app/pull/111', false),
   ('demo-org/payments-api', 113, 'Update dependencies #113', 'pablo-demo', 'merged', 'main', '2024-12-06T17:00:00.000Z', '2024-12-07T17:00:00.000Z', '2024-12-07T17:00:00.000Z', 'https://github.example/demo-org/payments-api/pull/113', true),
   ('demo-org/web-portal', 111, 'Refactor payments module #111', 'marta-demo', 'merged', 'main', '2024-10-17T14:00:00.000Z', '2024-10-24T14:00:00.000Z', '2024-10-24T14:00:00.000Z', 'https://github.example/demo-org/web-portal/pull/111', true),
@@ -32,7 +34,7 @@ insert into public.pull_requests (repo, number, title, author, state, base_ref, 
   ('demo-org/payments-api', 118, 'Add input validation #118', 'pablo-demo', 'merged', 'main', '2024-12-01T13:00:00.000Z', '2024-12-02T13:00:00.000Z', '2024-12-02T13:00:00.000Z', 'https://github.example/demo-org/payments-api/pull/118', true),
   ('demo-org/web-portal', 119, 'Fix session bug #119', 'marta-demo', 'merged', 'main', '2024-10-17T03:00:00.000Z', '2024-10-21T03:00:00.000Z', '2024-10-21T03:00:00.000Z', 'https://github.example/demo-org/web-portal/pull/119', true),
   ('demo-org/infra-terraform', 112, 'Update dependencies #112', 'sofia-demo', 'merged', 'main', '2024-10-16T12:00:00.000Z', '2024-10-19T12:00:00.000Z', '2024-10-19T12:00:00.000Z', 'https://github.example/demo-org/infra-terraform/pull/112', true),
-  ('demo-org/mobile-app', 116, 'Improve audit logs #116', 'ana-demo', 'merged', 'main', '2024-11-03T23:00:00.000Z', '2024-11-06T23:00:00.000Z', '2024-11-06T23:00:00.000Z', 'https://github.example/demo-org/mobile-app/pull/116', false),
+  ('demo-org/mobile-app', 116, 'Improve audit logs #116', 'ana-demo', 'merged', 'main', '2024-11-03T23:00:00.000Z', '2024-11-06T23:00:00.000Z', '2024-11-06T23:00:00.000Z', 'https://github.example/demo-org/mobile-app/pull/116', true),
   ('demo-org/payments-api', 119, 'Fix session bug #119', 'luis-demo', 'merged', 'main', '2024-11-29T10:00:00.000Z', '2024-12-06T10:00:00.000Z', '2024-12-06T10:00:00.000Z', 'https://github.example/demo-org/payments-api/pull/119', true),
   ('demo-org/web-portal', 120, 'Update dependencies #120', 'luis-demo', 'merged', 'main', '2024-12-14T01:00:00.000Z', '2024-12-19T01:00:00.000Z', '2024-12-19T01:00:00.000Z', 'https://github.example/demo-org/web-portal/pull/120', true),
   ('demo-org/infra-terraform', 117, 'Move configuration to variables #117', 'marta-demo', 'merged', 'main', '2024-10-14T01:00:00.000Z', '2024-10-23T01:00:00.000Z', '2024-10-23T01:00:00.000Z', 'https://github.example/demo-org/infra-terraform/pull/117', true),
@@ -47,8 +49,56 @@ insert into public.pull_requests (repo, number, title, author, state, base_ref, 
   ('demo-org/mobile-app', 126, 'Move configuration to variables #126', 'sofia-demo', 'merged', 'main', '2024-11-11T09:00:00.000Z', '2024-11-19T09:00:00.000Z', '2024-11-19T09:00:00.000Z', 'https://github.example/demo-org/mobile-app/pull/126', true),
   ('demo-org/payments-api', 127, 'Improve audit logs #127', 'marta-demo', 'merged', 'main', '2024-12-05T23:00:00.000Z', '2024-12-08T23:00:00.000Z', '2024-12-08T23:00:00.000Z', 'https://github.example/demo-org/payments-api/pull/127', true),
   ('demo-org/web-portal', 131, 'Fix session bug #131', 'luis-demo', 'merged', 'main', '2024-12-14T10:00:00.000Z', '2024-12-24T10:00:00.000Z', '2024-12-24T10:00:00.000Z', 'https://github.example/demo-org/web-portal/pull/131', true),
-  ('demo-org/infra-terraform', 125, 'Refactor payments module #125', 'sofia-demo', 'merged', 'main', '2024-10-16T02:00:00.000Z', '2024-10-25T02:00:00.000Z', '2024-10-25T02:00:00.000Z', 'https://github.example/demo-org/infra-terraform/pull/125', false),
-  ('demo-org/mobile-app', 127, 'Update dependencies #127', 'marta-demo', 'merged', 'main', '2024-12-01T06:00:00.000Z', '2024-12-09T06:00:00.000Z', '2024-12-09T06:00:00.000Z', 'https://github.example/demo-org/mobile-app/pull/127', true)
+  ('demo-org/infra-terraform', 125, 'Refactor payments module #125', 'sofia-demo', 'merged', 'main', '2024-10-16T02:00:00.000Z', '2024-10-25T02:00:00.000Z', '2024-10-25T02:00:00.000Z', 'https://github.example/demo-org/infra-terraform/pull/125', true),
+  ('demo-org/mobile-app', 127, 'Update dependencies #127', 'marta-demo', 'merged', 'main', '2024-12-01T06:00:00.000Z', '2024-12-09T06:00:00.000Z', '2024-12-09T06:00:00.000Z', 'https://github.example/demo-org/mobile-app/pull/127', true),
+  ('demo-org/payments-api', 900, 'Continuum fix: Check ownership before returning an order', 'aws-continuum[bot]', 'open', 'main', '2024-12-22T12:00:00.000Z', null, null, 'https://github.example/demo-org/payments-api/pull/900', false),
+  ('demo-org/web-portal', 900, 'Continuum fix: Require a role on the export endpoint', 'aws-continuum[bot]', 'merged', 'main', '2024-12-18T23:00:00.000Z', '2024-12-19T23:00:00.000Z', '2024-12-19T23:00:00.000Z', 'https://github.example/demo-org/web-portal/pull/900', false),
+  ('demo-org/infra-terraform', 900, 'Continuum fix: Scope the document query to the tenant', 'aws-continuum[bot]', 'open', 'main', '2024-12-02T22:00:00.000Z', null, null, 'https://github.example/demo-org/infra-terraform/pull/900', false),
+  ('demo-org/mobile-app', 900, 'Continuum fix: Validate the redirect target after sign-in', 'aws-continuum[bot]', 'open', 'main', '2024-12-15T12:00:00.000Z', null, null, 'https://github.example/demo-org/mobile-app/pull/900', false),
+  ('demo-org/payments-api', 901, 'Continuum fix: Check ownership before returning an order', 'aws-continuum[bot]', 'closed', 'main', '2024-12-23T23:00:00.000Z', null, '2024-12-24T23:00:00.000Z', 'https://github.example/demo-org/payments-api/pull/901', false),
+  ('demo-org/web-portal', 901, 'Continuum fix: Require a role on the export endpoint', 'aws-continuum[bot]', 'open', 'main', '2024-12-13T18:00:00.000Z', null, null, 'https://github.example/demo-org/web-portal/pull/901', false),
+  ('demo-org/infra-terraform', 901, 'Continuum fix: Scope the document query to the tenant', 'aws-continuum[bot]', 'merged', 'main', '2024-12-29T14:00:00.000Z', '2025-01-02T14:00:00.000Z', '2025-01-02T14:00:00.000Z', 'https://github.example/demo-org/infra-terraform/pull/901', false),
+  ('demo-org/mobile-app', 901, 'Continuum fix: Validate the redirect target after sign-in', 'aws-continuum[bot]', 'open', 'main', '2024-11-26T18:00:00.000Z', null, null, 'https://github.example/demo-org/mobile-app/pull/901', false),
+  ('demo-org/payments-api', 902, 'Continuum fix: Check ownership before returning an order', 'aws-continuum[bot]', 'open', 'main', '2024-12-14T21:00:00.000Z', null, null, 'https://github.example/demo-org/payments-api/pull/902', false),
+  ('demo-org/web-portal', 902, 'Continuum fix: Require a role on the export endpoint', 'aws-continuum[bot]', 'merged', 'main', '2024-12-12T16:00:00.000Z', '2024-12-16T16:00:00.000Z', '2024-12-16T16:00:00.000Z', 'https://github.example/demo-org/web-portal/pull/902', false),
+  ('demo-org/infra-terraform', 902, 'Continuum fix: Scope the document query to the tenant', 'aws-continuum[bot]', 'open', 'main', '2024-12-24T16:00:00.000Z', null, null, 'https://github.example/demo-org/infra-terraform/pull/902', false),
+  ('demo-org/mobile-app', 902, 'Continuum fix: Validate the redirect target after sign-in', 'aws-continuum[bot]', 'open', 'main', '2024-11-27T03:00:00.000Z', null, null, 'https://github.example/demo-org/mobile-app/pull/902', false),
+  ('demo-org/payments-api', 903, 'Continuum fix: Check ownership before returning an order', 'aws-continuum[bot]', 'closed', 'main', '2024-12-29T13:00:00.000Z', null, '2025-01-03T13:00:00.000Z', 'https://github.example/demo-org/payments-api/pull/903', false),
+  ('demo-org/web-portal', 903, 'Continuum fix: Require a role on the export endpoint', 'aws-continuum[bot]', 'open', 'main', '2024-12-23T14:00:00.000Z', null, null, 'https://github.example/demo-org/web-portal/pull/903', false),
+  ('demo-org/infra-terraform', 903, 'Continuum fix: Scope the document query to the tenant', 'aws-continuum[bot]', 'merged', 'main', '2024-12-12T18:00:00.000Z', '2024-12-17T18:00:00.000Z', '2024-12-17T18:00:00.000Z', 'https://github.example/demo-org/infra-terraform/pull/903', false),
+  ('demo-org/mobile-app', 903, 'Continuum fix: Validate the redirect target after sign-in', 'aws-continuum[bot]', 'open', 'main', '2024-12-05T08:00:00.000Z', null, null, 'https://github.example/demo-org/mobile-app/pull/903', false),
+  ('demo-org/payments-api', 904, 'Continuum fix: Check ownership before returning an order', 'aws-continuum[bot]', 'open', 'main', '2024-12-11T08:00:00.000Z', null, null, 'https://github.example/demo-org/payments-api/pull/904', false),
+  ('demo-org/web-portal', 904, 'Continuum fix: Require a role on the export endpoint', 'aws-continuum[bot]', 'merged', 'main', '2024-12-23T02:00:00.000Z', '2024-12-27T02:00:00.000Z', '2024-12-27T02:00:00.000Z', 'https://github.example/demo-org/web-portal/pull/904', false),
+  ('demo-org/infra-terraform', 904, 'Continuum fix: Scope the document query to the tenant', 'aws-continuum[bot]', 'open', 'main', '2024-12-04T04:00:00.000Z', null, null, 'https://github.example/demo-org/infra-terraform/pull/904', false),
+  ('demo-org/mobile-app', 904, 'Continuum fix: Validate the redirect target after sign-in', 'aws-continuum[bot]', 'open', 'main', '2024-12-21T06:00:00.000Z', null, null, 'https://github.example/demo-org/mobile-app/pull/904', false),
+  ('demo-org/payments-api', 905, 'Continuum fix: Check ownership before returning an order', 'aws-continuum[bot]', 'closed', 'main', '2024-12-24T23:00:00.000Z', null, '2024-12-27T23:00:00.000Z', 'https://github.example/demo-org/payments-api/pull/905', false),
+  ('demo-org/web-portal', 905, 'Continuum fix: Require a role on the export endpoint', 'aws-continuum[bot]', 'open', 'main', '2025-01-01T04:00:00.000Z', null, null, 'https://github.example/demo-org/web-portal/pull/905', false),
+  ('demo-org/infra-terraform', 905, 'Continuum fix: Scope the document query to the tenant', 'aws-continuum[bot]', 'merged', 'main', '2024-12-05T01:00:00.000Z', '2024-12-07T01:00:00.000Z', '2024-12-07T01:00:00.000Z', 'https://github.example/demo-org/infra-terraform/pull/905', false),
+  ('demo-org/mobile-app', 905, 'Continuum fix: Validate the redirect target after sign-in', 'aws-continuum[bot]', 'open', 'main', '2024-12-29T19:00:00.000Z', null, null, 'https://github.example/demo-org/mobile-app/pull/905', false),
+  ('demo-org/payments-api', 906, 'Continuum fix: Check ownership before returning an order', 'aws-continuum[bot]', 'open', 'main', '2024-12-31T20:00:00.000Z', null, null, 'https://github.example/demo-org/payments-api/pull/906', false),
+  ('demo-org/web-portal', 906, 'Continuum fix: Require a role on the export endpoint', 'aws-continuum[bot]', 'merged', 'main', '2024-12-08T12:00:00.000Z', '2024-12-11T12:00:00.000Z', '2024-12-11T12:00:00.000Z', 'https://github.example/demo-org/web-portal/pull/906', false),
+  ('demo-org/infra-terraform', 906, 'Continuum fix: Scope the document query to the tenant', 'aws-continuum[bot]', 'open', 'main', '2024-12-04T19:00:00.000Z', null, null, 'https://github.example/demo-org/infra-terraform/pull/906', false),
+  ('demo-org/mobile-app', 906, 'Continuum fix: Validate the redirect target after sign-in', 'aws-continuum[bot]', 'open', 'main', '2024-12-12T07:00:00.000Z', null, null, 'https://github.example/demo-org/mobile-app/pull/906', false),
+  ('demo-org/payments-api', 907, 'Continuum fix: Check ownership before returning an order', 'aws-continuum[bot]', 'closed', 'main', '2024-12-07T22:00:00.000Z', null, '2024-12-09T22:00:00.000Z', 'https://github.example/demo-org/payments-api/pull/907', false),
+  ('demo-org/web-portal', 907, 'Continuum fix: Require a role on the export endpoint', 'aws-continuum[bot]', 'open', 'main', '2024-12-18T02:00:00.000Z', null, null, 'https://github.example/demo-org/web-portal/pull/907', false),
+  ('demo-org/infra-terraform', 907, 'Continuum fix: Scope the document query to the tenant', 'aws-continuum[bot]', 'merged', 'main', '2024-12-26T10:00:00.000Z', '2024-12-27T10:00:00.000Z', '2024-12-27T10:00:00.000Z', 'https://github.example/demo-org/infra-terraform/pull/907', false),
+  ('demo-org/mobile-app', 907, 'Continuum fix: Validate the redirect target after sign-in', 'aws-continuum[bot]', 'open', 'main', '2024-12-30T14:00:00.000Z', null, null, 'https://github.example/demo-org/mobile-app/pull/907', false),
+  ('demo-org/payments-api', 908, 'Continuum fix: Check ownership before returning an order', 'aws-continuum[bot]', 'open', 'main', '2024-12-07T19:00:00.000Z', null, null, 'https://github.example/demo-org/payments-api/pull/908', false),
+  ('demo-org/web-portal', 908, 'Continuum fix: Require a role on the export endpoint', 'aws-continuum[bot]', 'merged', 'main', '2024-12-21T21:00:00.000Z', '2024-12-22T21:00:00.000Z', '2024-12-22T21:00:00.000Z', 'https://github.example/demo-org/web-portal/pull/908', false),
+  ('demo-org/infra-terraform', 908, 'Continuum fix: Scope the document query to the tenant', 'aws-continuum[bot]', 'open', 'main', '2024-12-01T23:00:00.000Z', null, null, 'https://github.example/demo-org/infra-terraform/pull/908', false),
+  ('demo-org/mobile-app', 908, 'Continuum fix: Validate the redirect target after sign-in', 'aws-continuum[bot]', 'open', 'main', '2024-12-23T00:00:00.000Z', null, null, 'https://github.example/demo-org/mobile-app/pull/908', false),
+  ('demo-org/payments-api', 909, 'Continuum fix: Check ownership before returning an order', 'aws-continuum[bot]', 'closed', 'main', '2024-12-06T04:00:00.000Z', null, '2024-12-08T04:00:00.000Z', 'https://github.example/demo-org/payments-api/pull/909', false),
+  ('demo-org/web-portal', 909, 'Continuum fix: Require a role on the export endpoint', 'aws-continuum[bot]', 'open', 'main', '2024-12-16T21:00:00.000Z', null, null, 'https://github.example/demo-org/web-portal/pull/909', false),
+  ('demo-org/infra-terraform', 909, 'Continuum fix: Scope the document query to the tenant', 'aws-continuum[bot]', 'merged', 'main', '2024-12-15T13:00:00.000Z', '2024-12-18T13:00:00.000Z', '2024-12-18T13:00:00.000Z', 'https://github.example/demo-org/infra-terraform/pull/909', false),
+  ('demo-org/mobile-app', 909, 'Continuum fix: Validate the redirect target after sign-in', 'aws-continuum[bot]', 'open', 'main', '2024-12-18T21:00:00.000Z', null, null, 'https://github.example/demo-org/mobile-app/pull/909', false),
+  ('gitlab.com/demo-group/payments-service', 1, 'Add retry to the webhook client !1', 'marta-demo', 'merged', 'main', '2024-12-12T14:00:00.000Z', '2024-12-19T14:00:00.000Z', '2024-12-19T14:00:00.000Z', 'https://gitlab.example/demo-group/payments-service/-/merge_requests/1', false),
+  ('gitlab.com/demo-group/web-frontend', 1, 'Upgrade runtime image !1', 'ana-demo', 'open', 'main', '2024-11-08T23:00:00.000Z', null, null, 'https://gitlab.example/demo-group/web-frontend/-/merge_requests/1', false),
+  ('gitlab.com/demo-group/payments-service', 2, 'Tighten session handling !2', 'luis-demo', 'merged', 'main', '2024-12-17T02:00:00.000Z', '2024-12-18T02:00:00.000Z', '2024-12-18T02:00:00.000Z', 'https://gitlab.example/demo-group/payments-service/-/merge_requests/2', true),
+  ('gitlab.com/demo-group/web-frontend', 2, 'Extract pricing rules !2', 'ana-demo', 'closed', 'main', '2024-12-22T09:00:00.000Z', null, '2024-12-28T09:00:00.000Z', 'https://gitlab.example/demo-group/web-frontend/-/merge_requests/2', false),
+  ('gitlab.com/demo-group/payments-service', 3, 'Add retry to the webhook client !3', 'ana-demo', 'open', 'main', '2024-12-29T12:00:00.000Z', null, null, 'https://gitlab.example/demo-group/payments-service/-/merge_requests/3', false),
+  ('gitlab.com/demo-group/web-frontend', 3, 'Upgrade runtime image !3', 'pablo-demo', 'merged', 'main', '2024-11-30T08:00:00.000Z', '2024-12-02T08:00:00.000Z', '2024-12-02T08:00:00.000Z', 'https://gitlab.example/demo-group/web-frontend/-/merge_requests/3', true),
+  ('gitlab.com/demo-group/payments-service', 4, 'Tighten session handling !4', 'luis-demo', 'merged', 'main', '2024-12-30T10:00:00.000Z', '2025-01-01T10:00:00.000Z', '2025-01-01T10:00:00.000Z', 'https://gitlab.example/demo-group/payments-service/-/merge_requests/4', true),
+  ('gitlab.com/demo-group/web-frontend', 4, 'Extract pricing rules !4', 'sofia-demo', 'open', 'main', '2024-12-28T02:00:00.000Z', null, null, 'https://gitlab.example/demo-group/web-frontend/-/merge_requests/4', false)
 on conflict (repo, number) do update set title = excluded.title, author = excluded.author, state = excluded.state, base_ref = excluded.base_ref, created_at = excluded.created_at, merged_at = excluded.merged_at, closed_at = excluded.closed_at, url = excluded.url, merged_with_open_finding = excluded.merged_with_open_finding;
 
 insert into public.threads (id, repo, pr_number, kind, tool, path, line, finding_type, severity, resolved, resolved_state, resolved_by, resolved_by_kind, outdated, first_dev_reply_at, resolved_at, created_at) values
@@ -250,31 +300,255 @@ insert into public.threads (id, repo, pr_number, kind, tool, path, line, finding
   ('demo-org/infra-terraform#122:inline:1387', 'demo-org/infra-terraform', 122, 'inline', 'aikido', 'src/ui/render.tsx', 191, 'sast', 'medium', false, 'open', null, null, false, null, null, '2025-01-02T06:00:00.000Z'),
   ('demo-org/infra-terraform#122:inline:1388', 'demo-org/infra-terraform', 122, 'inline', 'aikido', 'package.json', 15, 'licenses', 'medium', false, 'open', null, null, false, '2025-01-03T01:00:00.000Z', null, '2025-01-02T07:00:00.000Z'),
   ('demo-org/infra-terraform#122:inline:1391', 'demo-org/infra-terraform', 122, 'inline', 'aikido', 'src/client/api.ts', 16, 'secrets', 'high', false, 'open', null, null, true, null, null, '2025-01-02T08:00:00.000Z'),
+  ('demo-org/infra-terraform#117:inline:50033', 'demo-org/infra-terraform', 117, 'inline', 'wiz', 'infra/main.tf', 11, 'iac', 'critical', true, 'resolved', 'wiz-demo-tenant-app[bot]', 'aikido', false, '2024-10-15T08:00:00.000Z', '2024-10-17T08:00:00.000Z', '2024-10-14T03:00:00.000Z'),
   ('demo-org/infra-terraform#117:inline:50001', 'demo-org/infra-terraform', 117, 'inline', 'wiz', 'package.json', 82, 'dependencies', 'medium', false, 'open', null, null, false, null, null, '2024-10-14T07:00:00.000Z'),
+  ('demo-org/infra-terraform#125:inline:50094', 'demo-org/infra-terraform', 125, 'inline', 'wiz', 'package.json', 92, 'licenses', 'low', false, 'open', null, null, false, null, null, '2024-10-16T07:00:00.000Z'),
+  ('demo-org/payments-api#120:inline:50095', 'demo-org/payments-api', 120, 'inline', 'wiz', 'package.json', 6, 'licenses', 'low', true, 'resolved', 'wiz-demo-tenant-app[bot]', 'aikido', false, '2024-10-17T19:00:00.000Z', '2024-10-18T15:00:00.000Z', '2024-10-17T00:00:00.000Z'),
+  ('demo-org/web-portal#119:inline:50069', 'demo-org/web-portal', 119, 'inline', 'wiz', 'infra/main.tf', 71, 'iac', 'critical', false, 'open', null, null, false, null, null, '2024-10-17T05:00:00.000Z'),
+  ('demo-org/web-portal#119:inline:50113', 'demo-org/web-portal', 119, 'inline', 'wiz', 'package.json', 104, 'dependencies', 'medium', true, 'resolved', 'wiz-demo-tenant-app[bot]', 'aikido', false, '2024-10-17T15:00:00.000Z', '2024-10-18T12:00:00.000Z', '2024-10-17T09:00:00.000Z'),
+  ('demo-org/web-portal#111:inline:50115', 'demo-org/web-portal', 111, 'inline', 'wiz', 'package.json', 11, 'dependencies', 'medium', false, 'open', null, null, false, '2024-10-17T23:00:00.000Z', null, '2024-10-17T20:00:00.000Z'),
+  ('demo-org/web-portal#128:inline:50086', 'demo-org/web-portal', 128, 'inline', 'wiz', 'package.json', 120, 'licenses', 'high', false, 'open', null, null, false, '2024-10-28T19:00:00.000Z', null, '2024-10-28T09:00:00.000Z'),
+  ('demo-org/web-portal#128:inline:50103', 'demo-org/web-portal', 128, 'inline', 'wiz', 'package.json', 49, 'licenses', 'low', true, 'resolved', 'wiz-demo-tenant-app[bot]', 'aikido', false, '2024-10-28T19:00:00.000Z', '2024-10-29T18:00:00.000Z', '2024-10-28T11:00:00.000Z'),
+  ('demo-org/mobile-app#121:inline:50042', 'demo-org/mobile-app', 121, 'inline', 'wiz', 'package.json', 6, 'dependencies', 'high', true, 'resolved', 'wiz-demo-tenant-app[bot]', 'aikido', false, null, '2024-10-30T05:00:00.000Z', '2024-10-29T17:00:00.000Z'),
   ('demo-org/mobile-app#121:inline:50012', 'demo-org/mobile-app', 121, 'inline', 'wiz', 'package.json', 112, 'dependencies', 'medium', true, 'resolved', 'wiz-demo-tenant-app[bot]', 'aikido', false, '2024-10-29T21:00:00.000Z', '2024-10-30T19:00:00.000Z', '2024-10-29T18:00:00.000Z'),
+  ('demo-org/mobile-app#121:inline:50077', 'demo-org/mobile-app', 121, 'inline', 'wiz', 'package.json', 109, 'dependencies', 'high', true, 'resolved', 'wiz-demo-tenant-app[bot]', 'aikido', false, null, '2024-10-31T10:00:00.000Z', '2024-10-29T19:00:00.000Z'),
+  ('demo-org/mobile-app#121:inline:50084', 'demo-org/mobile-app', 121, 'inline', 'wiz', 'requirements.txt', 44, 'dependencies', 'medium', true, 'resolved', 'wiz-demo-tenant-app[bot]', 'aikido', false, '2024-10-30T01:00:00.000Z', '2024-10-31T20:00:00.000Z', '2024-10-29T19:00:00.000Z'),
+  ('demo-org/mobile-app#121:inline:50056', 'demo-org/mobile-app', 121, 'inline', 'wiz', 'package.json', 102, 'dependencies', 'critical', true, 'resolved', 'wiz-demo-tenant-app[bot]', 'aikido', false, '2024-10-30T04:00:00.000Z', '2024-10-31T03:00:00.000Z', '2024-10-29T21:00:00.000Z'),
+  ('demo-org/mobile-app#121:inline:50119', 'demo-org/mobile-app', 121, 'inline', 'wiz', 'package.json', 107, 'licenses', 'medium', false, 'open', null, null, false, '2024-10-30T11:00:00.000Z', null, '2024-10-29T21:00:00.000Z'),
   ('demo-org/web-portal#123:inline:50004', 'demo-org/web-portal', 123, 'inline', 'wiz', 'package.json', 48, 'licenses', 'low', false, 'open', null, null, false, '2024-10-31T13:00:00.000Z', null, '2024-10-30T07:00:00.000Z'),
   ('demo-org/web-portal#123:inline:50006', 'demo-org/web-portal', 123, 'inline', 'wiz', 'package.json', 17, 'dependencies', 'critical', true, 'resolved', 'wiz-demo-tenant-app[bot]', 'aikido', true, '2024-10-31T07:00:00.000Z', '2024-11-02T07:00:00.000Z', '2024-10-30T07:00:00.000Z'),
+  ('demo-org/web-portal#114:inline:50047', 'demo-org/web-portal', 114, 'inline', 'wiz', 'requirements.txt', 32, 'dependencies', 'low', true, 'resolved', 'wiz-demo-tenant-app[bot]', 'aikido', false, '2024-10-31T09:00:00.000Z', '2024-11-01T06:00:00.000Z', '2024-10-31T02:00:00.000Z'),
+  ('demo-org/web-portal#114:inline:50090', 'demo-org/web-portal', 114, 'inline', 'wiz', 'package.json', 111, 'licenses', 'medium', true, 'resolved', 'wiz-demo-tenant-app[bot]', 'aikido', false, '2024-11-01T13:00:00.000Z', '2024-11-02T21:00:00.000Z', '2024-10-31T07:00:00.000Z'),
+  ('demo-org/mobile-app#111:inline:50037', 'demo-org/mobile-app', 111, 'inline', 'wiz', 'requirements.txt', 119, 'dependencies', 'medium', false, 'open', null, null, false, '2024-11-04T09:00:00.000Z', null, '2024-11-03T04:00:00.000Z'),
+  ('demo-org/mobile-app#116:inline:50035', 'demo-org/mobile-app', 116, 'inline', 'wiz', 'infra/main.tf', 34, 'iac', 'low', false, 'open', null, null, false, null, null, '2024-11-04T05:00:00.000Z'),
+  ('demo-org/infra-terraform#108:inline:50070', 'demo-org/infra-terraform', 108, 'inline', 'wiz', 'package.json', 116, 'dependencies', 'critical', true, 'resolved', 'wiz-demo-tenant-app[bot]', 'aikido', false, '2024-11-07T00:00:00.000Z', '2024-11-08T00:00:00.000Z', '2024-11-06T13:00:00.000Z'),
+  ('demo-org/infra-terraform#108:inline:50074', 'demo-org/infra-terraform', 108, 'inline', 'wiz', 'package.json', 101, 'licenses', 'high', true, 'resolved', 'wiz-demo-tenant-app[bot]', 'aikido', false, null, '2024-11-08T06:00:00.000Z', '2024-11-06T13:00:00.000Z'),
+  ('demo-org/infra-terraform#108:inline:50098', 'demo-org/infra-terraform', 108, 'inline', 'wiz', 'package.json', 24, 'dependencies', 'high', true, 'resolved', 'wiz-demo-tenant-app[bot]', 'aikido', false, '2024-11-07T01:00:00.000Z', '2024-11-08T16:00:00.000Z', '2024-11-06T13:00:00.000Z'),
+  ('demo-org/infra-terraform#108:inline:50023', 'demo-org/infra-terraform', 108, 'inline', 'wiz', 'requirements.txt', 91, 'dependencies', 'critical', true, 'resolved', 'wiz-demo-tenant-app[bot]', 'aikido', false, null, '2024-11-08T14:00:00.000Z', '2024-11-06T14:00:00.000Z'),
+  ('demo-org/mobile-app#112:inline:50018', 'demo-org/mobile-app', 112, 'inline', 'wiz', 'infra/main.tf', 96, 'iac', 'medium', true, 'resolved', 'wiz-demo-tenant-app[bot]', 'aikido', false, '2024-11-07T20:00:00.000Z', '2024-11-07T21:00:00.000Z', '2024-11-07T19:00:00.000Z'),
+  ('demo-org/mobile-app#112:inline:50043', 'demo-org/mobile-app', 112, 'inline', 'wiz', 'requirements.txt', 43, 'dependencies', 'critical', true, 'resolved', 'wiz-demo-tenant-app[bot]', 'aikido', false, '2024-11-08T13:00:00.000Z', '2024-11-08T18:00:00.000Z', '2024-11-07T23:00:00.000Z'),
   ('demo-org/mobile-app#126:inline:50014', 'demo-org/mobile-app', 126, 'inline', 'wiz', 'package.json', 17, 'licenses', 'low', false, 'open', null, null, false, '2024-11-12T15:00:00.000Z', null, '2024-11-11T10:00:00.000Z'),
+  ('demo-org/mobile-app#126:inline:50058', 'demo-org/mobile-app', 126, 'inline', 'wiz', 'requirements.txt', 59, 'dependencies', 'critical', true, 'resolved', 'wiz-demo-tenant-app[bot]', 'aikido', false, '2024-11-11T20:00:00.000Z', '2024-11-13T07:00:00.000Z', '2024-11-11T13:00:00.000Z'),
+  ('demo-org/mobile-app#126:inline:50097', 'demo-org/mobile-app', 126, 'inline', 'wiz', 'package.json', 104, 'licenses', 'low', true, 'resolved', 'wiz-demo-tenant-app[bot]', 'aikido', false, null, '2024-11-11T15:00:00.000Z', '2024-11-11T13:00:00.000Z'),
+  ('demo-org/mobile-app#107:inline:50032', 'demo-org/mobile-app', 107, 'inline', 'wiz', 'package.json', 45, 'licenses', 'high', true, 'resolved', 'wiz-demo-tenant-app[bot]', 'aikido', false, null, '2024-11-15T20:00:00.000Z', '2024-11-15T06:00:00.000Z'),
+  ('demo-org/mobile-app#107:inline:50100', 'demo-org/mobile-app', 107, 'inline', 'wiz', 'infra/main.tf', 55, 'iac', 'medium', false, 'open', null, null, false, '2024-11-15T23:00:00.000Z', null, '2024-11-15T10:00:00.000Z'),
+  ('demo-org/infra-terraform#105:inline:50107', 'demo-org/infra-terraform', 105, 'inline', 'wiz', 'requirements.txt', 42, 'dependencies', 'medium', false, 'open', null, null, false, '2024-11-19T00:00:00.000Z', null, '2024-11-18T02:00:00.000Z'),
+  ('demo-org/infra-terraform#119:inline:50045', 'demo-org/infra-terraform', 119, 'inline', 'wiz', 'requirements.txt', 73, 'dependencies', 'medium', false, 'open', null, null, false, null, null, '2024-11-18T17:00:00.000Z'),
+  ('demo-org/infra-terraform#119:inline:50105', 'demo-org/infra-terraform', 119, 'inline', 'wiz', 'requirements.txt', 9, 'dependencies', 'medium', true, 'resolved', 'wiz-demo-tenant-app[bot]', 'aikido', false, '2024-11-18T22:00:00.000Z', '2024-11-20T16:00:00.000Z', '2024-11-18T20:00:00.000Z'),
   ('demo-org/infra-terraform#119:inline:50016', 'demo-org/infra-terraform', 119, 'inline', 'wiz', 'infra/main.tf', 2, 'iac', 'low', true, 'resolved', 'wiz-demo-tenant-app[bot]', 'aikido', true, '2024-11-19T16:00:00.000Z', '2024-11-19T22:00:00.000Z', '2024-11-18T21:00:00.000Z'),
+  ('demo-org/infra-terraform#119:inline:50111', 'demo-org/infra-terraform', 119, 'inline', 'wiz', 'package.json', 93, 'dependencies', 'critical', true, 'resolved', 'wiz-demo-tenant-app[bot]', 'aikido', true, '2024-11-19T16:00:00.000Z', '2024-11-20T16:00:00.000Z', '2024-11-18T22:00:00.000Z'),
+  ('demo-org/infra-terraform#119:inline:50117', 'demo-org/infra-terraform', 119, 'inline', 'wiz', 'infra/main.tf', 19, 'iac', 'critical', false, 'open', null, null, false, '2024-11-19T18:00:00.000Z', null, '2024-11-18T22:00:00.000Z'),
+  ('demo-org/infra-terraform#103:inline:50079', 'demo-org/infra-terraform', 103, 'inline', 'wiz', 'package.json', 44, 'dependencies', 'low', true, 'resolved', 'wiz-demo-tenant-app[bot]', 'aikido', false, '2024-11-20T17:00:00.000Z', '2024-11-22T08:00:00.000Z', '2024-11-19T17:00:00.000Z'),
+  ('demo-org/infra-terraform#103:inline:50060', 'demo-org/infra-terraform', 103, 'inline', 'wiz', 'package.json', 112, 'dependencies', 'low', false, 'open', null, null, false, '2024-11-19T23:00:00.000Z', null, '2024-11-19T18:00:00.000Z'),
   ('demo-org/infra-terraform#103:inline:50010', 'demo-org/infra-terraform', 103, 'inline', 'wiz', 'package.json', 43, 'licenses', 'high', true, 'resolved', 'wiz-demo-tenant-app[bot]', 'aikido', false, '2024-11-20T09:00:00.000Z', '2024-11-22T07:00:00.000Z', '2024-11-19T19:00:00.000Z'),
+  ('demo-org/payments-api#109:inline:50078', 'demo-org/payments-api', 109, 'inline', 'wiz', 'package.json', 75, 'dependencies', 'critical', false, 'open', null, null, false, null, null, '2024-11-25T06:00:00.000Z'),
+  ('demo-org/mobile-app#113:inline:50109', 'demo-org/mobile-app', 113, 'inline', 'wiz', 'infra/main.tf', 69, 'iac', 'high', true, 'resolved', 'wiz-demo-tenant-app[bot]', 'aikido', false, '2024-11-27T16:00:00.000Z', '2024-11-28T22:00:00.000Z', '2024-11-27T12:00:00.000Z'),
+  ('demo-org/mobile-app#113:inline:50020', 'demo-org/mobile-app', 113, 'inline', 'wiz', 'package.json', 77, 'dependencies', 'critical', false, 'open', null, null, false, null, null, '2024-11-27T15:00:00.000Z'),
+  ('demo-org/payments-api#119:inline:50102', 'demo-org/payments-api', 119, 'inline', 'wiz', 'requirements.txt', 35, 'dependencies', 'high', false, 'open', null, null, false, null, null, '2024-11-29T12:00:00.000Z'),
+  ('demo-org/payments-api#119:inline:50046', 'demo-org/payments-api', 119, 'inline', 'wiz', 'infra/main.tf', 15, 'iac', 'high', true, 'resolved', 'wiz-demo-tenant-app[bot]', 'aikido', false, null, '2024-12-01T09:00:00.000Z', '2024-11-29T16:00:00.000Z'),
+  ('demo-org/payments-api#105:inline:50024', 'demo-org/payments-api', 105, 'inline', 'wiz', 'infra/main.tf', 43, 'iac', 'medium', true, 'resolved', 'wiz-demo-tenant-app[bot]', 'aikido', false, '2024-12-01T01:00:00.000Z', '2024-12-02T06:00:00.000Z', '2024-11-30T13:00:00.000Z'),
+  ('demo-org/mobile-app#127:inline:50065', 'demo-org/mobile-app', 127, 'inline', 'wiz', 'package.json', 68, 'licenses', 'critical', true, 'resolved', 'wiz-demo-tenant-app[bot]', 'aikido', false, '2024-12-01T12:00:00.000Z', '2024-12-02T09:00:00.000Z', '2024-12-01T09:00:00.000Z'),
+  ('demo-org/payments-api#118:inline:50030', 'demo-org/payments-api', 118, 'inline', 'wiz', 'requirements.txt', 98, 'dependencies', 'critical', true, 'resolved', 'wiz-demo-tenant-app[bot]', 'aikido', false, '2024-12-01T18:00:00.000Z', '2024-12-03T06:00:00.000Z', '2024-12-01T14:00:00.000Z'),
+  ('demo-org/payments-api#118:inline:50051', 'demo-org/payments-api', 118, 'inline', 'wiz', 'package.json', 102, 'dependencies', 'low', true, 'resolved', 'wiz-demo-tenant-app[bot]', 'aikido', false, '2024-12-02T18:00:00.000Z', '2024-12-04T08:00:00.000Z', '2024-12-01T15:00:00.000Z'),
+  ('demo-org/payments-api#118:inline:50082', 'demo-org/payments-api', 118, 'inline', 'wiz', 'package.json', 49, 'dependencies', 'critical', true, 'resolved', 'wiz-demo-tenant-app[bot]', 'aikido', false, '2024-12-02T04:00:00.000Z', '2024-12-03T03:00:00.000Z', '2024-12-01T15:00:00.000Z'),
+  ('demo-org/payments-api#118:inline:50036', 'demo-org/payments-api', 118, 'inline', 'wiz', 'infra/main.tf', 83, 'iac', 'low', false, 'open', null, null, false, null, null, '2024-12-01T17:00:00.000Z'),
+  ('demo-org/payments-api#118:inline:50026', 'demo-org/payments-api', 118, 'inline', 'wiz', 'package.json', 83, 'dependencies', 'medium', false, 'open', null, null, false, '2024-12-02T21:00:00.000Z', null, '2024-12-01T19:00:00.000Z'),
+  ('demo-org/payments-api#123:inline:50072', 'demo-org/payments-api', 123, 'inline', 'wiz', 'infra/main.tf', 1, 'iac', 'low', false, 'open', null, null, false, '2024-12-04T10:00:00.000Z', null, '2024-12-03T21:00:00.000Z'),
+  ('demo-org/payments-api#127:inline:50054', 'demo-org/payments-api', 127, 'inline', 'wiz', 'requirements.txt', 102, 'dependencies', 'medium', false, 'open', null, null, false, '2024-12-06T03:00:00.000Z', null, '2024-12-06T01:00:00.000Z'),
+  ('demo-org/payments-api#113:inline:50028', 'demo-org/payments-api', 113, 'inline', 'wiz', 'package.json', 81, 'licenses', 'medium', true, 'resolved', 'wiz-demo-tenant-app[bot]', 'aikido', false, '2024-12-07T01:00:00.000Z', '2024-12-09T00:00:00.000Z', '2024-12-06T21:00:00.000Z'),
+  ('demo-org/web-portal#109:inline:50053', 'demo-org/web-portal', 109, 'inline', 'wiz', 'package.json', 35, 'dependencies', 'high', true, 'resolved', 'wiz-demo-tenant-app[bot]', 'aikido', true, null, '2024-12-11T22:00:00.000Z', '2024-12-10T11:00:00.000Z'),
   ('demo-org/web-portal#109:inline:50002', 'demo-org/web-portal', 109, 'inline', 'wiz', 'requirements.txt', 73, 'dependencies', 'low', false, 'open', null, null, false, '2024-12-11T21:00:00.000Z', null, '2024-12-10T16:00:00.000Z'),
+  ('demo-org/payments-api#115:inline:50075', 'demo-org/payments-api', 115, 'inline', 'wiz', 'package.json', 69, 'dependencies', 'low', true, 'resolved', 'wiz-demo-tenant-app[bot]', 'aikido', true, '2024-12-12T13:00:00.000Z', '2024-12-14T08:00:00.000Z', '2024-12-11T07:00:00.000Z'),
+  ('demo-org/payments-api#115:inline:50064', 'demo-org/payments-api', 115, 'inline', 'wiz', 'package.json', 58, 'licenses', 'high', true, 'resolved', 'wiz-demo-tenant-app[bot]', 'aikido', true, null, '2024-12-12T01:00:00.000Z', '2024-12-11T08:00:00.000Z'),
+  ('demo-org/payments-api#115:inline:50081', 'demo-org/payments-api', 115, 'inline', 'wiz', 'infra/main.tf', 63, 'iac', 'low', true, 'resolved', 'wiz-demo-tenant-app[bot]', 'aikido', false, null, '2024-12-12T10:00:00.000Z', '2024-12-11T11:00:00.000Z'),
+  ('demo-org/web-portal#120:inline:50049', 'demo-org/web-portal', 120, 'inline', 'wiz', 'package.json', 94, 'licenses', 'low', false, 'open', null, null, true, '2024-12-15T11:00:00.000Z', null, '2024-12-14T07:00:00.000Z'),
+  ('demo-org/web-portal#131:inline:50039', 'demo-org/web-portal', 131, 'inline', 'wiz', 'package.json', 99, 'dependencies', 'low', true, 'resolved', 'wiz-demo-tenant-app[bot]', 'aikido', false, null, '2024-12-15T02:00:00.000Z', '2024-12-14T11:00:00.000Z'),
+  ('demo-org/web-portal#131:inline:50092', 'demo-org/web-portal', 131, 'inline', 'wiz', 'package.json', 41, 'dependencies', 'high', true, 'resolved', 'wiz-demo-tenant-app[bot]', 'aikido', true, '2024-12-15T03:00:00.000Z', '2024-12-16T02:00:00.000Z', '2024-12-14T15:00:00.000Z'),
+  ('demo-org/mobile-app#105:inline:50021', 'demo-org/mobile-app', 105, 'inline', 'wiz', 'package.json', 72, 'licenses', 'medium', false, 'open', null, null, true, '2024-12-16T22:00:00.000Z', null, '2024-12-15T20:00:00.000Z'),
+  ('demo-org/payments-api#102:inline:50062', 'demo-org/payments-api', 102, 'inline', 'wiz', 'requirements.txt', 110, 'dependencies', 'medium', false, 'open', null, null, false, '2024-12-23T01:00:00.000Z', null, '2024-12-22T05:00:00.000Z'),
   ('demo-org/payments-api#102:inline:50008', 'demo-org/payments-api', 102, 'inline', 'wiz', 'package.json', 120, 'licenses', 'medium', false, 'open', null, null, false, '2024-12-23T03:00:00.000Z', null, '2024-12-22T07:00:00.000Z'),
-  ('demo-org/mobile-app#112:conversation:snyk', 'demo-org/mobile-app', 112, 'conversation', 'snyk', null, null, 'sast', 'critical', false, 'open', null, null, false, null, null, '2024-11-07T21:00:00.000Z'),
-  ('demo-org/web-portal#102:conversation:sonarqube', 'demo-org/web-portal', 102, 'conversation', 'sonarqube', null, null, 'code_quality', 'low', false, 'open', null, null, false, null, null, '2024-11-19T09:00:00.000Z'),
-  ('demo-org/web-portal#102:conversation:snyk', 'demo-org/web-portal', 102, 'conversation', 'snyk', null, null, 'secrets', 'high', false, 'open', null, null, false, '2024-11-19T21:00:00.000Z', null, '2024-11-19T11:00:00.000Z'),
-  ('demo-org/web-portal#104:conversation:snyk', 'demo-org/web-portal', 104, 'conversation', 'snyk', null, null, 'scan_passed', 'info', false, 'open', null, null, false, null, null, '2024-11-29T00:00:00.000Z'),
-  ('demo-org/web-portal#123:conversation:snyk', 'demo-org/web-portal', 123, 'conversation', 'snyk', null, null, 'secrets', 'low', false, 'open', null, null, false, null, null, '2024-10-30T10:00:00.000Z'),
-  ('demo-org/mobile-app#116:conversation:snyk', 'demo-org/mobile-app', 116, 'conversation', 'snyk', null, null, 'sast', 'high', false, 'open', null, null, false, null, null, '2024-11-04T03:00:00.000Z'),
+  ('demo-org/mobile-app#123:inline:50067', 'demo-org/mobile-app', 123, 'inline', 'wiz', 'package.json', 97, 'dependencies', 'low', true, 'resolved', 'wiz-demo-tenant-app[bot]', 'aikido', false, '2024-12-23T10:00:00.000Z', '2024-12-24T16:00:00.000Z', '2024-12-22T15:00:00.000Z'),
+  ('demo-org/infra-terraform#122:inline:50040', 'demo-org/infra-terraform', 122, 'inline', 'wiz', 'package.json', 101, 'licenses', 'medium', true, 'resolved', 'wiz-demo-tenant-app[bot]', 'aikido', false, '2025-01-02T05:00:00.000Z', '2025-01-02T21:00:00.000Z', '2025-01-02T04:00:00.000Z'),
+  ('demo-org/infra-terraform#122:inline:50088', 'demo-org/infra-terraform', 122, 'inline', 'wiz', 'package.json', 77, 'licenses', 'low', false, 'open', null, null, false, '2025-01-02T10:00:00.000Z', null, '2025-01-02T09:00:00.000Z'),
+  ('demo-org/mobile-app#127:conversation:snyk', 'demo-org/mobile-app', 127, 'conversation', 'snyk', null, null, 'dependencies', 'high', false, 'open', null, null, false, null, null, '2024-12-01T10:00:00.000Z'),
+  ('demo-org/mobile-app#127:conversation:dependabot', 'demo-org/mobile-app', 127, 'conversation', 'dependabot', null, null, 'dependency_update', 'info', false, 'open', null, null, false, null, null, '2024-12-01T11:00:00.000Z'),
+  ('demo-org/mobile-app#127:conversation:sonarqube', 'demo-org/mobile-app', 127, 'conversation', 'sonarqube', null, null, 'scan_passed', 'info', false, 'open', null, null, false, '2024-12-02T05:00:00.000Z', null, '2024-12-01T12:00:00.000Z'),
+  ('demo-org/payments-api#105:conversation:sonarqube', 'demo-org/payments-api', 105, 'conversation', 'sonarqube', null, null, 'code_quality', 'critical', false, 'open', null, null, false, null, null, '2024-11-30T12:00:00.000Z'),
+  ('demo-org/payments-api#105:conversation:snyk', 'demo-org/payments-api', 105, 'conversation', 'snyk', null, null, 'sast', 'low', false, 'open', null, null, false, null, null, '2024-11-30T15:00:00.000Z'),
+  ('demo-org/payments-api#105:conversation:dependabot', 'demo-org/payments-api', 105, 'conversation', 'dependabot', null, null, 'dependencies', 'high', false, 'open', null, null, false, '2024-12-01T03:00:00.000Z', null, '2024-11-30T16:00:00.000Z'),
+  ('demo-org/web-portal#123:conversation:sonarqube', 'demo-org/web-portal', 123, 'conversation', 'sonarqube', null, null, 'sast', 'critical', false, 'open', null, null, false, null, null, '2024-10-30T05:00:00.000Z'),
+  ('demo-org/web-portal#123:conversation:dependabot', 'demo-org/web-portal', 123, 'conversation', 'dependabot', null, null, 'dependencies', 'critical', false, 'open', null, null, false, null, null, '2024-10-30T07:00:00.000Z'),
+  ('demo-org/web-portal#123:conversation:snyk', 'demo-org/web-portal', 123, 'conversation', 'snyk', null, null, 'scan_passed', 'info', false, 'open', null, null, false, '2024-10-31T03:00:00.000Z', null, '2024-10-30T08:00:00.000Z'),
+  ('demo-org/web-portal#114:conversation:dependabot', 'demo-org/web-portal', 114, 'conversation', 'dependabot', null, null, 'dependencies', 'low', false, 'open', null, null, false, null, null, '2024-10-31T04:00:00.000Z'),
+  ('demo-org/web-portal#114:conversation:snyk', 'demo-org/web-portal', 114, 'conversation', 'snyk', null, null, 'secrets', 'low', false, 'open', null, null, false, null, null, '2024-10-31T05:00:00.000Z'),
+  ('demo-org/web-portal#114:conversation:sonarqube', 'demo-org/web-portal', 114, 'conversation', 'sonarqube', null, null, 'code_quality', 'low', false, 'open', null, null, false, null, null, '2024-10-31T05:00:00.000Z'),
+  ('demo-org/mobile-app#126:conversation:snyk', 'demo-org/mobile-app', 126, 'conversation', 'snyk', null, null, 'secrets', 'critical', false, 'open', null, null, false, null, null, '2024-11-11T11:00:00.000Z'),
+  ('demo-org/mobile-app#126:conversation:dependabot', 'demo-org/mobile-app', 126, 'conversation', 'dependabot', null, null, 'dependencies', 'medium', false, 'open', null, null, false, null, null, '2024-11-11T12:00:00.000Z'),
+  ('demo-org/mobile-app#126:conversation:sonarqube', 'demo-org/mobile-app', 126, 'conversation', 'sonarqube', null, null, 'code_quality', 'critical', false, 'open', null, null, false, '2024-11-12T00:00:00.000Z', null, '2024-11-11T13:00:00.000Z'),
+  ('demo-org/payments-api#127:conversation:sonarqube', 'demo-org/payments-api', 127, 'conversation', 'sonarqube', null, null, 'sast', 'critical', false, 'open', null, null, false, null, null, '2024-12-06T00:00:00.000Z'),
   ('demo-org/payments-api#127:conversation:snyk', 'demo-org/payments-api', 127, 'conversation', 'snyk', null, null, 'scan_passed', 'info', false, 'open', null, null, false, null, null, '2024-12-06T05:00:00.000Z'),
-  ('demo-org/infra-terraform#122:conversation:sonarqube', 'demo-org/infra-terraform', 122, 'conversation', 'sonarqube', null, null, 'code_quality', 'medium', false, 'open', null, null, false, null, null, '2025-01-02T04:00:00.000Z'),
-  ('demo-org/infra-terraform#122:conversation:dependabot', 'demo-org/infra-terraform', 122, 'conversation', 'dependabot', null, null, 'dependency_update', 'info', false, 'open', null, null, false, null, null, '2025-01-02T08:00:00.000Z'),
-  ('demo-org/infra-terraform#102:conversation:sonarqube', 'demo-org/infra-terraform', 102, 'conversation', 'sonarqube', null, null, 'scan_passed', 'info', false, 'open', null, null, false, null, null, '2024-12-24T04:00:00.000Z'),
-  ('demo-org/payments-api#105:conversation:sonarqube', 'demo-org/payments-api', 105, 'conversation', 'sonarqube', null, null, 'sast', 'critical', false, 'open', null, null, false, null, null, '2024-11-30T12:00:00.000Z'),
-  ('demo-org/infra-terraform#108:conversation:sonarqube', 'demo-org/infra-terraform', 108, 'conversation', 'sonarqube', null, null, 'code_quality', 'medium', false, 'open', null, null, false, null, null, '2024-11-06T13:00:00.000Z'),
-  ('demo-org/payments-api#120:conversation:dependabot', 'demo-org/payments-api', 120, 'conversation', 'dependabot', null, null, 'dependencies', 'high', false, 'open', null, null, false, '2024-10-17T15:00:00.000Z', null, '2024-10-16T23:00:00.000Z'),
-  ('demo-org/infra-terraform#103:conversation:dependabot', 'demo-org/infra-terraform', 103, 'conversation', 'dependabot', null, null, 'dependencies', 'critical', false, 'open', null, null, false, null, null, '2024-11-19T15:00:00.000Z'),
-  ('demo-org/payments-api#113:conversation:dependabot', 'demo-org/payments-api', 113, 'conversation', 'dependabot', null, null, 'dependencies', 'critical', false, 'open', null, null, false, null, null, '2024-12-06T22:00:00.000Z'),
-  ('demo-org/infra-terraform#117:conversation:dependabot', 'demo-org/infra-terraform', 117, 'conversation', 'dependabot', null, null, 'dependency_update', 'info', false, 'open', null, null, false, '2024-10-14T12:00:00.000Z', null, '2024-10-14T05:00:00.000Z')
+  ('demo-org/payments-api#127:conversation:dependabot', 'demo-org/payments-api', 127, 'conversation', 'dependabot', null, null, 'dependency_update', 'info', false, 'open', null, null, false, null, null, '2024-12-06T05:00:00.000Z'),
+  ('demo-org/payments-api#113:conversation:snyk', 'demo-org/payments-api', 113, 'conversation', 'snyk', null, null, 'licenses', 'low', false, 'open', null, null, false, null, null, '2024-12-06T18:00:00.000Z'),
+  ('demo-org/payments-api#113:conversation:sonarqube', 'demo-org/payments-api', 113, 'conversation', 'sonarqube', null, null, 'code_quality', 'critical', false, 'open', null, null, false, null, null, '2024-12-06T19:00:00.000Z'),
+  ('demo-org/payments-api#113:conversation:dependabot', 'demo-org/payments-api', 113, 'conversation', 'dependabot', null, null, 'dependencies', 'critical', false, 'open', null, null, false, '2024-12-07T04:00:00.000Z', null, '2024-12-06T22:00:00.000Z'),
+  ('demo-org/mobile-app#113:conversation:snyk', 'demo-org/mobile-app', 113, 'conversation', 'snyk', null, null, 'secrets', 'medium', false, 'open', null, null, false, null, null, '2024-11-27T12:00:00.000Z'),
+  ('demo-org/mobile-app#113:conversation:dependabot', 'demo-org/mobile-app', 113, 'conversation', 'dependabot', null, null, 'dependencies', 'critical', false, 'open', null, null, false, null, null, '2024-11-27T12:00:00.000Z'),
+  ('demo-org/mobile-app#113:conversation:sonarqube', 'demo-org/mobile-app', 113, 'conversation', 'sonarqube', null, null, 'code_quality', 'medium', false, 'open', null, null, false, '2024-11-28T16:00:00.000Z', null, '2024-11-27T14:00:00.000Z'),
+  ('demo-org/infra-terraform#103:conversation:snyk', 'demo-org/infra-terraform', 103, 'conversation', 'snyk', null, null, 'scan_passed', 'info', false, 'open', null, null, false, null, null, '2024-11-19T15:00:00.000Z'),
+  ('demo-org/infra-terraform#103:conversation:sonarqube', 'demo-org/infra-terraform', 103, 'conversation', 'sonarqube', null, null, 'sast', 'critical', false, 'open', null, null, false, null, null, '2024-11-19T17:00:00.000Z'),
+  ('demo-org/infra-terraform#103:conversation:dependabot', 'demo-org/infra-terraform', 103, 'conversation', 'dependabot', null, null, 'dependencies', 'critical', false, 'open', null, null, false, '2024-11-19T19:00:00.000Z', null, '2024-11-19T18:00:00.000Z'),
+  ('demo-org/mobile-app#107:conversation:dependabot', 'demo-org/mobile-app', 107, 'conversation', 'dependabot', null, null, 'dependency_update', 'info', false, 'open', null, null, false, null, null, '2024-11-15T05:00:00.000Z'),
+  ('demo-org/mobile-app#107:conversation:sonarqube', 'demo-org/mobile-app', 107, 'conversation', 'sonarqube', null, null, 'scan_passed', 'info', false, 'open', null, null, false, null, null, '2024-11-15T07:00:00.000Z'),
+  ('demo-org/mobile-app#107:conversation:snyk', 'demo-org/mobile-app', 107, 'conversation', 'snyk', null, null, 'secrets', 'medium', false, 'open', null, null, false, '2024-11-15T19:00:00.000Z', null, '2024-11-15T10:00:00.000Z'),
+  ('demo-org/web-portal#104:conversation:snyk', 'demo-org/web-portal', 104, 'conversation', 'snyk', null, null, 'secrets', 'medium', false, 'open', null, null, false, null, null, '2024-11-28T20:00:00.000Z'),
+  ('demo-org/web-portal#104:conversation:sonarqube', 'demo-org/web-portal', 104, 'conversation', 'sonarqube', null, null, 'scan_passed', 'info', false, 'open', null, null, false, null, null, '2024-11-28T20:00:00.000Z'),
+  ('demo-org/web-portal#104:conversation:dependabot', 'demo-org/web-portal', 104, 'conversation', 'dependabot', null, null, 'dependencies', 'low', false, 'open', null, null, false, null, null, '2024-11-29T00:00:00.000Z'),
+  ('demo-org/mobile-app#123:conversation:dependabot', 'demo-org/mobile-app', 123, 'conversation', 'dependabot', null, null, 'dependencies', 'critical', false, 'open', null, null, false, null, null, '2024-12-22T13:00:00.000Z'),
+  ('demo-org/mobile-app#123:conversation:snyk', 'demo-org/mobile-app', 123, 'conversation', 'snyk', null, null, 'scan_passed', 'info', false, 'open', null, null, false, null, null, '2024-12-22T14:00:00.000Z'),
+  ('demo-org/mobile-app#123:conversation:sonarqube', 'demo-org/mobile-app', 123, 'conversation', 'sonarqube', null, null, 'code_quality', 'medium', false, 'open', null, null, false, null, null, '2024-12-22T17:00:00.000Z'),
+  ('demo-org/web-portal#119:conversation:sonarqube', 'demo-org/web-portal', 119, 'conversation', 'sonarqube', null, null, 'sast', 'critical', false, 'open', null, null, false, null, null, '2024-10-17T04:00:00.000Z'),
+  ('demo-org/web-portal#119:conversation:snyk', 'demo-org/web-portal', 119, 'conversation', 'snyk', null, null, 'secrets', 'low', false, 'open', null, null, false, null, null, '2024-10-17T06:00:00.000Z'),
+  ('demo-org/web-portal#119:conversation:dependabot', 'demo-org/web-portal', 119, 'conversation', 'dependabot', null, null, 'dependencies', 'low', false, 'open', null, null, false, '2024-10-18T06:00:00.000Z', null, '2024-10-17T08:00:00.000Z'),
+  ('demo-org/infra-terraform#112:conversation:sonarqube', 'demo-org/infra-terraform', 112, 'conversation', 'sonarqube', null, null, 'scan_passed', 'info', false, 'open', null, null, false, null, null, '2024-10-16T17:00:00.000Z'),
+  ('demo-org/infra-terraform#112:conversation:snyk', 'demo-org/infra-terraform', 112, 'conversation', 'snyk', null, null, 'sast', 'low', false, 'open', null, null, false, null, null, '2024-10-16T18:00:00.000Z'),
+  ('demo-org/infra-terraform#112:conversation:dependabot', 'demo-org/infra-terraform', 112, 'conversation', 'dependabot', null, null, 'dependency_update', 'info', false, 'open', null, null, false, '2024-10-16T19:00:00.000Z', null, '2024-10-16T18:00:00.000Z'),
+  ('demo-org/web-portal#131:conversation:sonarqube', 'demo-org/web-portal', 131, 'conversation', 'sonarqube', null, null, 'scan_passed', 'info', false, 'open', null, null, false, null, null, '2024-12-14T12:00:00.000Z'),
+  ('demo-org/web-portal#131:conversation:snyk', 'demo-org/web-portal', 131, 'conversation', 'snyk', null, null, 'scan_passed', 'info', false, 'open', null, null, false, null, null, '2024-12-14T14:00:00.000Z'),
+  ('demo-org/web-portal#131:conversation:dependabot', 'demo-org/web-portal', 131, 'conversation', 'dependabot', null, null, 'dependencies', 'medium', false, 'open', null, null, false, '2024-12-14T17:00:00.000Z', null, '2024-12-14T16:00:00.000Z'),
+  ('demo-org/payments-api#118:conversation:snyk', 'demo-org/payments-api', 118, 'conversation', 'snyk', null, null, 'sast', 'critical', false, 'open', null, null, false, null, null, '2024-12-01T17:00:00.000Z'),
+  ('demo-org/payments-api#118:conversation:dependabot', 'demo-org/payments-api', 118, 'conversation', 'dependabot', null, null, 'dependencies', 'critical', false, 'open', null, null, false, null, null, '2024-12-01T18:00:00.000Z'),
+  ('demo-org/payments-api#118:conversation:sonarqube', 'demo-org/payments-api', 118, 'conversation', 'sonarqube', null, null, 'scan_passed', 'info', false, 'open', null, null, false, '2024-12-01T21:00:00.000Z', null, '2024-12-01T19:00:00.000Z'),
+  ('demo-org/payments-api#119:conversation:snyk', 'demo-org/payments-api', 119, 'conversation', 'snyk', null, null, 'dependencies', 'medium', false, 'open', null, null, false, null, null, '2024-11-29T11:00:00.000Z'),
+  ('demo-org/payments-api#119:conversation:sonarqube', 'demo-org/payments-api', 119, 'conversation', 'sonarqube', null, null, 'code_quality', 'critical', false, 'open', null, null, false, null, null, '2024-11-29T14:00:00.000Z'),
+  ('demo-org/payments-api#119:conversation:dependabot', 'demo-org/payments-api', 119, 'conversation', 'dependabot', null, null, 'dependencies', 'low', false, 'open', null, null, false, '2024-11-29T23:00:00.000Z', null, '2024-11-29T16:00:00.000Z'),
+  ('demo-org/payments-api#123:conversation:snyk', 'demo-org/payments-api', 123, 'conversation', 'snyk', null, null, 'scan_passed', 'info', false, 'open', null, null, false, null, null, '2024-12-03T23:00:00.000Z'),
+  ('demo-org/payments-api#123:conversation:dependabot', 'demo-org/payments-api', 123, 'conversation', 'dependabot', null, null, 'dependencies', 'critical', false, 'open', null, null, false, null, null, '2024-12-03T23:00:00.000Z'),
+  ('demo-org/payments-api#123:conversation:sonarqube', 'demo-org/payments-api', 123, 'conversation', 'sonarqube', null, null, 'code_quality', 'critical', false, 'open', null, null, false, '2024-12-04T19:00:00.000Z', null, '2024-12-04T01:00:00.000Z'),
+  ('demo-org/web-portal#120:conversation:dependabot', 'demo-org/web-portal', 120, 'conversation', 'dependabot', null, null, 'dependencies', 'high', false, 'open', null, null, false, null, null, '2024-12-14T02:00:00.000Z'),
+  ('demo-org/web-portal#120:conversation:snyk', 'demo-org/web-portal', 120, 'conversation', 'snyk', null, null, 'dependencies', 'critical', false, 'open', null, null, false, null, null, '2024-12-14T06:00:00.000Z'),
+  ('demo-org/web-portal#120:conversation:sonarqube', 'demo-org/web-portal', 120, 'conversation', 'sonarqube', null, null, 'scan_passed', 'info', false, 'open', null, null, false, null, null, '2024-12-14T07:00:00.000Z'),
+  ('demo-org/web-portal#111:conversation:snyk', 'demo-org/web-portal', 111, 'conversation', 'snyk', null, null, 'licenses', 'medium', false, 'open', null, null, false, null, null, '2024-10-17T15:00:00.000Z'),
+  ('demo-org/web-portal#111:conversation:sonarqube', 'demo-org/web-portal', 111, 'conversation', 'sonarqube', null, null, 'code_quality', 'low', false, 'open', null, null, false, null, null, '2024-10-17T16:00:00.000Z'),
+  ('demo-org/web-portal#111:conversation:dependabot', 'demo-org/web-portal', 111, 'conversation', 'dependabot', null, null, 'dependencies', 'medium', false, 'open', null, null, false, '2024-10-18T01:00:00.000Z', null, '2024-10-17T20:00:00.000Z'),
+  ('demo-org/infra-terraform#109:conversation:snyk', 'demo-org/infra-terraform', 109, 'conversation', 'snyk', null, null, 'scan_passed', 'info', false, 'open', null, null, false, null, null, '2024-12-05T13:00:00.000Z'),
+  ('demo-org/infra-terraform#109:conversation:sonarqube', 'demo-org/infra-terraform', 109, 'conversation', 'sonarqube', null, null, 'code_quality', 'critical', false, 'open', null, null, false, '2024-12-05T15:00:00.000Z', null, '2024-12-05T14:00:00.000Z'),
+  ('demo-org/infra-terraform#109:conversation:dependabot', 'demo-org/infra-terraform', 109, 'conversation', 'dependabot', null, null, 'dependencies', 'low', false, 'open', null, null, false, '2024-12-06T10:00:00.000Z', null, '2024-12-05T15:00:00.000Z'),
+  ('demo-org/web-portal#109:conversation:snyk', 'demo-org/web-portal', 109, 'conversation', 'snyk', null, null, 'sast', 'high', false, 'open', null, null, false, null, null, '2024-12-10T11:00:00.000Z'),
+  ('demo-org/web-portal#109:conversation:sonarqube', 'demo-org/web-portal', 109, 'conversation', 'sonarqube', null, null, 'code_quality', 'critical', false, 'open', null, null, false, null, null, '2024-12-10T14:00:00.000Z'),
+  ('demo-org/web-portal#109:conversation:dependabot', 'demo-org/web-portal', 109, 'conversation', 'dependabot', null, null, 'dependencies', 'low', false, 'open', null, null, false, null, null, '2024-12-10T16:00:00.000Z'),
+  ('demo-org/payments-api#115:conversation:dependabot', 'demo-org/payments-api', 115, 'conversation', 'dependabot', null, null, 'dependencies', 'high', false, 'open', null, null, false, null, null, '2024-12-11T08:00:00.000Z'),
+  ('demo-org/payments-api#115:conversation:snyk', 'demo-org/payments-api', 115, 'conversation', 'snyk', null, null, 'licenses', 'medium', false, 'open', null, null, false, null, null, '2024-12-11T10:00:00.000Z'),
+  ('demo-org/payments-api#115:conversation:sonarqube', 'demo-org/payments-api', 115, 'conversation', 'sonarqube', null, null, 'sast', 'critical', false, 'open', null, null, false, '2024-12-11T16:00:00.000Z', null, '2024-12-11T12:00:00.000Z'),
+  ('demo-org/infra-terraform#122:conversation:dependabot', 'demo-org/infra-terraform', 122, 'conversation', 'dependabot', null, null, 'dependency_update', 'info', false, 'open', null, null, false, null, null, '2025-01-02T04:00:00.000Z'),
+  ('demo-org/infra-terraform#122:conversation:snyk', 'demo-org/infra-terraform', 122, 'conversation', 'snyk', null, null, 'scan_passed', 'info', false, 'open', null, null, false, null, null, '2025-01-02T06:00:00.000Z'),
+  ('demo-org/infra-terraform#122:conversation:sonarqube', 'demo-org/infra-terraform', 122, 'conversation', 'sonarqube', null, null, 'sast', 'critical', false, 'open', null, null, false, '2025-01-02T20:00:00.000Z', null, '2025-01-02T09:00:00.000Z'),
+  ('demo-org/infra-terraform#102:conversation:sonarqube', 'demo-org/infra-terraform', 102, 'conversation', 'sonarqube', null, null, 'code_quality', 'low', false, 'open', null, null, false, null, null, '2024-12-23T23:00:00.000Z'),
+  ('demo-org/infra-terraform#102:conversation:snyk', 'demo-org/infra-terraform', 102, 'conversation', 'snyk', null, null, 'secrets', 'low', false, 'open', null, null, false, null, null, '2024-12-24T00:00:00.000Z'),
+  ('demo-org/infra-terraform#102:conversation:dependabot', 'demo-org/infra-terraform', 102, 'conversation', 'dependabot', null, null, 'dependency_update', 'info', false, 'open', null, null, false, '2024-12-25T03:00:00.000Z', null, '2024-12-24T01:00:00.000Z'),
+  ('demo-org/web-portal#128:conversation:snyk', 'demo-org/web-portal', 128, 'conversation', 'snyk', null, null, 'dependencies', 'low', false, 'open', null, null, false, null, null, '2024-10-28T10:00:00.000Z'),
+  ('demo-org/web-portal#128:conversation:sonarqube', 'demo-org/web-portal', 128, 'conversation', 'sonarqube', null, null, 'code_quality', 'critical', false, 'open', null, null, false, null, null, '2024-10-28T11:00:00.000Z'),
+  ('demo-org/web-portal#128:conversation:dependabot', 'demo-org/web-portal', 128, 'conversation', 'dependabot', null, null, 'dependencies', 'critical', false, 'open', null, null, false, '2024-10-28T17:00:00.000Z', null, '2024-10-28T14:00:00.000Z'),
+  ('demo-org/infra-terraform#108:conversation:snyk', 'demo-org/infra-terraform', 108, 'conversation', 'snyk', null, null, 'scan_passed', 'info', false, 'open', null, null, false, null, null, '2024-11-06T11:00:00.000Z'),
+  ('demo-org/infra-terraform#108:conversation:sonarqube', 'demo-org/infra-terraform', 108, 'conversation', 'sonarqube', null, null, 'scan_passed', 'info', false, 'open', null, null, false, null, null, '2024-11-06T11:00:00.000Z'),
+  ('demo-org/infra-terraform#108:conversation:dependabot', 'demo-org/infra-terraform', 108, 'conversation', 'dependabot', null, null, 'dependencies', 'critical', false, 'open', null, null, false, '2024-11-07T04:00:00.000Z', null, '2024-11-06T11:00:00.000Z'),
+  ('demo-org/infra-terraform#125:conversation:snyk', 'demo-org/infra-terraform', 125, 'conversation', 'snyk', null, null, 'dependencies', 'high', false, 'open', null, null, false, null, null, '2024-10-16T03:00:00.000Z'),
+  ('demo-org/infra-terraform#125:conversation:dependabot', 'demo-org/infra-terraform', 125, 'conversation', 'dependabot', null, null, 'dependencies', 'high', false, 'open', null, null, false, null, null, '2024-10-16T05:00:00.000Z'),
+  ('demo-org/infra-terraform#125:conversation:sonarqube', 'demo-org/infra-terraform', 125, 'conversation', 'sonarqube', null, null, 'code_quality', 'critical', false, 'open', null, null, false, '2024-10-16T18:00:00.000Z', null, '2024-10-16T08:00:00.000Z'),
+  ('demo-org/mobile-app#105:conversation:sonarqube', 'demo-org/mobile-app', 105, 'conversation', 'sonarqube', null, null, 'scan_passed', 'info', false, 'open', null, null, false, null, null, '2024-12-15T20:00:00.000Z'),
+  ('demo-org/mobile-app#105:conversation:dependabot', 'demo-org/mobile-app', 105, 'conversation', 'dependabot', null, null, 'dependencies', 'high', false, 'open', null, null, false, null, null, '2024-12-15T20:00:00.000Z'),
+  ('demo-org/mobile-app#105:conversation:snyk', 'demo-org/mobile-app', 105, 'conversation', 'snyk', null, null, 'secrets', 'critical', false, 'open', null, null, false, '2024-12-16T14:00:00.000Z', null, '2024-12-15T21:00:00.000Z'),
+  ('demo-org/payments-api#120:conversation:sonarqube', 'demo-org/payments-api', 120, 'conversation', 'sonarqube', null, null, 'code_quality', 'critical', false, 'open', null, null, false, null, null, '2024-10-16T21:00:00.000Z'),
+  ('demo-org/payments-api#120:conversation:dependabot', 'demo-org/payments-api', 120, 'conversation', 'dependabot', null, null, 'dependencies', 'high', false, 'open', null, null, false, null, null, '2024-10-16T21:00:00.000Z'),
+  ('demo-org/payments-api#120:conversation:snyk', 'demo-org/payments-api', 120, 'conversation', 'snyk', null, null, 'scan_passed', 'info', false, 'open', null, null, false, '2024-10-17T18:00:00.000Z', null, '2024-10-17T00:00:00.000Z'),
+  ('demo-org/mobile-app#116:conversation:sonarqube', 'demo-org/mobile-app', 116, 'conversation', 'sonarqube', null, null, 'code_quality', 'low', false, 'open', null, null, false, null, null, '2024-11-04T00:00:00.000Z'),
+  ('demo-org/mobile-app#116:conversation:dependabot', 'demo-org/mobile-app', 116, 'conversation', 'dependabot', null, null, 'dependencies', 'medium', false, 'open', null, null, false, null, null, '2024-11-04T00:00:00.000Z'),
+  ('demo-org/mobile-app#116:conversation:snyk', 'demo-org/mobile-app', 116, 'conversation', 'snyk', null, null, 'licenses', 'high', false, 'open', null, null, false, '2024-11-04T07:00:00.000Z', null, '2024-11-04T01:00:00.000Z'),
+  ('demo-org/payments-api#102:conversation:sonarqube', 'demo-org/payments-api', 102, 'conversation', 'sonarqube', null, null, 'code_quality', 'critical', false, 'open', null, null, false, null, null, '2024-12-22T05:00:00.000Z'),
+  ('demo-org/payments-api#102:conversation:dependabot', 'demo-org/payments-api', 102, 'conversation', 'dependabot', null, null, 'dependency_update', 'info', false, 'open', null, null, false, null, null, '2024-12-22T05:00:00.000Z'),
+  ('demo-org/payments-api#102:conversation:snyk', 'demo-org/payments-api', 102, 'conversation', 'snyk', null, null, 'dependencies', 'low', false, 'open', null, null, false, '2024-12-22T07:00:00.000Z', null, '2024-12-22T07:00:00.000Z'),
+  ('demo-org/mobile-app#112:conversation:snyk', 'demo-org/mobile-app', 112, 'conversation', 'snyk', null, null, 'scan_passed', 'info', false, 'open', null, null, false, null, null, '2024-11-07T19:00:00.000Z'),
+  ('demo-org/mobile-app#112:conversation:sonarqube', 'demo-org/mobile-app', 112, 'conversation', 'sonarqube', null, null, 'scan_passed', 'info', false, 'open', null, null, false, null, null, '2024-11-07T19:00:00.000Z'),
+  ('demo-org/mobile-app#112:conversation:dependabot', 'demo-org/mobile-app', 112, 'conversation', 'dependabot', null, null, 'dependency_update', 'info', false, 'open', null, null, false, '2024-11-08T07:00:00.000Z', null, '2024-11-07T19:00:00.000Z'),
+  ('demo-org/payments-api#109:conversation:sonarqube', 'demo-org/payments-api', 109, 'conversation', 'sonarqube', null, null, 'code_quality', 'critical', false, 'open', null, null, false, null, null, '2024-11-25T06:00:00.000Z'),
+  ('demo-org/payments-api#109:conversation:snyk', 'demo-org/payments-api', 109, 'conversation', 'snyk', null, null, 'licenses', 'high', false, 'open', null, null, false, null, null, '2024-11-25T07:00:00.000Z'),
+  ('demo-org/payments-api#109:conversation:dependabot', 'demo-org/payments-api', 109, 'conversation', 'dependabot', null, null, 'dependencies', 'low', false, 'open', null, null, false, '2024-11-26T06:00:00.000Z', null, '2024-11-25T09:00:00.000Z'),
+  ('demo-org/infra-terraform#117:conversation:snyk', 'demo-org/infra-terraform', 117, 'conversation', 'snyk', null, null, 'secrets', 'high', false, 'open', null, null, false, null, null, '2024-10-14T03:00:00.000Z'),
+  ('demo-org/infra-terraform#117:conversation:dependabot', 'demo-org/infra-terraform', 117, 'conversation', 'dependabot', null, null, 'dependency_update', 'info', false, 'open', null, null, false, null, null, '2024-10-14T03:00:00.000Z'),
+  ('demo-org/infra-terraform#117:conversation:sonarqube', 'demo-org/infra-terraform', 117, 'conversation', 'sonarqube', null, null, 'code_quality', 'medium', false, 'open', null, null, false, '2024-10-14T16:00:00.000Z', null, '2024-10-14T07:00:00.000Z'),
+  ('demo-org/mobile-app#121:conversation:sonarqube', 'demo-org/mobile-app', 121, 'conversation', 'sonarqube', null, null, 'scan_passed', 'info', false, 'open', null, null, false, null, null, '2024-10-29T17:00:00.000Z'),
+  ('demo-org/mobile-app#121:conversation:dependabot', 'demo-org/mobile-app', 121, 'conversation', 'dependabot', null, null, 'dependencies', 'medium', false, 'open', null, null, false, null, null, '2024-10-29T18:00:00.000Z'),
+  ('demo-org/mobile-app#121:conversation:snyk', 'demo-org/mobile-app', 121, 'conversation', 'snyk', null, null, 'scan_passed', 'info', false, 'open', null, null, false, '2024-10-30T07:00:00.000Z', null, '2024-10-29T21:00:00.000Z'),
+  ('demo-org/infra-terraform#105:conversation:snyk', 'demo-org/infra-terraform', 105, 'conversation', 'snyk', null, null, 'sast', 'critical', false, 'open', null, null, false, null, null, '2024-11-18T02:00:00.000Z'),
+  ('demo-org/infra-terraform#105:conversation:sonarqube', 'demo-org/infra-terraform', 105, 'conversation', 'sonarqube', null, null, 'scan_passed', 'info', false, 'open', null, null, false, null, null, '2024-11-18T05:00:00.000Z'),
+  ('demo-org/infra-terraform#105:conversation:dependabot', 'demo-org/infra-terraform', 105, 'conversation', 'dependabot', null, null, 'dependencies', 'high', false, 'open', null, null, false, null, null, '2024-11-18T07:00:00.000Z'),
+  ('demo-org/infra-terraform#119:conversation:sonarqube', 'demo-org/infra-terraform', 119, 'conversation', 'sonarqube', null, null, 'sast', 'critical', false, 'open', null, null, false, null, null, '2024-11-18T18:00:00.000Z'),
+  ('demo-org/infra-terraform#119:conversation:dependabot', 'demo-org/infra-terraform', 119, 'conversation', 'dependabot', null, null, 'dependencies', 'low', false, 'open', null, null, false, null, null, '2024-11-18T19:00:00.000Z'),
+  ('demo-org/infra-terraform#119:conversation:snyk', 'demo-org/infra-terraform', 119, 'conversation', 'snyk', null, null, 'sast', 'critical', false, 'open', null, null, false, '2024-11-19T07:00:00.000Z', null, '2024-11-18T22:00:00.000Z'),
+  ('demo-org/mobile-app#111:conversation:sonarqube', 'demo-org/mobile-app', 111, 'conversation', 'sonarqube', null, null, 'code_quality', 'low', false, 'open', null, null, false, null, null, '2024-11-03T01:00:00.000Z'),
+  ('demo-org/mobile-app#111:conversation:snyk', 'demo-org/mobile-app', 111, 'conversation', 'snyk', null, null, 'scan_passed', 'info', false, 'open', null, null, false, null, null, '2024-11-03T03:00:00.000Z'),
+  ('demo-org/mobile-app#111:conversation:dependabot', 'demo-org/mobile-app', 111, 'conversation', 'dependabot', null, null, 'dependencies', 'medium', false, 'open', null, null, false, '2024-11-03T23:00:00.000Z', null, '2024-11-03T04:00:00.000Z'),
+  ('demo-org/web-portal#102:conversation:snyk', 'demo-org/web-portal', 102, 'conversation', 'snyk', null, null, 'dependencies', 'medium', false, 'open', null, null, false, null, null, '2024-11-19T07:00:00.000Z'),
+  ('demo-org/web-portal#102:conversation:sonarqube', 'demo-org/web-portal', 102, 'conversation', 'sonarqube', null, null, 'scan_passed', 'info', false, 'open', null, null, false, null, null, '2024-11-19T08:00:00.000Z'),
+  ('demo-org/web-portal#102:conversation:dependabot', 'demo-org/web-portal', 102, 'conversation', 'dependabot', null, null, 'dependency_update', 'info', false, 'open', null, null, false, null, null, '2024-11-19T10:00:00.000Z'),
+  ('demo-org/payments-api#900:pull_request:continuum', 'demo-org/payments-api', 900, 'pull_request', 'continuum', null, null, 'sast', 'medium', false, 'open', null, null, false, '2024-12-22T20:00:00.000Z', null, '2024-12-22T12:00:00.000Z'),
+  ('demo-org/web-portal#900:pull_request:continuum', 'demo-org/web-portal', 900, 'pull_request', 'continuum', null, null, 'sast', 'critical', true, 'resolved', 'marta-demo', 'person', false, '2024-12-19T15:00:00.000Z', '2024-12-19T23:00:00.000Z', '2024-12-18T23:00:00.000Z'),
+  ('demo-org/infra-terraform#900:pull_request:continuum', 'demo-org/infra-terraform', 900, 'pull_request', 'continuum', null, null, 'sast', 'high', false, 'open', null, null, false, null, null, '2024-12-02T22:00:00.000Z'),
+  ('demo-org/mobile-app#900:pull_request:continuum', 'demo-org/mobile-app', 900, 'pull_request', 'continuum', null, null, 'sast', 'low', false, 'open', null, null, false, '2024-12-15T19:00:00.000Z', null, '2024-12-15T12:00:00.000Z'),
+  ('demo-org/payments-api#901:pull_request:continuum', 'demo-org/payments-api', 901, 'pull_request', 'continuum', null, null, 'sast', 'high', false, 'open', null, null, false, null, null, '2024-12-23T23:00:00.000Z'),
+  ('demo-org/web-portal#901:pull_request:continuum', 'demo-org/web-portal', 901, 'pull_request', 'continuum', null, null, 'sast', 'high', false, 'open', null, null, false, null, null, '2024-12-13T18:00:00.000Z'),
+  ('demo-org/infra-terraform#901:pull_request:continuum', 'demo-org/infra-terraform', 901, 'pull_request', 'continuum', null, null, 'sast', 'high', true, 'resolved', 'pablo-demo', 'person', false, '2024-12-30T07:00:00.000Z', '2025-01-02T14:00:00.000Z', '2024-12-29T14:00:00.000Z'),
+  ('demo-org/mobile-app#901:pull_request:continuum', 'demo-org/mobile-app', 901, 'pull_request', 'continuum', null, null, 'sast', 'high', false, 'open', null, null, false, null, null, '2024-11-26T18:00:00.000Z'),
+  ('demo-org/payments-api#902:pull_request:continuum', 'demo-org/payments-api', 902, 'pull_request', 'continuum', null, null, 'sast', 'low', false, 'open', null, null, false, null, null, '2024-12-14T21:00:00.000Z'),
+  ('demo-org/web-portal#902:pull_request:continuum', 'demo-org/web-portal', 902, 'pull_request', 'continuum', null, null, 'sast', 'high', true, 'resolved', 'sofia-demo', 'person', false, '2024-12-13T12:00:00.000Z', '2024-12-16T16:00:00.000Z', '2024-12-12T16:00:00.000Z'),
+  ('demo-org/infra-terraform#902:pull_request:continuum', 'demo-org/infra-terraform', 902, 'pull_request', 'continuum', null, null, 'sast', 'low', false, 'open', null, null, false, null, null, '2024-12-24T16:00:00.000Z'),
+  ('demo-org/mobile-app#902:pull_request:continuum', 'demo-org/mobile-app', 902, 'pull_request', 'continuum', null, null, 'sast', 'low', false, 'open', null, null, false, null, null, '2024-11-27T03:00:00.000Z'),
+  ('demo-org/payments-api#903:pull_request:continuum', 'demo-org/payments-api', 903, 'pull_request', 'continuum', null, null, 'sast', 'high', false, 'open', null, null, false, '2024-12-30T05:00:00.000Z', null, '2024-12-29T13:00:00.000Z'),
+  ('demo-org/web-portal#903:pull_request:continuum', 'demo-org/web-portal', 903, 'pull_request', 'continuum', null, null, 'sast', 'critical', false, 'open', null, null, false, null, null, '2024-12-23T14:00:00.000Z'),
+  ('demo-org/infra-terraform#903:pull_request:continuum', 'demo-org/infra-terraform', 903, 'pull_request', 'continuum', null, null, 'sast', 'low', true, 'resolved', 'marta-demo', 'person', false, '2024-12-12T23:00:00.000Z', '2024-12-17T18:00:00.000Z', '2024-12-12T18:00:00.000Z'),
+  ('demo-org/mobile-app#903:pull_request:continuum', 'demo-org/mobile-app', 903, 'pull_request', 'continuum', null, null, 'sast', 'medium', false, 'open', null, null, false, '2024-12-06T04:00:00.000Z', null, '2024-12-05T08:00:00.000Z'),
+  ('demo-org/payments-api#904:pull_request:continuum', 'demo-org/payments-api', 904, 'pull_request', 'continuum', null, null, 'sast', 'high', false, 'open', null, null, false, null, null, '2024-12-11T08:00:00.000Z'),
+  ('demo-org/web-portal#904:pull_request:continuum', 'demo-org/web-portal', 904, 'pull_request', 'continuum', null, null, 'sast', 'medium', true, 'resolved', 'marta-demo', 'person', false, '2024-12-23T05:00:00.000Z', '2024-12-27T02:00:00.000Z', '2024-12-23T02:00:00.000Z'),
+  ('demo-org/infra-terraform#904:pull_request:continuum', 'demo-org/infra-terraform', 904, 'pull_request', 'continuum', null, null, 'sast', 'high', false, 'open', null, null, false, '2024-12-04T22:00:00.000Z', null, '2024-12-04T04:00:00.000Z'),
+  ('demo-org/mobile-app#904:pull_request:continuum', 'demo-org/mobile-app', 904, 'pull_request', 'continuum', null, null, 'sast', 'high', false, 'open', null, null, false, null, null, '2024-12-21T06:00:00.000Z'),
+  ('demo-org/payments-api#905:pull_request:continuum', 'demo-org/payments-api', 905, 'pull_request', 'continuum', null, null, 'sast', 'high', false, 'open', null, null, false, null, null, '2024-12-24T23:00:00.000Z'),
+  ('demo-org/web-portal#905:pull_request:continuum', 'demo-org/web-portal', 905, 'pull_request', 'continuum', null, null, 'sast', 'low', false, 'open', null, null, false, '2025-01-01T05:00:00.000Z', null, '2025-01-01T04:00:00.000Z'),
+  ('demo-org/infra-terraform#905:pull_request:continuum', 'demo-org/infra-terraform', 905, 'pull_request', 'continuum', null, null, 'sast', 'medium', true, 'resolved', 'marta-demo', 'person', false, '2024-12-05T05:00:00.000Z', '2024-12-07T01:00:00.000Z', '2024-12-05T01:00:00.000Z'),
+  ('demo-org/mobile-app#905:pull_request:continuum', 'demo-org/mobile-app', 905, 'pull_request', 'continuum', null, null, 'sast', 'high', false, 'open', null, null, false, null, null, '2024-12-29T19:00:00.000Z'),
+  ('demo-org/payments-api#906:pull_request:continuum', 'demo-org/payments-api', 906, 'pull_request', 'continuum', null, null, 'sast', 'low', false, 'open', null, null, false, '2024-12-31T22:00:00.000Z', null, '2024-12-31T20:00:00.000Z'),
+  ('demo-org/web-portal#906:pull_request:continuum', 'demo-org/web-portal', 906, 'pull_request', 'continuum', null, null, 'sast', 'high', true, 'resolved', 'luis-demo', 'person', false, '2024-12-08T21:00:00.000Z', '2024-12-11T12:00:00.000Z', '2024-12-08T12:00:00.000Z'),
+  ('demo-org/infra-terraform#906:pull_request:continuum', 'demo-org/infra-terraform', 906, 'pull_request', 'continuum', null, null, 'sast', 'medium', false, 'open', null, null, false, null, null, '2024-12-04T19:00:00.000Z'),
+  ('demo-org/mobile-app#906:pull_request:continuum', 'demo-org/mobile-app', 906, 'pull_request', 'continuum', null, null, 'sast', 'low', false, 'open', null, null, false, '2024-12-13T00:00:00.000Z', null, '2024-12-12T07:00:00.000Z'),
+  ('demo-org/payments-api#907:pull_request:continuum', 'demo-org/payments-api', 907, 'pull_request', 'continuum', null, null, 'sast', 'high', false, 'open', null, null, false, null, null, '2024-12-07T22:00:00.000Z'),
+  ('demo-org/web-portal#907:pull_request:continuum', 'demo-org/web-portal', 907, 'pull_request', 'continuum', null, null, 'sast', 'medium', false, 'open', null, null, false, null, null, '2024-12-18T02:00:00.000Z'),
+  ('demo-org/infra-terraform#907:pull_request:continuum', 'demo-org/infra-terraform', 907, 'pull_request', 'continuum', null, null, 'sast', 'low', true, 'resolved', 'luis-demo', 'person', false, '2024-12-27T06:00:00.000Z', '2024-12-27T10:00:00.000Z', '2024-12-26T10:00:00.000Z'),
+  ('demo-org/mobile-app#907:pull_request:continuum', 'demo-org/mobile-app', 907, 'pull_request', 'continuum', null, null, 'sast', 'high', false, 'open', null, null, false, null, null, '2024-12-30T14:00:00.000Z'),
+  ('demo-org/payments-api#908:pull_request:continuum', 'demo-org/payments-api', 908, 'pull_request', 'continuum', null, null, 'sast', 'critical', false, 'open', null, null, false, null, null, '2024-12-07T19:00:00.000Z'),
+  ('demo-org/web-portal#908:pull_request:continuum', 'demo-org/web-portal', 908, 'pull_request', 'continuum', null, null, 'sast', 'low', true, 'resolved', 'ana-demo', 'person', false, '2024-12-22T10:00:00.000Z', '2024-12-22T21:00:00.000Z', '2024-12-21T21:00:00.000Z'),
+  ('demo-org/infra-terraform#908:pull_request:continuum', 'demo-org/infra-terraform', 908, 'pull_request', 'continuum', null, null, 'sast', 'medium', false, 'open', null, null, false, null, null, '2024-12-01T23:00:00.000Z'),
+  ('demo-org/mobile-app#908:pull_request:continuum', 'demo-org/mobile-app', 908, 'pull_request', 'continuum', null, null, 'sast', 'low', false, 'open', null, null, false, null, null, '2024-12-23T00:00:00.000Z'),
+  ('demo-org/payments-api#909:pull_request:continuum', 'demo-org/payments-api', 909, 'pull_request', 'continuum', null, null, 'sast', 'low', false, 'open', null, null, false, '2024-12-06T08:00:00.000Z', null, '2024-12-06T04:00:00.000Z'),
+  ('demo-org/web-portal#909:pull_request:continuum', 'demo-org/web-portal', 909, 'pull_request', 'continuum', null, null, 'sast', 'critical', false, 'open', null, null, false, null, null, '2024-12-16T21:00:00.000Z'),
+  ('demo-org/infra-terraform#909:pull_request:continuum', 'demo-org/infra-terraform', 909, 'pull_request', 'continuum', null, null, 'sast', 'low', true, 'resolved', 'pablo-demo', 'person', false, '2024-12-16T09:00:00.000Z', '2024-12-18T13:00:00.000Z', '2024-12-15T13:00:00.000Z'),
+  ('demo-org/mobile-app#909:pull_request:continuum', 'demo-org/mobile-app', 909, 'pull_request', 'continuum', null, null, 'sast', 'low', false, 'open', null, null, false, '2024-12-19T09:00:00.000Z', null, '2024-12-18T21:00:00.000Z'),
+  ('gitlab.com/demo-group/web-frontend#1:inline:120005', 'gitlab.com/demo-group/web-frontend', 1, 'inline', 'aikido', 'Dockerfile', 30, 'iac', 'medium', false, 'open', null, null, false, null, null, '2024-11-09T01:00:00.000Z'),
+  ('gitlab.com/demo-group/web-frontend#3:inline:120015', 'gitlab.com/demo-group/web-frontend', 3, 'inline', 'aikido', 'package.json', 70, 'licenses', 'critical', false, 'open', null, null, false, null, null, '2024-11-30T13:00:00.000Z'),
+  ('gitlab.com/demo-group/web-frontend#3:inline:120016', 'gitlab.com/demo-group/web-frontend', 3, 'inline', 'aikido', 'infra/main.tf', 4, 'iac', 'high', false, 'open', null, null, false, null, null, '2024-11-30T14:00:00.000Z'),
+  ('gitlab.com/demo-group/payments-service#1:inline:120003', 'gitlab.com/demo-group/payments-service', 1, 'inline', 'aikido', 'src/client/api.ts', 193, 'secrets', 'low', true, 'resolved', 'aikido-security-bot', 'aikido', false, '2024-12-12T18:00:00.000Z', '2024-12-14T12:00:00.000Z', '2024-12-12T15:00:00.000Z'),
+  ('gitlab.com/demo-group/payments-service#1:inline:120001', 'gitlab.com/demo-group/payments-service', 1, 'inline', 'aikido', 'src/ui/render.tsx', 231, 'sast', 'high', true, 'resolved', 'aikido-security-bot', 'aikido', false, '2024-12-13T21:00:00.000Z', '2024-12-14T22:00:00.000Z', '2024-12-12T18:00:00.000Z'),
+  ('gitlab.com/demo-group/payments-service#2:inline:120007', 'gitlab.com/demo-group/payments-service', 2, 'inline', 'aikido', 'package.json', 31, 'licenses', 'high', false, 'open', null, null, false, '2024-12-17T17:00:00.000Z', null, '2024-12-17T03:00:00.000Z'),
+  ('gitlab.com/demo-group/payments-service#2:inline:120006', 'gitlab.com/demo-group/payments-service', 2, 'inline', 'aikido', 'package-lock.json', 160, 'dependencies', 'medium', true, 'resolved', 'luis-demo', 'person', false, null, '2024-12-17T14:00:00.000Z', '2024-12-17T06:00:00.000Z'),
+  ('gitlab.com/demo-group/web-frontend#2:inline:120011', 'gitlab.com/demo-group/web-frontend', 2, 'inline', 'aikido', 'src/config/settings.ts', 208, 'secrets', 'low', true, 'resolved', 'ana-demo', 'person', false, '2024-12-22T16:00:00.000Z', '2024-12-23T18:00:00.000Z', '2024-12-22T11:00:00.000Z'),
+  ('gitlab.com/demo-group/web-frontend#2:inline:120009', 'gitlab.com/demo-group/web-frontend', 2, 'inline', 'aikido', 'src/client/api.ts', 234, 'secrets', 'high', true, 'resolved', 'aikido-security-bot', 'aikido', false, '2024-12-23T09:00:00.000Z', '2024-12-25T07:00:00.000Z', '2024-12-22T15:00:00.000Z'),
+  ('gitlab.com/demo-group/web-frontend#4:inline:120019', 'gitlab.com/demo-group/web-frontend', 4, 'inline', 'aikido', 'src/client/api.ts', 133, 'secrets', 'medium', false, 'open', null, null, false, '2024-12-28T10:00:00.000Z', null, '2024-12-28T07:00:00.000Z'),
+  ('gitlab.com/demo-group/payments-service#3:inline:120013', 'gitlab.com/demo-group/payments-service', 3, 'inline', 'aikido', 'Dockerfile', 189, 'iac', 'critical', true, 'resolved', 'ana-demo', 'person', false, '2024-12-29T17:00:00.000Z', '2024-12-30T03:00:00.000Z', '2024-12-29T16:00:00.000Z'),
+  ('gitlab.com/demo-group/payments-service#4:inline:120017', 'gitlab.com/demo-group/payments-service', 4, 'inline', 'aikido', 'infra/main.tf', 134, 'iac', 'high', false, 'open', null, null, false, '2024-12-31T17:00:00.000Z', null, '2024-12-30T15:00:00.000Z'),
+  ('gitlab.com/demo-group/payments-service#1:conversation:snyk', 'gitlab.com/demo-group/payments-service', 1, 'conversation', 'snyk', null, null, 'sast', 'medium', false, 'open', null, null, false, '2024-12-13T15:00:00.000Z', null, '2024-12-12T15:00:00.000Z'),
+  ('gitlab.com/demo-group/payments-service#2:conversation:snyk', 'gitlab.com/demo-group/payments-service', 2, 'conversation', 'snyk', null, null, 'sast', 'medium', false, 'open', null, null, false, null, null, '2024-12-17T07:00:00.000Z'),
+  ('gitlab.com/demo-group/web-frontend#3:conversation:snyk', 'gitlab.com/demo-group/web-frontend', 3, 'conversation', 'snyk', null, null, 'scan_passed', 'info', false, 'open', null, null, false, '2024-11-30T18:00:00.000Z', null, '2024-11-30T13:00:00.000Z'),
+  ('gitlab.com/demo-group/web-frontend#4:conversation:snyk', 'gitlab.com/demo-group/web-frontend', 4, 'conversation', 'snyk', null, null, 'sast', 'low', false, 'open', null, null, false, '2024-12-29T00:00:00.000Z', null, '2024-12-28T05:00:00.000Z'),
+  ('gitlab.com/demo-group/web-frontend#1:conversation:sonarqube', 'gitlab.com/demo-group/web-frontend', 1, 'conversation', 'sonarqube', null, null, 'code_quality', 'critical', false, 'open', null, null, false, '2024-11-10T08:00:00.000Z', null, '2024-11-09T02:00:00.000Z'),
+  ('gitlab.com/demo-group/web-frontend#2:conversation:sonarqube', 'gitlab.com/demo-group/web-frontend', 2, 'conversation', 'sonarqube', null, null, 'code_quality', 'low', false, 'open', null, null, false, null, null, '2024-12-22T10:00:00.000Z'),
+  ('gitlab.com/demo-group/payments-service#4:conversation:sonarqube', 'gitlab.com/demo-group/payments-service', 4, 'conversation', 'sonarqube', null, null, 'scan_passed', 'info', false, 'open', null, null, false, null, null, '2024-12-30T13:00:00.000Z')
 on conflict (id) do update set repo = excluded.repo, pr_number = excluded.pr_number, kind = excluded.kind, tool = excluded.tool, path = excluded.path, line = excluded.line, finding_type = excluded.finding_type, severity = excluded.severity, resolved = excluded.resolved, resolved_state = excluded.resolved_state, resolved_by = excluded.resolved_by, resolved_by_kind = excluded.resolved_by_kind, outdated = excluded.outdated, first_dev_reply_at = excluded.first_dev_reply_at, resolved_at = excluded.resolved_at, created_at = excluded.created_at;
 
 insert into public.comments (github_id, thread_id, author, role, body, created_at, updated_at, deleted, url) values
@@ -706,6 +980,16 @@ insert into public.comments (github_id, thread_id, author, role, body, created_a
   (1389, 'demo-org/infra-terraform#122:inline:1388', 'luis-demo', 'dev', 'False positive in this case.', '2025-01-03T01:00:00.000Z', '2025-01-03T01:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/122#discussion_r1389'),
   (1390, 'demo-org/infra-terraform#122:inline:1388', 'pablo-demo', 'dev', 'False positive in this case.', '2025-01-04T01:00:00.000Z', '2025-01-04T01:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/122#discussion_r1390'),
   (1391, 'demo-org/infra-terraform#122:inline:1391', 'aikido-security[bot]', 'aikido', '**High** | Secret token committed in source file', '2025-01-02T08:00:00.000Z', '2025-01-02T08:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/122#discussion_r1391'),
+  (50033, 'demo-org/infra-terraform#117:inline:50033', 'wiz-demo-tenant-app[bot]', 'aikido', '<a><picture><source media="(prefers-color-scheme: dark)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/critical_dark.svg"><source media="(prefers-color-scheme: light)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/critical_light.svg"><img align="top" valign="top" alt="Critical" title="Critical" src="https://assets.wiz.io/wiz-code/long_severity_tags/critical_light.svg"></picture></a>&ensp;IaC Finding
+
+Matched configuration rule "**Storage bucket should block public access**"  [**DEMO-50033**].
+
+> Rule ID: demo-50033
+
+<!-- WizScan-demo-50033-Annotation -->
+
+<!-- WizRule-IaC-demo-50033 -->', '2024-10-14T03:00:00.000Z', '2024-10-14T03:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/117#discussion_r50033'),
+  (50034, 'demo-org/infra-terraform#117:inline:50033', 'sofia-demo', 'dev', 'We will handle it in another PR.', '2024-10-15T08:00:00.000Z', '2024-10-15T08:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/117#discussion_r50034'),
   (50001, 'demo-org/infra-terraform#117:inline:50001', 'wiz-demo-tenant-app[bot]', 'aikido', '<a><picture><source media="(prefers-color-scheme: dark)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/medium_dark.svg"><source media="(prefers-color-scheme: light)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/medium_light.svg"><img align="top" valign="top" alt="Medium" title="Medium" src="https://assets.wiz.io/wiz-code/long_severity_tags/medium_light.svg"></picture></a>&ensp;Vulnerability Finding 
 
 The following vulnerability impacts **`demo-lib`** versions **\<`2.4.1`**: **`CVE-2024-50001`**.
@@ -715,6 +999,83 @@ These can be remediated by updating to version **`2.4.1`** or higher.
 <!-- WizScan-demo-50001-Remediation -->
 
 <!-- WizRule-Vulnerability-CVE-2024-50001 -->', '2024-10-14T07:00:00.000Z', '2024-10-14T07:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/117#discussion_r50001'),
+  (50094, 'demo-org/infra-terraform#125:inline:50094', 'wiz-demo-tenant-app[bot]', 'aikido', '<a><picture><source media="(prefers-color-scheme: dark)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/low_dark.svg"><source media="(prefers-color-scheme: light)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/low_light.svg"><img align="top" valign="top" alt="Low" title="Low" src="https://assets.wiz.io/wiz-code/long_severity_tags/low_light.svg"></picture></a>&ensp;Software Management Finding - Software License
+
+**Code library with Restrictive license**
+
+Code library `demo-lib` has `GPL-2.0-only` license, categorized as `Restrictive`.
+
+<!-- WizScan-demo-50094-Annotation -->
+
+<!-- WizRule-SoftwareManagement-demo-50094 -->', '2024-10-16T07:00:00.000Z', '2024-10-16T07:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/125#discussion_r50094'),
+  (50095, 'demo-org/payments-api#120:inline:50095', 'wiz-demo-tenant-app[bot]', 'aikido', '<a><picture><source media="(prefers-color-scheme: dark)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/low_dark.svg"><source media="(prefers-color-scheme: light)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/low_light.svg"><img align="top" valign="top" alt="Low" title="Low" src="https://assets.wiz.io/wiz-code/long_severity_tags/low_light.svg"></picture></a>&ensp;Software Management Finding - Software License
+
+**Code library with Restrictive license**
+
+Code library `demo-lib` has `GPL-2.0-only` license, categorized as `Restrictive`.
+
+<!-- WizScan-demo-50095-Annotation -->
+
+<!-- WizRule-SoftwareManagement-demo-50095 -->', '2024-10-17T00:00:00.000Z', '2024-10-17T00:00:00.000Z', false, 'https://github.example/demo-org/payments-api/pull/120#discussion_r50095'),
+  (50096, 'demo-org/payments-api#120:inline:50095', 'luis-demo', 'dev', 'Reviewed, I will fix it.', '2024-10-17T19:00:00.000Z', '2024-10-17T19:00:00.000Z', false, 'https://github.example/demo-org/payments-api/pull/120#discussion_r50096'),
+  (50069, 'demo-org/web-portal#119:inline:50069', 'wiz-demo-tenant-app[bot]', 'aikido', '<a><picture><source media="(prefers-color-scheme: dark)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/critical_dark.svg"><source media="(prefers-color-scheme: light)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/critical_light.svg"><img align="top" valign="top" alt="Critical" title="Critical" src="https://assets.wiz.io/wiz-code/long_severity_tags/critical_light.svg"></picture></a>&ensp;IaC Finding
+
+Matched configuration rule "**Storage bucket should block public access**"  [**DEMO-50069**].
+
+> Rule ID: demo-50069
+
+<!-- WizScan-demo-50069-Annotation -->
+
+<!-- WizRule-IaC-demo-50069 -->', '2024-10-17T05:00:00.000Z', '2024-10-17T05:00:00.000Z', false, 'https://github.example/demo-org/web-portal/pull/119#discussion_r50069'),
+  (50113, 'demo-org/web-portal#119:inline:50113', 'wiz-demo-tenant-app[bot]', 'aikido', '<a><picture><source media="(prefers-color-scheme: dark)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/medium_dark.svg"><source media="(prefers-color-scheme: light)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/medium_light.svg"><img align="top" valign="top" alt="Medium" title="Medium" src="https://assets.wiz.io/wiz-code/long_severity_tags/medium_light.svg"></picture></a>&ensp;Vulnerability Finding 
+
+The following vulnerability impacts **`demo-lib`** versions **\<`2.4.1`**: **`CVE-2024-50113`**.
+
+These can be remediated by updating to version **`2.4.1`** or higher.
+
+<!-- WizScan-demo-50113-Remediation -->
+
+<!-- WizRule-Vulnerability-CVE-2024-50113 -->', '2024-10-17T09:00:00.000Z', '2024-10-17T09:00:00.000Z', false, 'https://github.example/demo-org/web-portal/pull/119#discussion_r50113'),
+  (50114, 'demo-org/web-portal#119:inline:50113', 'sofia-demo', 'dev', 'We will handle it in another PR.', '2024-10-17T15:00:00.000Z', '2024-10-17T15:00:00.000Z', false, 'https://github.example/demo-org/web-portal/pull/119#discussion_r50114'),
+  (50115, 'demo-org/web-portal#111:inline:50115', 'wiz-demo-tenant-app[bot]', 'aikido', '<a><picture><source media="(prefers-color-scheme: dark)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/medium_dark.svg"><source media="(prefers-color-scheme: light)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/medium_light.svg"><img align="top" valign="top" alt="Medium" title="Medium" src="https://assets.wiz.io/wiz-code/long_severity_tags/medium_light.svg"></picture></a>&ensp;Vulnerability Finding 
+
+The following vulnerability impacts **`demo-lib`** versions **\<`2.4.1`**: **`CVE-2024-50115`**.
+
+These can be remediated by updating to version **`2.4.1`** or higher.
+
+<!-- WizScan-demo-50115-Remediation -->
+
+<!-- WizRule-Vulnerability-CVE-2024-50115 -->', '2024-10-17T20:00:00.000Z', '2024-10-17T20:00:00.000Z', false, 'https://github.example/demo-org/web-portal/pull/111#discussion_r50115'),
+  (50116, 'demo-org/web-portal#111:inline:50115', 'sofia-demo', 'dev', '#wiz_ignore accepted risk', '2024-10-17T23:00:00.000Z', '2024-10-17T23:00:00.000Z', false, 'https://github.example/demo-org/web-portal/pull/111#discussion_r50116'),
+  (50086, 'demo-org/web-portal#128:inline:50086', 'wiz-demo-tenant-app[bot]', 'aikido', '<a><picture><source media="(prefers-color-scheme: dark)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/high_dark.svg"><source media="(prefers-color-scheme: light)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/high_light.svg"><img align="top" valign="top" alt="High" title="High" src="https://assets.wiz.io/wiz-code/long_severity_tags/high_light.svg"></picture></a>&ensp;Software Management Finding - Software License
+
+**Code library with Restrictive license**
+
+Code library `demo-lib` has `GPL-2.0-only` license, categorized as `Restrictive`.
+
+<!-- WizScan-demo-50086-Annotation -->
+
+<!-- WizRule-SoftwareManagement-demo-50086 -->', '2024-10-28T09:00:00.000Z', '2024-10-28T09:00:00.000Z', false, 'https://github.example/demo-org/web-portal/pull/128#discussion_r50086'),
+  (50087, 'demo-org/web-portal#128:inline:50086', 'marta-demo', 'dev', '#wiz_ignore accepted risk', '2024-10-28T19:00:00.000Z', '2024-10-28T19:00:00.000Z', false, 'https://github.example/demo-org/web-portal/pull/128#discussion_r50087'),
+  (50103, 'demo-org/web-portal#128:inline:50103', 'wiz-demo-tenant-app[bot]', 'aikido', '<a><picture><source media="(prefers-color-scheme: dark)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/low_dark.svg"><source media="(prefers-color-scheme: light)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/low_light.svg"><img align="top" valign="top" alt="Low" title="Low" src="https://assets.wiz.io/wiz-code/long_severity_tags/low_light.svg"></picture></a>&ensp;Software Management Finding - Software License
+
+**Code library with Restrictive license**
+
+Code library `demo-lib` has `GPL-2.0-only` license, categorized as `Restrictive`.
+
+<!-- WizScan-demo-50103-Annotation -->
+
+<!-- WizRule-SoftwareManagement-demo-50103 -->', '2024-10-28T11:00:00.000Z', '2024-10-28T11:00:00.000Z', false, 'https://github.example/demo-org/web-portal/pull/128#discussion_r50103'),
+  (50104, 'demo-org/web-portal#128:inline:50103', 'sofia-demo', 'dev', 'We will handle it in another PR.', '2024-10-28T19:00:00.000Z', '2024-10-28T19:00:00.000Z', false, 'https://github.example/demo-org/web-portal/pull/128#discussion_r50104'),
+  (50042, 'demo-org/mobile-app#121:inline:50042', 'wiz-demo-tenant-app[bot]', 'aikido', '<a><picture><source media="(prefers-color-scheme: dark)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/high_dark.svg"><source media="(prefers-color-scheme: light)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/high_light.svg"><img align="top" valign="top" alt="High" title="High" src="https://assets.wiz.io/wiz-code/long_severity_tags/high_light.svg"></picture></a>&ensp;Vulnerability Finding 
+
+The following vulnerability impacts **`demo-lib`** versions **\<`2.4.1`**: **`CVE-2024-50042`**.
+
+These can be remediated by updating to version **`2.4.1`** or higher.
+
+<!-- WizScan-demo-50042-Remediation -->
+
+<!-- WizRule-Vulnerability-CVE-2024-50042 -->', '2024-10-29T17:00:00.000Z', '2024-10-29T17:00:00.000Z', false, 'https://github.example/demo-org/mobile-app/pull/121#discussion_r50042'),
   (50012, 'demo-org/mobile-app#121:inline:50012', 'wiz-demo-tenant-app[bot]', 'aikido', '<a><picture><source media="(prefers-color-scheme: dark)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/medium_dark.svg"><source media="(prefers-color-scheme: light)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/medium_light.svg"><img align="top" valign="top" alt="Medium" title="Medium" src="https://assets.wiz.io/wiz-code/long_severity_tags/medium_light.svg"></picture></a>&ensp;Vulnerability Finding 
 
 The following vulnerability impacts **`demo-lib`** versions **\<`2.4.1`**: **`CVE-2024-50012`**.
@@ -725,6 +1086,43 @@ These can be remediated by updating to version **`2.4.1`** or higher.
 
 <!-- WizRule-Vulnerability-CVE-2024-50012 -->', '2024-10-29T18:00:00.000Z', '2024-10-29T18:00:00.000Z', false, 'https://github.example/demo-org/mobile-app/pull/121#discussion_r50012'),
   (50013, 'demo-org/mobile-app#121:inline:50012', 'ana-demo', 'dev', '#wiz_ignore accepted risk', '2024-10-29T21:00:00.000Z', '2024-10-29T21:00:00.000Z', false, 'https://github.example/demo-org/mobile-app/pull/121#discussion_r50013'),
+  (50077, 'demo-org/mobile-app#121:inline:50077', 'wiz-demo-tenant-app[bot]', 'aikido', '<a><picture><source media="(prefers-color-scheme: dark)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/high_dark.svg"><source media="(prefers-color-scheme: light)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/high_light.svg"><img align="top" valign="top" alt="High" title="High" src="https://assets.wiz.io/wiz-code/long_severity_tags/high_light.svg"></picture></a>&ensp;Vulnerability Finding 
+
+The following vulnerability impacts **`demo-lib`** versions **\<`2.4.1`**: **`CVE-2024-50077`**.
+
+These can be remediated by updating to version **`2.4.1`** or higher.
+
+<!-- WizScan-demo-50077-Remediation -->
+
+<!-- WizRule-Vulnerability-CVE-2024-50077 -->', '2024-10-29T19:00:00.000Z', '2024-10-29T19:00:00.000Z', false, 'https://github.example/demo-org/mobile-app/pull/121#discussion_r50077'),
+  (50084, 'demo-org/mobile-app#121:inline:50084', 'wiz-demo-tenant-app[bot]', 'aikido', '<a><picture><source media="(prefers-color-scheme: dark)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/medium_dark.svg"><source media="(prefers-color-scheme: light)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/medium_light.svg"><img align="top" valign="top" alt="Medium" title="Medium" src="https://assets.wiz.io/wiz-code/long_severity_tags/medium_light.svg"></picture></a>&ensp;Software Management Finding - Patch Management
+
+**Component is out of date**
+
+<!-- WizScan-demo-50084-Annotation -->
+
+<!-- WizRule-SoftwareManagement-demo-50084 -->', '2024-10-29T19:00:00.000Z', '2024-10-29T19:00:00.000Z', false, 'https://github.example/demo-org/mobile-app/pull/121#discussion_r50084'),
+  (50085, 'demo-org/mobile-app#121:inline:50084', 'ana-demo', 'dev', 'We will handle it in another PR.', '2024-10-30T01:00:00.000Z', '2024-10-30T01:00:00.000Z', false, 'https://github.example/demo-org/mobile-app/pull/121#discussion_r50085'),
+  (50056, 'demo-org/mobile-app#121:inline:50056', 'wiz-demo-tenant-app[bot]', 'aikido', '<a><picture><source media="(prefers-color-scheme: dark)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/critical_dark.svg"><source media="(prefers-color-scheme: light)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/critical_light.svg"><img align="top" valign="top" alt="Critical" title="Critical" src="https://assets.wiz.io/wiz-code/long_severity_tags/critical_light.svg"></picture></a>&ensp;Vulnerability Finding 
+
+The following vulnerability impacts **`demo-lib`** versions **\<`2.4.1`**: **`CVE-2024-50056`**.
+
+These can be remediated by updating to version **`2.4.1`** or higher.
+
+<!-- WizScan-demo-50056-Remediation -->
+
+<!-- WizRule-Vulnerability-CVE-2024-50056 -->', '2024-10-29T21:00:00.000Z', '2024-10-29T21:00:00.000Z', false, 'https://github.example/demo-org/mobile-app/pull/121#discussion_r50056'),
+  (50057, 'demo-org/mobile-app#121:inline:50056', 'ana-demo', 'dev', 'We will handle it in another PR.', '2024-10-30T04:00:00.000Z', '2024-10-30T04:00:00.000Z', false, 'https://github.example/demo-org/mobile-app/pull/121#discussion_r50057'),
+  (50119, 'demo-org/mobile-app#121:inline:50119', 'wiz-demo-tenant-app[bot]', 'aikido', '<a><picture><source media="(prefers-color-scheme: dark)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/medium_dark.svg"><source media="(prefers-color-scheme: light)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/medium_light.svg"><img align="top" valign="top" alt="Medium" title="Medium" src="https://assets.wiz.io/wiz-code/long_severity_tags/medium_light.svg"></picture></a>&ensp;Software Management Finding - Software License
+
+**Code library with Restrictive license**
+
+Code library `demo-lib` has `GPL-2.0-only` license, categorized as `Restrictive`.
+
+<!-- WizScan-demo-50119-Annotation -->
+
+<!-- WizRule-SoftwareManagement-demo-50119 -->', '2024-10-29T21:00:00.000Z', '2024-10-29T21:00:00.000Z', false, 'https://github.example/demo-org/mobile-app/pull/121#discussion_r50119'),
+  (50120, 'demo-org/mobile-app#121:inline:50119', 'luis-demo', 'dev', 'Reviewed, I will fix it.', '2024-10-30T11:00:00.000Z', '2024-10-30T11:00:00.000Z', false, 'https://github.example/demo-org/mobile-app/pull/121#discussion_r50120'),
   (50004, 'demo-org/web-portal#123:inline:50004', 'wiz-demo-tenant-app[bot]', 'aikido', '<a><picture><source media="(prefers-color-scheme: dark)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/low_dark.svg"><source media="(prefers-color-scheme: light)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/low_light.svg"><img align="top" valign="top" alt="Low" title="Low" src="https://assets.wiz.io/wiz-code/long_severity_tags/low_light.svg"></picture></a>&ensp;Software Management Finding - Software License
 
 **Code library with Restrictive license**
@@ -745,6 +1143,95 @@ These can be remediated by updating to version **`2.4.1`** or higher.
 
 <!-- WizRule-Vulnerability-CVE-2024-50006 -->', '2024-10-30T07:00:00.000Z', '2024-10-30T07:00:00.000Z', false, 'https://github.example/demo-org/web-portal/pull/123#discussion_r50006'),
   (50007, 'demo-org/web-portal#123:inline:50006', 'marta-demo', 'dev', '#wiz_ignore accepted risk', '2024-10-31T07:00:00.000Z', '2024-10-31T07:00:00.000Z', false, 'https://github.example/demo-org/web-portal/pull/123#discussion_r50007'),
+  (50047, 'demo-org/web-portal#114:inline:50047', 'wiz-demo-tenant-app[bot]', 'aikido', '<a><picture><source media="(prefers-color-scheme: dark)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/low_dark.svg"><source media="(prefers-color-scheme: light)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/low_light.svg"><img align="top" valign="top" alt="Low" title="Low" src="https://assets.wiz.io/wiz-code/long_severity_tags/low_light.svg"></picture></a>&ensp;Software Management Finding - Patch Management
+
+**Component is out of date**
+
+<!-- WizScan-demo-50047-Annotation -->
+
+<!-- WizRule-SoftwareManagement-demo-50047 -->', '2024-10-31T02:00:00.000Z', '2024-10-31T02:00:00.000Z', false, 'https://github.example/demo-org/web-portal/pull/114#discussion_r50047'),
+  (50048, 'demo-org/web-portal#114:inline:50047', 'marta-demo', 'dev', 'We will handle it in another PR.', '2024-10-31T09:00:00.000Z', '2024-10-31T09:00:00.000Z', false, 'https://github.example/demo-org/web-portal/pull/114#discussion_r50048'),
+  (50090, 'demo-org/web-portal#114:inline:50090', 'wiz-demo-tenant-app[bot]', 'aikido', '<a><picture><source media="(prefers-color-scheme: dark)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/medium_dark.svg"><source media="(prefers-color-scheme: light)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/medium_light.svg"><img align="top" valign="top" alt="Medium" title="Medium" src="https://assets.wiz.io/wiz-code/long_severity_tags/medium_light.svg"></picture></a>&ensp;Software Management Finding - Software License
+
+**Code library with Restrictive license**
+
+Code library `demo-lib` has `GPL-2.0-only` license, categorized as `Restrictive`.
+
+<!-- WizScan-demo-50090-Annotation -->
+
+<!-- WizRule-SoftwareManagement-demo-50090 -->', '2024-10-31T07:00:00.000Z', '2024-10-31T07:00:00.000Z', false, 'https://github.example/demo-org/web-portal/pull/114#discussion_r50090'),
+  (50091, 'demo-org/web-portal#114:inline:50090', 'marta-demo', 'dev', 'We will handle it in another PR.', '2024-11-01T13:00:00.000Z', '2024-11-01T13:00:00.000Z', false, 'https://github.example/demo-org/web-portal/pull/114#discussion_r50091'),
+  (50037, 'demo-org/mobile-app#111:inline:50037', 'wiz-demo-tenant-app[bot]', 'aikido', '<a><picture><source media="(prefers-color-scheme: dark)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/medium_dark.svg"><source media="(prefers-color-scheme: light)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/medium_light.svg"><img align="top" valign="top" alt="Medium" title="Medium" src="https://assets.wiz.io/wiz-code/long_severity_tags/medium_light.svg"></picture></a>&ensp;Software Management Finding - Patch Management
+
+**Component is out of date**
+
+<!-- WizScan-demo-50037-Annotation -->
+
+<!-- WizRule-SoftwareManagement-demo-50037 -->', '2024-11-03T04:00:00.000Z', '2024-11-03T04:00:00.000Z', false, 'https://github.example/demo-org/mobile-app/pull/111#discussion_r50037'),
+  (50038, 'demo-org/mobile-app#111:inline:50037', 'luis-demo', 'dev', 'We will handle it in another PR.', '2024-11-04T09:00:00.000Z', '2024-11-04T09:00:00.000Z', false, 'https://github.example/demo-org/mobile-app/pull/111#discussion_r50038'),
+  (50035, 'demo-org/mobile-app#116:inline:50035', 'wiz-demo-tenant-app[bot]', 'aikido', '<a><picture><source media="(prefers-color-scheme: dark)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/low_dark.svg"><source media="(prefers-color-scheme: light)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/low_light.svg"><img align="top" valign="top" alt="Low" title="Low" src="https://assets.wiz.io/wiz-code/long_severity_tags/low_light.svg"></picture></a>&ensp;IaC Finding
+
+Matched configuration rule "**Storage bucket should block public access**"  [**DEMO-50035**].
+
+> Rule ID: demo-50035
+
+<!-- WizScan-demo-50035-Annotation -->
+
+<!-- WizRule-IaC-demo-50035 -->', '2024-11-04T05:00:00.000Z', '2024-11-04T05:00:00.000Z', false, 'https://github.example/demo-org/mobile-app/pull/116#discussion_r50035'),
+  (50070, 'demo-org/infra-terraform#108:inline:50070', 'wiz-demo-tenant-app[bot]', 'aikido', '<a><picture><source media="(prefers-color-scheme: dark)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/critical_dark.svg"><source media="(prefers-color-scheme: light)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/critical_light.svg"><img align="top" valign="top" alt="Critical" title="Critical" src="https://assets.wiz.io/wiz-code/long_severity_tags/critical_light.svg"></picture></a>&ensp;Vulnerability Finding 
+
+The following vulnerability impacts **`demo-lib`** versions **\<`2.4.1`**: **`CVE-2024-50070`**.
+
+These can be remediated by updating to version **`2.4.1`** or higher.
+
+<!-- WizScan-demo-50070-Remediation -->
+
+<!-- WizRule-Vulnerability-CVE-2024-50070 -->', '2024-11-06T13:00:00.000Z', '2024-11-06T13:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/108#discussion_r50070'),
+  (50071, 'demo-org/infra-terraform#108:inline:50070', 'sofia-demo', 'dev', 'Reviewed, I will fix it.', '2024-11-07T00:00:00.000Z', '2024-11-07T00:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/108#discussion_r50071'),
+  (50074, 'demo-org/infra-terraform#108:inline:50074', 'wiz-demo-tenant-app[bot]', 'aikido', '<a><picture><source media="(prefers-color-scheme: dark)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/high_dark.svg"><source media="(prefers-color-scheme: light)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/high_light.svg"><img align="top" valign="top" alt="High" title="High" src="https://assets.wiz.io/wiz-code/long_severity_tags/high_light.svg"></picture></a>&ensp;Software Management Finding - Software License
+
+**Code library with Restrictive license**
+
+Code library `demo-lib` has `GPL-2.0-only` license, categorized as `Restrictive`.
+
+<!-- WizScan-demo-50074-Annotation -->
+
+<!-- WizRule-SoftwareManagement-demo-50074 -->', '2024-11-06T13:00:00.000Z', '2024-11-06T13:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/108#discussion_r50074'),
+  (50098, 'demo-org/infra-terraform#108:inline:50098', 'wiz-demo-tenant-app[bot]', 'aikido', '<a><picture><source media="(prefers-color-scheme: dark)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/high_dark.svg"><source media="(prefers-color-scheme: light)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/high_light.svg"><img align="top" valign="top" alt="High" title="High" src="https://assets.wiz.io/wiz-code/long_severity_tags/high_light.svg"></picture></a>&ensp;Vulnerability Finding 
+
+The following vulnerability impacts **`demo-lib`** versions **\<`2.4.1`**: **`CVE-2024-50098`**.
+
+These can be remediated by updating to version **`2.4.1`** or higher.
+
+<!-- WizScan-demo-50098-Remediation -->
+
+<!-- WizRule-Vulnerability-CVE-2024-50098 -->', '2024-11-06T13:00:00.000Z', '2024-11-06T13:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/108#discussion_r50098'),
+  (50099, 'demo-org/infra-terraform#108:inline:50098', 'pablo-demo', 'dev', 'Reviewed, I will fix it.', '2024-11-07T01:00:00.000Z', '2024-11-07T01:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/108#discussion_r50099'),
+  (50023, 'demo-org/infra-terraform#108:inline:50023', 'wiz-demo-tenant-app[bot]', 'aikido', '<a><picture><source media="(prefers-color-scheme: dark)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/critical_dark.svg"><source media="(prefers-color-scheme: light)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/critical_light.svg"><img align="top" valign="top" alt="Critical" title="Critical" src="https://assets.wiz.io/wiz-code/long_severity_tags/critical_light.svg"></picture></a>&ensp;Software Management Finding - Patch Management
+
+**Component is out of date**
+
+<!-- WizScan-demo-50023-Annotation -->
+
+<!-- WizRule-SoftwareManagement-demo-50023 -->', '2024-11-06T14:00:00.000Z', '2024-11-06T14:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/108#discussion_r50023'),
+  (50018, 'demo-org/mobile-app#112:inline:50018', 'wiz-demo-tenant-app[bot]', 'aikido', '<a><picture><source media="(prefers-color-scheme: dark)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/medium_dark.svg"><source media="(prefers-color-scheme: light)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/medium_light.svg"><img align="top" valign="top" alt="Medium" title="Medium" src="https://assets.wiz.io/wiz-code/long_severity_tags/medium_light.svg"></picture></a>&ensp;IaC Finding
+
+Matched configuration rule "**Storage bucket should block public access**"  [**DEMO-50018**].
+
+> Rule ID: demo-50018
+
+<!-- WizScan-demo-50018-Annotation -->
+
+<!-- WizRule-IaC-demo-50018 -->', '2024-11-07T19:00:00.000Z', '2024-11-07T19:00:00.000Z', false, 'https://github.example/demo-org/mobile-app/pull/112#discussion_r50018'),
+  (50019, 'demo-org/mobile-app#112:inline:50018', 'pablo-demo', 'dev', 'Reviewed, I will fix it.', '2024-11-07T20:00:00.000Z', '2024-11-07T20:00:00.000Z', false, 'https://github.example/demo-org/mobile-app/pull/112#discussion_r50019'),
+  (50043, 'demo-org/mobile-app#112:inline:50043', 'wiz-demo-tenant-app[bot]', 'aikido', '<a><picture><source media="(prefers-color-scheme: dark)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/critical_dark.svg"><source media="(prefers-color-scheme: light)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/critical_light.svg"><img align="top" valign="top" alt="Critical" title="Critical" src="https://assets.wiz.io/wiz-code/long_severity_tags/critical_light.svg"></picture></a>&ensp;Software Management Finding - Patch Management
+
+**Component is out of date**
+
+<!-- WizScan-demo-50043-Annotation -->
+
+<!-- WizRule-SoftwareManagement-demo-50043 -->', '2024-11-07T23:00:00.000Z', '2024-11-07T23:00:00.000Z', false, 'https://github.example/demo-org/mobile-app/pull/112#discussion_r50043'),
+  (50044, 'demo-org/mobile-app#112:inline:50043', 'sofia-demo', 'dev', 'Reviewed, I will fix it.', '2024-11-08T13:00:00.000Z', '2024-11-08T13:00:00.000Z', false, 'https://github.example/demo-org/mobile-app/pull/112#discussion_r50044'),
   (50014, 'demo-org/mobile-app#126:inline:50014', 'wiz-demo-tenant-app[bot]', 'aikido', '<a><picture><source media="(prefers-color-scheme: dark)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/low_dark.svg"><source media="(prefers-color-scheme: light)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/low_light.svg"><img align="top" valign="top" alt="Low" title="Low" src="https://assets.wiz.io/wiz-code/long_severity_tags/low_light.svg"></picture></a>&ensp;Software Management Finding - Software License
 
 **Code library with Restrictive license**
@@ -755,6 +1242,65 @@ Code library `demo-lib` has `GPL-2.0-only` license, categorized as `Restrictive`
 
 <!-- WizRule-SoftwareManagement-demo-50014 -->', '2024-11-11T10:00:00.000Z', '2024-11-11T10:00:00.000Z', false, 'https://github.example/demo-org/mobile-app/pull/126#discussion_r50014'),
   (50015, 'demo-org/mobile-app#126:inline:50014', 'sofia-demo', 'dev', 'We will handle it in another PR.', '2024-11-12T15:00:00.000Z', '2024-11-12T15:00:00.000Z', false, 'https://github.example/demo-org/mobile-app/pull/126#discussion_r50015'),
+  (50058, 'demo-org/mobile-app#126:inline:50058', 'wiz-demo-tenant-app[bot]', 'aikido', '<a><picture><source media="(prefers-color-scheme: dark)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/critical_dark.svg"><source media="(prefers-color-scheme: light)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/critical_light.svg"><img align="top" valign="top" alt="Critical" title="Critical" src="https://assets.wiz.io/wiz-code/long_severity_tags/critical_light.svg"></picture></a>&ensp;Software Management Finding - Patch Management
+
+**Component is out of date**
+
+<!-- WizScan-demo-50058-Annotation -->
+
+<!-- WizRule-SoftwareManagement-demo-50058 -->', '2024-11-11T13:00:00.000Z', '2024-11-11T13:00:00.000Z', false, 'https://github.example/demo-org/mobile-app/pull/126#discussion_r50058'),
+  (50059, 'demo-org/mobile-app#126:inline:50058', 'sofia-demo', 'dev', 'Reviewed, I will fix it.', '2024-11-11T20:00:00.000Z', '2024-11-11T20:00:00.000Z', false, 'https://github.example/demo-org/mobile-app/pull/126#discussion_r50059'),
+  (50097, 'demo-org/mobile-app#126:inline:50097', 'wiz-demo-tenant-app[bot]', 'aikido', '<a><picture><source media="(prefers-color-scheme: dark)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/low_dark.svg"><source media="(prefers-color-scheme: light)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/low_light.svg"><img align="top" valign="top" alt="Low" title="Low" src="https://assets.wiz.io/wiz-code/long_severity_tags/low_light.svg"></picture></a>&ensp;Software Management Finding - Software License
+
+**Code library with Restrictive license**
+
+Code library `demo-lib` has `GPL-2.0-only` license, categorized as `Restrictive`.
+
+<!-- WizScan-demo-50097-Annotation -->
+
+<!-- WizRule-SoftwareManagement-demo-50097 -->', '2024-11-11T13:00:00.000Z', '2024-11-11T13:00:00.000Z', false, 'https://github.example/demo-org/mobile-app/pull/126#discussion_r50097'),
+  (50032, 'demo-org/mobile-app#107:inline:50032', 'wiz-demo-tenant-app[bot]', 'aikido', '<a><picture><source media="(prefers-color-scheme: dark)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/high_dark.svg"><source media="(prefers-color-scheme: light)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/high_light.svg"><img align="top" valign="top" alt="High" title="High" src="https://assets.wiz.io/wiz-code/long_severity_tags/high_light.svg"></picture></a>&ensp;Software Management Finding - Software License
+
+**Code library with Restrictive license**
+
+Code library `demo-lib` has `GPL-2.0-only` license, categorized as `Restrictive`.
+
+<!-- WizScan-demo-50032-Annotation -->
+
+<!-- WizRule-SoftwareManagement-demo-50032 -->', '2024-11-15T06:00:00.000Z', '2024-11-15T06:00:00.000Z', false, 'https://github.example/demo-org/mobile-app/pull/107#discussion_r50032'),
+  (50100, 'demo-org/mobile-app#107:inline:50100', 'wiz-demo-tenant-app[bot]', 'aikido', '<a><picture><source media="(prefers-color-scheme: dark)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/medium_dark.svg"><source media="(prefers-color-scheme: light)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/medium_light.svg"><img align="top" valign="top" alt="Medium" title="Medium" src="https://assets.wiz.io/wiz-code/long_severity_tags/medium_light.svg"></picture></a>&ensp;IaC Finding
+
+Matched configuration rule "**Storage bucket should block public access**"  [**DEMO-50100**].
+
+> Rule ID: demo-50100
+
+<!-- WizScan-demo-50100-Annotation -->
+
+<!-- WizRule-IaC-demo-50100 -->', '2024-11-15T10:00:00.000Z', '2024-11-15T10:00:00.000Z', false, 'https://github.example/demo-org/mobile-app/pull/107#discussion_r50100'),
+  (50101, 'demo-org/mobile-app#107:inline:50100', 'ana-demo', 'dev', '#wiz_ignore accepted risk', '2024-11-15T23:00:00.000Z', '2024-11-15T23:00:00.000Z', false, 'https://github.example/demo-org/mobile-app/pull/107#discussion_r50101'),
+  (50107, 'demo-org/infra-terraform#105:inline:50107', 'wiz-demo-tenant-app[bot]', 'aikido', '<a><picture><source media="(prefers-color-scheme: dark)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/medium_dark.svg"><source media="(prefers-color-scheme: light)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/medium_light.svg"><img align="top" valign="top" alt="Medium" title="Medium" src="https://assets.wiz.io/wiz-code/long_severity_tags/medium_light.svg"></picture></a>&ensp;Software Management Finding - Patch Management
+
+**Component is out of date**
+
+<!-- WizScan-demo-50107-Annotation -->
+
+<!-- WizRule-SoftwareManagement-demo-50107 -->', '2024-11-18T02:00:00.000Z', '2024-11-18T02:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/105#discussion_r50107'),
+  (50108, 'demo-org/infra-terraform#105:inline:50107', 'sofia-demo', 'dev', 'Reviewed, I will fix it.', '2024-11-19T00:00:00.000Z', '2024-11-19T00:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/105#discussion_r50108'),
+  (50045, 'demo-org/infra-terraform#119:inline:50045', 'wiz-demo-tenant-app[bot]', 'aikido', '<a><picture><source media="(prefers-color-scheme: dark)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/medium_dark.svg"><source media="(prefers-color-scheme: light)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/medium_light.svg"><img align="top" valign="top" alt="Medium" title="Medium" src="https://assets.wiz.io/wiz-code/long_severity_tags/medium_light.svg"></picture></a>&ensp;Software Management Finding - Patch Management
+
+**Component is out of date**
+
+<!-- WizScan-demo-50045-Annotation -->
+
+<!-- WizRule-SoftwareManagement-demo-50045 -->', '2024-11-18T17:00:00.000Z', '2024-11-18T17:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/119#discussion_r50045'),
+  (50105, 'demo-org/infra-terraform#119:inline:50105', 'wiz-demo-tenant-app[bot]', 'aikido', '<a><picture><source media="(prefers-color-scheme: dark)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/medium_dark.svg"><source media="(prefers-color-scheme: light)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/medium_light.svg"><img align="top" valign="top" alt="Medium" title="Medium" src="https://assets.wiz.io/wiz-code/long_severity_tags/medium_light.svg"></picture></a>&ensp;Software Management Finding - Patch Management
+
+**Component is out of date**
+
+<!-- WizScan-demo-50105-Annotation -->
+
+<!-- WizRule-SoftwareManagement-demo-50105 -->', '2024-11-18T20:00:00.000Z', '2024-11-18T20:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/119#discussion_r50105'),
+  (50106, 'demo-org/infra-terraform#119:inline:50105', 'marta-demo', 'dev', 'We will handle it in another PR.', '2024-11-18T22:00:00.000Z', '2024-11-18T22:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/119#discussion_r50106'),
   (50016, 'demo-org/infra-terraform#119:inline:50016', 'wiz-demo-tenant-app[bot]', 'aikido', '<a><picture><source media="(prefers-color-scheme: dark)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/low_dark.svg"><source media="(prefers-color-scheme: light)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/low_light.svg"><img align="top" valign="top" alt="Low" title="Low" src="https://assets.wiz.io/wiz-code/long_severity_tags/low_light.svg"></picture></a>&ensp;IaC Finding
 
 Matched configuration rule "**Storage bucket should block public access**"  [**DEMO-50016**].
@@ -765,6 +1311,46 @@ Matched configuration rule "**Storage bucket should block public access**"  [**D
 
 <!-- WizRule-IaC-demo-50016 -->', '2024-11-18T21:00:00.000Z', '2024-11-18T21:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/119#discussion_r50016'),
   (50017, 'demo-org/infra-terraform#119:inline:50016', 'marta-demo', 'dev', 'Reviewed, I will fix it.', '2024-11-19T16:00:00.000Z', '2024-11-19T16:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/119#discussion_r50017'),
+  (50111, 'demo-org/infra-terraform#119:inline:50111', 'wiz-demo-tenant-app[bot]', 'aikido', '<a><picture><source media="(prefers-color-scheme: dark)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/critical_dark.svg"><source media="(prefers-color-scheme: light)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/critical_light.svg"><img align="top" valign="top" alt="Critical" title="Critical" src="https://assets.wiz.io/wiz-code/long_severity_tags/critical_light.svg"></picture></a>&ensp;Vulnerability Finding 
+
+The following vulnerability impacts **`demo-lib`** versions **\<`2.4.1`**: **`CVE-2024-50111`**.
+
+These can be remediated by updating to version **`2.4.1`** or higher.
+
+<!-- WizScan-demo-50111-Remediation -->
+
+<!-- WizRule-Vulnerability-CVE-2024-50111 -->', '2024-11-18T22:00:00.000Z', '2024-11-18T22:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/119#discussion_r50111'),
+  (50112, 'demo-org/infra-terraform#119:inline:50111', 'marta-demo', 'dev', 'Reviewed, I will fix it.', '2024-11-19T16:00:00.000Z', '2024-11-19T16:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/119#discussion_r50112'),
+  (50117, 'demo-org/infra-terraform#119:inline:50117', 'wiz-demo-tenant-app[bot]', 'aikido', '<a><picture><source media="(prefers-color-scheme: dark)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/critical_dark.svg"><source media="(prefers-color-scheme: light)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/critical_light.svg"><img align="top" valign="top" alt="Critical" title="Critical" src="https://assets.wiz.io/wiz-code/long_severity_tags/critical_light.svg"></picture></a>&ensp;IaC Finding
+
+Matched configuration rule "**Storage bucket should block public access**"  [**DEMO-50117**].
+
+> Rule ID: demo-50117
+
+<!-- WizScan-demo-50117-Annotation -->
+
+<!-- WizRule-IaC-demo-50117 -->', '2024-11-18T22:00:00.000Z', '2024-11-18T22:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/119#discussion_r50117'),
+  (50118, 'demo-org/infra-terraform#119:inline:50117', 'pablo-demo', 'dev', 'Reviewed, I will fix it.', '2024-11-19T18:00:00.000Z', '2024-11-19T18:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/119#discussion_r50118'),
+  (50079, 'demo-org/infra-terraform#103:inline:50079', 'wiz-demo-tenant-app[bot]', 'aikido', '<a><picture><source media="(prefers-color-scheme: dark)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/low_dark.svg"><source media="(prefers-color-scheme: light)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/low_light.svg"><img align="top" valign="top" alt="Low" title="Low" src="https://assets.wiz.io/wiz-code/long_severity_tags/low_light.svg"></picture></a>&ensp;Vulnerability Finding 
+
+The following vulnerability impacts **`demo-lib`** versions **\<`2.4.1`**: **`CVE-2024-50079`**.
+
+These can be remediated by updating to version **`2.4.1`** or higher.
+
+<!-- WizScan-demo-50079-Remediation -->
+
+<!-- WizRule-Vulnerability-CVE-2024-50079 -->', '2024-11-19T17:00:00.000Z', '2024-11-19T17:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/103#discussion_r50079'),
+  (50080, 'demo-org/infra-terraform#103:inline:50079', 'marta-demo', 'dev', 'Reviewed, I will fix it.', '2024-11-20T17:00:00.000Z', '2024-11-20T17:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/103#discussion_r50080'),
+  (50060, 'demo-org/infra-terraform#103:inline:50060', 'wiz-demo-tenant-app[bot]', 'aikido', '<a><picture><source media="(prefers-color-scheme: dark)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/low_dark.svg"><source media="(prefers-color-scheme: light)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/low_light.svg"><img align="top" valign="top" alt="Low" title="Low" src="https://assets.wiz.io/wiz-code/long_severity_tags/low_light.svg"></picture></a>&ensp;Vulnerability Finding 
+
+The following vulnerability impacts **`demo-lib`** versions **\<`2.4.1`**: **`CVE-2024-50060`**.
+
+These can be remediated by updating to version **`2.4.1`** or higher.
+
+<!-- WizScan-demo-50060-Remediation -->
+
+<!-- WizRule-Vulnerability-CVE-2024-50060 -->', '2024-11-19T18:00:00.000Z', '2024-11-19T18:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/103#discussion_r50060'),
+  (50061, 'demo-org/infra-terraform#103:inline:50060', 'marta-demo', 'dev', '#wiz_ignore accepted risk', '2024-11-19T23:00:00.000Z', '2024-11-19T23:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/103#discussion_r50061'),
   (50010, 'demo-org/infra-terraform#103:inline:50010', 'wiz-demo-tenant-app[bot]', 'aikido', '<a><picture><source media="(prefers-color-scheme: dark)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/high_dark.svg"><source media="(prefers-color-scheme: light)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/high_light.svg"><img align="top" valign="top" alt="High" title="High" src="https://assets.wiz.io/wiz-code/long_severity_tags/high_light.svg"></picture></a>&ensp;Software Management Finding - Software License
 
 **Code library with Restrictive license**
@@ -775,6 +1361,154 @@ Code library `demo-lib` has `GPL-2.0-only` license, categorized as `Restrictive`
 
 <!-- WizRule-SoftwareManagement-demo-50010 -->', '2024-11-19T19:00:00.000Z', '2024-11-19T19:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/103#discussion_r50010'),
   (50011, 'demo-org/infra-terraform#103:inline:50010', 'marta-demo', 'dev', 'Reviewed, I will fix it.', '2024-11-20T09:00:00.000Z', '2024-11-20T09:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/103#discussion_r50011'),
+  (50078, 'demo-org/payments-api#109:inline:50078', 'wiz-demo-tenant-app[bot]', 'aikido', '<a><picture><source media="(prefers-color-scheme: dark)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/critical_dark.svg"><source media="(prefers-color-scheme: light)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/critical_light.svg"><img align="top" valign="top" alt="Critical" title="Critical" src="https://assets.wiz.io/wiz-code/long_severity_tags/critical_light.svg"></picture></a>&ensp;Vulnerability Finding 
+
+The following vulnerability impacts **`demo-lib`** versions **\<`2.4.1`**: **`CVE-2024-50078`**.
+
+These can be remediated by updating to version **`2.4.1`** or higher.
+
+<!-- WizScan-demo-50078-Remediation -->
+
+<!-- WizRule-Vulnerability-CVE-2024-50078 -->', '2024-11-25T06:00:00.000Z', '2024-11-25T06:00:00.000Z', false, 'https://github.example/demo-org/payments-api/pull/109#discussion_r50078'),
+  (50109, 'demo-org/mobile-app#113:inline:50109', 'wiz-demo-tenant-app[bot]', 'aikido', '<a><picture><source media="(prefers-color-scheme: dark)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/high_dark.svg"><source media="(prefers-color-scheme: light)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/high_light.svg"><img align="top" valign="top" alt="High" title="High" src="https://assets.wiz.io/wiz-code/long_severity_tags/high_light.svg"></picture></a>&ensp;IaC Finding
+
+Matched configuration rule "**Storage bucket should block public access**"  [**DEMO-50109**].
+
+> Rule ID: demo-50109
+
+<!-- WizScan-demo-50109-Annotation -->
+
+<!-- WizRule-IaC-demo-50109 -->', '2024-11-27T12:00:00.000Z', '2024-11-27T12:00:00.000Z', false, 'https://github.example/demo-org/mobile-app/pull/113#discussion_r50109'),
+  (50110, 'demo-org/mobile-app#113:inline:50109', 'luis-demo', 'dev', 'Reviewed, I will fix it.', '2024-11-27T16:00:00.000Z', '2024-11-27T16:00:00.000Z', false, 'https://github.example/demo-org/mobile-app/pull/113#discussion_r50110'),
+  (50020, 'demo-org/mobile-app#113:inline:50020', 'wiz-demo-tenant-app[bot]', 'aikido', '<a><picture><source media="(prefers-color-scheme: dark)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/critical_dark.svg"><source media="(prefers-color-scheme: light)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/critical_light.svg"><img align="top" valign="top" alt="Critical" title="Critical" src="https://assets.wiz.io/wiz-code/long_severity_tags/critical_light.svg"></picture></a>&ensp;Vulnerability Finding 
+
+The following vulnerability impacts **`demo-lib`** versions **\<`2.4.1`**: **`CVE-2024-50020`**.
+
+These can be remediated by updating to version **`2.4.1`** or higher.
+
+<!-- WizScan-demo-50020-Remediation -->
+
+<!-- WizRule-Vulnerability-CVE-2024-50020 -->', '2024-11-27T15:00:00.000Z', '2024-11-27T15:00:00.000Z', false, 'https://github.example/demo-org/mobile-app/pull/113#discussion_r50020'),
+  (50102, 'demo-org/payments-api#119:inline:50102', 'wiz-demo-tenant-app[bot]', 'aikido', '<a><picture><source media="(prefers-color-scheme: dark)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/high_dark.svg"><source media="(prefers-color-scheme: light)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/high_light.svg"><img align="top" valign="top" alt="High" title="High" src="https://assets.wiz.io/wiz-code/long_severity_tags/high_light.svg"></picture></a>&ensp;Software Management Finding - Patch Management
+
+**Component is out of date**
+
+<!-- WizScan-demo-50102-Annotation -->
+
+<!-- WizRule-SoftwareManagement-demo-50102 -->', '2024-11-29T12:00:00.000Z', '2024-11-29T12:00:00.000Z', false, 'https://github.example/demo-org/payments-api/pull/119#discussion_r50102'),
+  (50046, 'demo-org/payments-api#119:inline:50046', 'wiz-demo-tenant-app[bot]', 'aikido', '<a><picture><source media="(prefers-color-scheme: dark)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/high_dark.svg"><source media="(prefers-color-scheme: light)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/high_light.svg"><img align="top" valign="top" alt="High" title="High" src="https://assets.wiz.io/wiz-code/long_severity_tags/high_light.svg"></picture></a>&ensp;IaC Finding
+
+Matched configuration rule "**Storage bucket should block public access**"  [**DEMO-50046**].
+
+> Rule ID: demo-50046
+
+<!-- WizScan-demo-50046-Annotation -->
+
+<!-- WizRule-IaC-demo-50046 -->', '2024-11-29T16:00:00.000Z', '2024-11-29T16:00:00.000Z', false, 'https://github.example/demo-org/payments-api/pull/119#discussion_r50046'),
+  (50024, 'demo-org/payments-api#105:inline:50024', 'wiz-demo-tenant-app[bot]', 'aikido', '<a><picture><source media="(prefers-color-scheme: dark)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/medium_dark.svg"><source media="(prefers-color-scheme: light)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/medium_light.svg"><img align="top" valign="top" alt="Medium" title="Medium" src="https://assets.wiz.io/wiz-code/long_severity_tags/medium_light.svg"></picture></a>&ensp;IaC Finding
+
+Matched configuration rule "**Storage bucket should block public access**"  [**DEMO-50024**].
+
+> Rule ID: demo-50024
+
+<!-- WizScan-demo-50024-Annotation -->
+
+<!-- WizRule-IaC-demo-50024 -->', '2024-11-30T13:00:00.000Z', '2024-11-30T13:00:00.000Z', false, 'https://github.example/demo-org/payments-api/pull/105#discussion_r50024'),
+  (50025, 'demo-org/payments-api#105:inline:50024', 'pablo-demo', 'dev', 'We will handle it in another PR.', '2024-12-01T01:00:00.000Z', '2024-12-01T01:00:00.000Z', false, 'https://github.example/demo-org/payments-api/pull/105#discussion_r50025'),
+  (50065, 'demo-org/mobile-app#127:inline:50065', 'wiz-demo-tenant-app[bot]', 'aikido', '<a><picture><source media="(prefers-color-scheme: dark)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/critical_dark.svg"><source media="(prefers-color-scheme: light)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/critical_light.svg"><img align="top" valign="top" alt="Critical" title="Critical" src="https://assets.wiz.io/wiz-code/long_severity_tags/critical_light.svg"></picture></a>&ensp;Software Management Finding - Software License
+
+**Code library with Restrictive license**
+
+Code library `demo-lib` has `GPL-2.0-only` license, categorized as `Restrictive`.
+
+<!-- WizScan-demo-50065-Annotation -->
+
+<!-- WizRule-SoftwareManagement-demo-50065 -->', '2024-12-01T09:00:00.000Z', '2024-12-01T09:00:00.000Z', false, 'https://github.example/demo-org/mobile-app/pull/127#discussion_r50065'),
+  (50066, 'demo-org/mobile-app#127:inline:50065', 'ana-demo', 'dev', '#wiz_ignore accepted risk', '2024-12-01T12:00:00.000Z', '2024-12-01T12:00:00.000Z', false, 'https://github.example/demo-org/mobile-app/pull/127#discussion_r50066'),
+  (50030, 'demo-org/payments-api#118:inline:50030', 'wiz-demo-tenant-app[bot]', 'aikido', '<a><picture><source media="(prefers-color-scheme: dark)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/critical_dark.svg"><source media="(prefers-color-scheme: light)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/critical_light.svg"><img align="top" valign="top" alt="Critical" title="Critical" src="https://assets.wiz.io/wiz-code/long_severity_tags/critical_light.svg"></picture></a>&ensp;Software Management Finding - Patch Management
+
+**Component is out of date**
+
+<!-- WizScan-demo-50030-Annotation -->
+
+<!-- WizRule-SoftwareManagement-demo-50030 -->', '2024-12-01T14:00:00.000Z', '2024-12-01T14:00:00.000Z', false, 'https://github.example/demo-org/payments-api/pull/118#discussion_r50030'),
+  (50031, 'demo-org/payments-api#118:inline:50030', 'pablo-demo', 'dev', '#wiz_ignore accepted risk', '2024-12-01T18:00:00.000Z', '2024-12-01T18:00:00.000Z', false, 'https://github.example/demo-org/payments-api/pull/118#discussion_r50031'),
+  (50051, 'demo-org/payments-api#118:inline:50051', 'wiz-demo-tenant-app[bot]', 'aikido', '<a><picture><source media="(prefers-color-scheme: dark)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/low_dark.svg"><source media="(prefers-color-scheme: light)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/low_light.svg"><img align="top" valign="top" alt="Low" title="Low" src="https://assets.wiz.io/wiz-code/long_severity_tags/low_light.svg"></picture></a>&ensp;Vulnerability Finding 
+
+The following vulnerability impacts **`demo-lib`** versions **\<`2.4.1`**: **`CVE-2024-50051`**.
+
+These can be remediated by updating to version **`2.4.1`** or higher.
+
+<!-- WizScan-demo-50051-Remediation -->
+
+<!-- WizRule-Vulnerability-CVE-2024-50051 -->', '2024-12-01T15:00:00.000Z', '2024-12-01T15:00:00.000Z', false, 'https://github.example/demo-org/payments-api/pull/118#discussion_r50051'),
+  (50052, 'demo-org/payments-api#118:inline:50051', 'pablo-demo', 'dev', 'Reviewed, I will fix it.', '2024-12-02T18:00:00.000Z', '2024-12-02T18:00:00.000Z', false, 'https://github.example/demo-org/payments-api/pull/118#discussion_r50052'),
+  (50082, 'demo-org/payments-api#118:inline:50082', 'wiz-demo-tenant-app[bot]', 'aikido', '<a><picture><source media="(prefers-color-scheme: dark)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/critical_dark.svg"><source media="(prefers-color-scheme: light)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/critical_light.svg"><img align="top" valign="top" alt="Critical" title="Critical" src="https://assets.wiz.io/wiz-code/long_severity_tags/critical_light.svg"></picture></a>&ensp;Vulnerability Finding 
+
+The following vulnerability impacts **`demo-lib`** versions **\<`2.4.1`**: **`CVE-2024-50082`**.
+
+These can be remediated by updating to version **`2.4.1`** or higher.
+
+<!-- WizScan-demo-50082-Remediation -->
+
+<!-- WizRule-Vulnerability-CVE-2024-50082 -->', '2024-12-01T15:00:00.000Z', '2024-12-01T15:00:00.000Z', false, 'https://github.example/demo-org/payments-api/pull/118#discussion_r50082'),
+  (50083, 'demo-org/payments-api#118:inline:50082', 'ana-demo', 'dev', '#wiz_ignore accepted risk', '2024-12-02T04:00:00.000Z', '2024-12-02T04:00:00.000Z', false, 'https://github.example/demo-org/payments-api/pull/118#discussion_r50083'),
+  (50036, 'demo-org/payments-api#118:inline:50036', 'wiz-demo-tenant-app[bot]', 'aikido', '<a><picture><source media="(prefers-color-scheme: dark)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/low_dark.svg"><source media="(prefers-color-scheme: light)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/low_light.svg"><img align="top" valign="top" alt="Low" title="Low" src="https://assets.wiz.io/wiz-code/long_severity_tags/low_light.svg"></picture></a>&ensp;IaC Finding
+
+Matched configuration rule "**Storage bucket should block public access**"  [**DEMO-50036**].
+
+> Rule ID: demo-50036
+
+<!-- WizScan-demo-50036-Annotation -->
+
+<!-- WizRule-IaC-demo-50036 -->', '2024-12-01T17:00:00.000Z', '2024-12-01T17:00:00.000Z', false, 'https://github.example/demo-org/payments-api/pull/118#discussion_r50036'),
+  (50026, 'demo-org/payments-api#118:inline:50026', 'wiz-demo-tenant-app[bot]', 'aikido', '<a><picture><source media="(prefers-color-scheme: dark)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/medium_dark.svg"><source media="(prefers-color-scheme: light)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/medium_light.svg"><img align="top" valign="top" alt="Medium" title="Medium" src="https://assets.wiz.io/wiz-code/long_severity_tags/medium_light.svg"></picture></a>&ensp;Vulnerability Finding 
+
+The following vulnerability impacts **`demo-lib`** versions **\<`2.4.1`**: **`CVE-2024-50026`**.
+
+These can be remediated by updating to version **`2.4.1`** or higher.
+
+<!-- WizScan-demo-50026-Remediation -->
+
+<!-- WizRule-Vulnerability-CVE-2024-50026 -->', '2024-12-01T19:00:00.000Z', '2024-12-01T19:00:00.000Z', false, 'https://github.example/demo-org/payments-api/pull/118#discussion_r50026'),
+  (50027, 'demo-org/payments-api#118:inline:50026', 'pablo-demo', 'dev', '#wiz_ignore accepted risk', '2024-12-02T21:00:00.000Z', '2024-12-02T21:00:00.000Z', false, 'https://github.example/demo-org/payments-api/pull/118#discussion_r50027'),
+  (50072, 'demo-org/payments-api#123:inline:50072', 'wiz-demo-tenant-app[bot]', 'aikido', '<a><picture><source media="(prefers-color-scheme: dark)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/low_dark.svg"><source media="(prefers-color-scheme: light)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/low_light.svg"><img align="top" valign="top" alt="Low" title="Low" src="https://assets.wiz.io/wiz-code/long_severity_tags/low_light.svg"></picture></a>&ensp;IaC Finding
+
+Matched configuration rule "**Storage bucket should block public access**"  [**DEMO-50072**].
+
+> Rule ID: demo-50072
+
+<!-- WizScan-demo-50072-Annotation -->
+
+<!-- WizRule-IaC-demo-50072 -->', '2024-12-03T21:00:00.000Z', '2024-12-03T21:00:00.000Z', false, 'https://github.example/demo-org/payments-api/pull/123#discussion_r50072'),
+  (50073, 'demo-org/payments-api#123:inline:50072', 'pablo-demo', 'dev', 'Reviewed, I will fix it.', '2024-12-04T10:00:00.000Z', '2024-12-04T10:00:00.000Z', false, 'https://github.example/demo-org/payments-api/pull/123#discussion_r50073'),
+  (50054, 'demo-org/payments-api#127:inline:50054', 'wiz-demo-tenant-app[bot]', 'aikido', '<a><picture><source media="(prefers-color-scheme: dark)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/medium_dark.svg"><source media="(prefers-color-scheme: light)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/medium_light.svg"><img align="top" valign="top" alt="Medium" title="Medium" src="https://assets.wiz.io/wiz-code/long_severity_tags/medium_light.svg"></picture></a>&ensp;Software Management Finding - Patch Management
+
+**Component is out of date**
+
+<!-- WizScan-demo-50054-Annotation -->
+
+<!-- WizRule-SoftwareManagement-demo-50054 -->', '2024-12-06T01:00:00.000Z', '2024-12-06T01:00:00.000Z', false, 'https://github.example/demo-org/payments-api/pull/127#discussion_r50054'),
+  (50055, 'demo-org/payments-api#127:inline:50054', 'marta-demo', 'dev', 'Reviewed, I will fix it.', '2024-12-06T03:00:00.000Z', '2024-12-06T03:00:00.000Z', false, 'https://github.example/demo-org/payments-api/pull/127#discussion_r50055'),
+  (50028, 'demo-org/payments-api#113:inline:50028', 'wiz-demo-tenant-app[bot]', 'aikido', '<a><picture><source media="(prefers-color-scheme: dark)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/medium_dark.svg"><source media="(prefers-color-scheme: light)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/medium_light.svg"><img align="top" valign="top" alt="Medium" title="Medium" src="https://assets.wiz.io/wiz-code/long_severity_tags/medium_light.svg"></picture></a>&ensp;Software Management Finding - Software License
+
+**Code library with Restrictive license**
+
+Code library `demo-lib` has `GPL-2.0-only` license, categorized as `Restrictive`.
+
+<!-- WizScan-demo-50028-Annotation -->
+
+<!-- WizRule-SoftwareManagement-demo-50028 -->', '2024-12-06T21:00:00.000Z', '2024-12-06T21:00:00.000Z', false, 'https://github.example/demo-org/payments-api/pull/113#discussion_r50028'),
+  (50029, 'demo-org/payments-api#113:inline:50028', 'pablo-demo', 'dev', '#wiz_ignore accepted risk', '2024-12-07T01:00:00.000Z', '2024-12-07T01:00:00.000Z', false, 'https://github.example/demo-org/payments-api/pull/113#discussion_r50029'),
+  (50053, 'demo-org/web-portal#109:inline:50053', 'wiz-demo-tenant-app[bot]', 'aikido', '<a><picture><source media="(prefers-color-scheme: dark)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/high_dark.svg"><source media="(prefers-color-scheme: light)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/high_light.svg"><img align="top" valign="top" alt="High" title="High" src="https://assets.wiz.io/wiz-code/long_severity_tags/high_light.svg"></picture></a>&ensp;Vulnerability Finding 
+
+The following vulnerability impacts **`demo-lib`** versions **\<`2.4.1`**: **`CVE-2024-50053`**.
+
+These can be remediated by updating to version **`2.4.1`** or higher.
+
+<!-- WizScan-demo-50053-Remediation -->
+
+<!-- WizRule-Vulnerability-CVE-2024-50053 -->', '2024-12-10T11:00:00.000Z', '2024-12-10T11:00:00.000Z', false, 'https://github.example/demo-org/web-portal/pull/109#discussion_r50053'),
   (50002, 'demo-org/web-portal#109:inline:50002', 'wiz-demo-tenant-app[bot]', 'aikido', '<a><picture><source media="(prefers-color-scheme: dark)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/low_dark.svg"><source media="(prefers-color-scheme: light)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/low_light.svg"><img align="top" valign="top" alt="Low" title="Low" src="https://assets.wiz.io/wiz-code/long_severity_tags/low_light.svg"></picture></a>&ensp;Software Management Finding - Patch Management
 
 **Component is out of date**
@@ -783,6 +1517,81 @@ Code library `demo-lib` has `GPL-2.0-only` license, categorized as `Restrictive`
 
 <!-- WizRule-SoftwareManagement-demo-50002 -->', '2024-12-10T16:00:00.000Z', '2024-12-10T16:00:00.000Z', false, 'https://github.example/demo-org/web-portal/pull/109#discussion_r50002'),
   (50003, 'demo-org/web-portal#109:inline:50002', 'marta-demo', 'dev', 'Reviewed, I will fix it.', '2024-12-11T21:00:00.000Z', '2024-12-11T21:00:00.000Z', false, 'https://github.example/demo-org/web-portal/pull/109#discussion_r50003'),
+  (50075, 'demo-org/payments-api#115:inline:50075', 'wiz-demo-tenant-app[bot]', 'aikido', '<a><picture><source media="(prefers-color-scheme: dark)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/low_dark.svg"><source media="(prefers-color-scheme: light)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/low_light.svg"><img align="top" valign="top" alt="Low" title="Low" src="https://assets.wiz.io/wiz-code/long_severity_tags/low_light.svg"></picture></a>&ensp;Vulnerability Finding 
+
+The following vulnerability impacts **`demo-lib`** versions **\<`2.4.1`**: **`CVE-2024-50075`**.
+
+These can be remediated by updating to version **`2.4.1`** or higher.
+
+<!-- WizScan-demo-50075-Remediation -->
+
+<!-- WizRule-Vulnerability-CVE-2024-50075 -->', '2024-12-11T07:00:00.000Z', '2024-12-11T07:00:00.000Z', false, 'https://github.example/demo-org/payments-api/pull/115#discussion_r50075'),
+  (50076, 'demo-org/payments-api#115:inline:50075', 'ana-demo', 'dev', '#wiz_ignore accepted risk', '2024-12-12T13:00:00.000Z', '2024-12-12T13:00:00.000Z', false, 'https://github.example/demo-org/payments-api/pull/115#discussion_r50076'),
+  (50064, 'demo-org/payments-api#115:inline:50064', 'wiz-demo-tenant-app[bot]', 'aikido', '<a><picture><source media="(prefers-color-scheme: dark)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/high_dark.svg"><source media="(prefers-color-scheme: light)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/high_light.svg"><img align="top" valign="top" alt="High" title="High" src="https://assets.wiz.io/wiz-code/long_severity_tags/high_light.svg"></picture></a>&ensp;Software Management Finding - Software License
+
+**Code library with Restrictive license**
+
+Code library `demo-lib` has `GPL-2.0-only` license, categorized as `Restrictive`.
+
+<!-- WizScan-demo-50064-Annotation -->
+
+<!-- WizRule-SoftwareManagement-demo-50064 -->', '2024-12-11T08:00:00.000Z', '2024-12-11T08:00:00.000Z', false, 'https://github.example/demo-org/payments-api/pull/115#discussion_r50064'),
+  (50081, 'demo-org/payments-api#115:inline:50081', 'wiz-demo-tenant-app[bot]', 'aikido', '<a><picture><source media="(prefers-color-scheme: dark)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/low_dark.svg"><source media="(prefers-color-scheme: light)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/low_light.svg"><img align="top" valign="top" alt="Low" title="Low" src="https://assets.wiz.io/wiz-code/long_severity_tags/low_light.svg"></picture></a>&ensp;IaC Finding
+
+Matched configuration rule "**Storage bucket should block public access**"  [**DEMO-50081**].
+
+> Rule ID: demo-50081
+
+<!-- WizScan-demo-50081-Annotation -->
+
+<!-- WizRule-IaC-demo-50081 -->', '2024-12-11T11:00:00.000Z', '2024-12-11T11:00:00.000Z', false, 'https://github.example/demo-org/payments-api/pull/115#discussion_r50081'),
+  (50049, 'demo-org/web-portal#120:inline:50049', 'wiz-demo-tenant-app[bot]', 'aikido', '<a><picture><source media="(prefers-color-scheme: dark)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/low_dark.svg"><source media="(prefers-color-scheme: light)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/low_light.svg"><img align="top" valign="top" alt="Low" title="Low" src="https://assets.wiz.io/wiz-code/long_severity_tags/low_light.svg"></picture></a>&ensp;Software Management Finding - Software License
+
+**Code library with Restrictive license**
+
+Code library `demo-lib` has `GPL-2.0-only` license, categorized as `Restrictive`.
+
+<!-- WizScan-demo-50049-Annotation -->
+
+<!-- WizRule-SoftwareManagement-demo-50049 -->', '2024-12-14T07:00:00.000Z', '2024-12-14T07:00:00.000Z', false, 'https://github.example/demo-org/web-portal/pull/120#discussion_r50049'),
+  (50050, 'demo-org/web-portal#120:inline:50049', 'luis-demo', 'dev', 'Reviewed, I will fix it.', '2024-12-15T11:00:00.000Z', '2024-12-15T11:00:00.000Z', false, 'https://github.example/demo-org/web-portal/pull/120#discussion_r50050'),
+  (50039, 'demo-org/web-portal#131:inline:50039', 'wiz-demo-tenant-app[bot]', 'aikido', '<a><picture><source media="(prefers-color-scheme: dark)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/low_dark.svg"><source media="(prefers-color-scheme: light)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/low_light.svg"><img align="top" valign="top" alt="Low" title="Low" src="https://assets.wiz.io/wiz-code/long_severity_tags/low_light.svg"></picture></a>&ensp;Vulnerability Finding 
+
+The following vulnerability impacts **`demo-lib`** versions **\<`2.4.1`**: **`CVE-2024-50039`**.
+
+These can be remediated by updating to version **`2.4.1`** or higher.
+
+<!-- WizScan-demo-50039-Remediation -->
+
+<!-- WizRule-Vulnerability-CVE-2024-50039 -->', '2024-12-14T11:00:00.000Z', '2024-12-14T11:00:00.000Z', false, 'https://github.example/demo-org/web-portal/pull/131#discussion_r50039'),
+  (50092, 'demo-org/web-portal#131:inline:50092', 'wiz-demo-tenant-app[bot]', 'aikido', '<a><picture><source media="(prefers-color-scheme: dark)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/high_dark.svg"><source media="(prefers-color-scheme: light)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/high_light.svg"><img align="top" valign="top" alt="High" title="High" src="https://assets.wiz.io/wiz-code/long_severity_tags/high_light.svg"></picture></a>&ensp;Vulnerability Finding 
+
+The following vulnerability impacts **`demo-lib`** versions **\<`2.4.1`**: **`CVE-2024-50092`**.
+
+These can be remediated by updating to version **`2.4.1`** or higher.
+
+<!-- WizScan-demo-50092-Remediation -->
+
+<!-- WizRule-Vulnerability-CVE-2024-50092 -->', '2024-12-14T15:00:00.000Z', '2024-12-14T15:00:00.000Z', false, 'https://github.example/demo-org/web-portal/pull/131#discussion_r50092'),
+  (50093, 'demo-org/web-portal#131:inline:50092', 'luis-demo', 'dev', 'Reviewed, I will fix it.', '2024-12-15T03:00:00.000Z', '2024-12-15T03:00:00.000Z', false, 'https://github.example/demo-org/web-portal/pull/131#discussion_r50093'),
+  (50021, 'demo-org/mobile-app#105:inline:50021', 'wiz-demo-tenant-app[bot]', 'aikido', '<a><picture><source media="(prefers-color-scheme: dark)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/medium_dark.svg"><source media="(prefers-color-scheme: light)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/medium_light.svg"><img align="top" valign="top" alt="Medium" title="Medium" src="https://assets.wiz.io/wiz-code/long_severity_tags/medium_light.svg"></picture></a>&ensp;Software Management Finding - Software License
+
+**Code library with Restrictive license**
+
+Code library `demo-lib` has `GPL-2.0-only` license, categorized as `Restrictive`.
+
+<!-- WizScan-demo-50021-Annotation -->
+
+<!-- WizRule-SoftwareManagement-demo-50021 -->', '2024-12-15T20:00:00.000Z', '2024-12-15T20:00:00.000Z', false, 'https://github.example/demo-org/mobile-app/pull/105#discussion_r50021'),
+  (50022, 'demo-org/mobile-app#105:inline:50021', 'pablo-demo', 'dev', 'We will handle it in another PR.', '2024-12-16T22:00:00.000Z', '2024-12-16T22:00:00.000Z', false, 'https://github.example/demo-org/mobile-app/pull/105#discussion_r50022'),
+  (50062, 'demo-org/payments-api#102:inline:50062', 'wiz-demo-tenant-app[bot]', 'aikido', '<a><picture><source media="(prefers-color-scheme: dark)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/medium_dark.svg"><source media="(prefers-color-scheme: light)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/medium_light.svg"><img align="top" valign="top" alt="Medium" title="Medium" src="https://assets.wiz.io/wiz-code/long_severity_tags/medium_light.svg"></picture></a>&ensp;Software Management Finding - Patch Management
+
+**Component is out of date**
+
+<!-- WizScan-demo-50062-Annotation -->
+
+<!-- WizRule-SoftwareManagement-demo-50062 -->', '2024-12-22T05:00:00.000Z', '2024-12-22T05:00:00.000Z', false, 'https://github.example/demo-org/payments-api/pull/102#discussion_r50062'),
+  (50063, 'demo-org/payments-api#102:inline:50062', 'sofia-demo', 'dev', 'Reviewed, I will fix it.', '2024-12-23T01:00:00.000Z', '2024-12-23T01:00:00.000Z', false, 'https://github.example/demo-org/payments-api/pull/102#discussion_r50063'),
   (50008, 'demo-org/payments-api#102:inline:50008', 'wiz-demo-tenant-app[bot]', 'aikido', '<a><picture><source media="(prefers-color-scheme: dark)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/medium_dark.svg"><source media="(prefers-color-scheme: light)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/medium_light.svg"><img align="top" valign="top" alt="Medium" title="Medium" src="https://assets.wiz.io/wiz-code/long_severity_tags/medium_light.svg"></picture></a>&ensp;Software Management Finding - Software License
 
 **Code library with Restrictive license**
@@ -793,71 +1602,46 @@ Code library `demo-lib` has `GPL-2.0-only` license, categorized as `Restrictive`
 
 <!-- WizRule-SoftwareManagement-demo-50008 -->', '2024-12-22T07:00:00.000Z', '2024-12-22T07:00:00.000Z', false, 'https://github.example/demo-org/payments-api/pull/102#discussion_r50008'),
   (50009, 'demo-org/payments-api#102:inline:50008', 'sofia-demo', 'dev', '#wiz_ignore accepted risk', '2024-12-23T03:00:00.000Z', '2024-12-23T03:00:00.000Z', false, 'https://github.example/demo-org/payments-api/pull/102#discussion_r50009'),
-  (50018, 'demo-org/mobile-app#112:conversation:snyk', 'snyk-io[bot]', 'aikido', '### :no_entry: **Snyk checks have failed. 8 issues have been found so far.**
+  (50067, 'demo-org/mobile-app#123:inline:50067', 'wiz-demo-tenant-app[bot]', 'aikido', '<a><picture><source media="(prefers-color-scheme: dark)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/low_dark.svg"><source media="(prefers-color-scheme: light)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/low_light.svg"><img align="top" valign="top" alt="Low" title="Low" src="https://assets.wiz.io/wiz-code/long_severity_tags/low_light.svg"></picture></a>&ensp;Vulnerability Finding 
 
-| Status | Scan Engine | Critical | High | Medium | Low | Total (8) |
+The following vulnerability impacts **`demo-lib`** versions **\<`2.4.1`**: **`CVE-2024-50067`**.
+
+These can be remediated by updating to version **`2.4.1`** or higher.
+
+<!-- WizScan-demo-50067-Remediation -->
+
+<!-- WizRule-Vulnerability-CVE-2024-50067 -->', '2024-12-22T15:00:00.000Z', '2024-12-22T15:00:00.000Z', false, 'https://github.example/demo-org/mobile-app/pull/123#discussion_r50067'),
+  (50068, 'demo-org/mobile-app#123:inline:50067', 'sofia-demo', 'dev', '#wiz_ignore accepted risk', '2024-12-23T10:00:00.000Z', '2024-12-23T10:00:00.000Z', false, 'https://github.example/demo-org/mobile-app/pull/123#discussion_r50068'),
+  (50040, 'demo-org/infra-terraform#122:inline:50040', 'wiz-demo-tenant-app[bot]', 'aikido', '<a><picture><source media="(prefers-color-scheme: dark)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/medium_dark.svg"><source media="(prefers-color-scheme: light)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/medium_light.svg"><img align="top" valign="top" alt="Medium" title="Medium" src="https://assets.wiz.io/wiz-code/long_severity_tags/medium_light.svg"></picture></a>&ensp;Software Management Finding - Software License
+
+**Code library with Restrictive license**
+
+Code library `demo-lib` has `GPL-2.0-only` license, categorized as `Restrictive`.
+
+<!-- WizScan-demo-50040-Annotation -->
+
+<!-- WizRule-SoftwareManagement-demo-50040 -->', '2025-01-02T04:00:00.000Z', '2025-01-02T04:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/122#discussion_r50040'),
+  (50041, 'demo-org/infra-terraform#122:inline:50040', 'luis-demo', 'dev', 'We will handle it in another PR.', '2025-01-02T05:00:00.000Z', '2025-01-02T05:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/122#discussion_r50041'),
+  (50088, 'demo-org/infra-terraform#122:inline:50088', 'wiz-demo-tenant-app[bot]', 'aikido', '<a><picture><source media="(prefers-color-scheme: dark)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/low_dark.svg"><source media="(prefers-color-scheme: light)" srcset="https://assets.wiz.io/wiz-code/long_severity_tags/low_light.svg"><img align="top" valign="top" alt="Low" title="Low" src="https://assets.wiz.io/wiz-code/long_severity_tags/low_light.svg"></picture></a>&ensp;Software Management Finding - Software License
+
+**Code library with Restrictive license**
+
+Code library `demo-lib` has `GPL-2.0-only` license, categorized as `Restrictive`.
+
+<!-- WizScan-demo-50088-Annotation -->
+
+<!-- WizRule-SoftwareManagement-demo-50088 -->', '2025-01-02T09:00:00.000Z', '2025-01-02T09:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/122#discussion_r50088'),
+  (50089, 'demo-org/infra-terraform#122:inline:50088', 'luis-demo', 'dev', '#wiz_ignore accepted risk', '2025-01-02T10:00:00.000Z', '2025-01-02T10:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/122#discussion_r50089'),
+  (50121, 'demo-org/mobile-app#127:conversation:snyk', 'snyk-io[bot]', 'aikido', '### :no_entry: **Snyk checks have failed. 3 issues have been found so far.**
+
+| Status | Scan Engine | Critical | High | Medium | Low | Total (3) |
 |---|---|---|---|---|---|---|
-| :white_check_mark: | Open Source Security| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
-| :white_check_mark: | Licenses| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
-| :no_entry: | Code Security| 8 | 0 | 0 | 0 | [ 8 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
-| :white_check_mark: | Secrets| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |', '2024-11-07T21:00:00.000Z', '2024-11-07T21:00:00.000Z', false, 'https://github.example/demo-org/mobile-app/pull/112#issuecomment-50018'),
-  (50026, 'demo-org/web-portal#102:conversation:sonarqube', 'sonarqubecloud[bot]', 'aikido', '## [![Quality Gate Failed]()](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1) **Quality Gate failed**  
-Failed conditions  
-[2 New Minor Issues](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1) (required ≤ 0)  
-  
-[See analysis details on SonarQube Cloud](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1)
-
-', '2024-11-19T09:00:00.000Z', '2024-11-19T09:00:00.000Z', false, 'https://github.example/demo-org/web-portal/pull/102#issuecomment-50026'),
-  (50019, 'demo-org/web-portal#102:conversation:snyk', 'snyk-io[bot]', 'aikido', '### :no_entry: **Snyk checks have failed. 5 issues have been found so far.**
-
-| Status | Scan Engine | Critical | High | Medium | Low | Total (5) |
-|---|---|---|---|---|---|---|
-| :white_check_mark: | Open Source Security| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
-| :white_check_mark: | Licenses| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
-| :white_check_mark: | Code Security| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
-| :no_entry: | Secrets| 0 | 5 | 0 | 0 | [ 5 issues](https://app.snyk.io/org/demo/pr-checks/demo) |', '2024-11-19T11:00:00.000Z', '2024-11-19T11:00:00.000Z', false, 'https://github.example/demo-org/web-portal/pull/102#issuecomment-50019'),
-  (50020, 'demo-org/web-portal#102:conversation:snyk', 'pablo-demo', 'dev', 'Looking into it.', '2024-11-19T21:00:00.000Z', '2024-11-19T21:00:00.000Z', false, 'https://github.example/demo-org/web-portal/pull/102#issuecomment-50020'),
-  (50021, 'demo-org/web-portal#104:conversation:snyk', 'snyk-io[bot]', 'aikido', '### :white_check_mark: **Snyk checks have passed. No issues have been found so far.**
-
-| Status | Scan Engine | Critical | High | Medium | Low | Total (0) |
-|---|---|---|---|---|---|---|
-| :white_check_mark: | Open Source Security| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
-| :white_check_mark: | Licenses| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
-| :white_check_mark: | Code Security| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
-| :white_check_mark: | Secrets| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |', '2024-11-29T00:00:00.000Z', '2024-11-29T00:00:00.000Z', false, 'https://github.example/demo-org/web-portal/pull/104#issuecomment-50021'),
-  (50022, 'demo-org/web-portal#123:conversation:snyk', 'snyk-io[bot]', 'aikido', '### :no_entry: **Snyk checks have failed. 1 issues have been found so far.**
-
-| Status | Scan Engine | Critical | High | Medium | Low | Total (1) |
-|---|---|---|---|---|---|---|
-| :white_check_mark: | Open Source Security| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :no_entry: | Open Source Security| 0 | 3 | 0 | 0 | [ 3 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
 | :white_check_mark: | Licenses| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
 | :white_check_mark: | Code Security| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
-| :no_entry: | Secrets| 0 | 0 | 0 | 1 | [ 1 issues](https://app.snyk.io/org/demo/pr-checks/demo) |', '2024-10-30T10:00:00.000Z', '2024-10-30T10:00:00.000Z', false, 'https://github.example/demo-org/web-portal/pull/123#issuecomment-50022'),
-  (50023, 'demo-org/mobile-app#116:conversation:snyk', 'snyk-io[bot]', 'aikido', '### :no_entry: **Snyk checks have failed. 8 issues have been found so far.**
-
-| Status | Scan Engine | Critical | High | Medium | Low | Total (8) |
-|---|---|---|---|---|---|---|
-| :white_check_mark: | Open Source Security| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
-| :white_check_mark: | Licenses| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
-| :no_entry: | Code Security| 0 | 8 | 0 | 0 | [ 8 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
-| :white_check_mark: | Secrets| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |', '2024-11-04T03:00:00.000Z', '2024-11-04T03:00:00.000Z', false, 'https://github.example/demo-org/mobile-app/pull/116#issuecomment-50023'),
-  (50024, 'demo-org/payments-api#127:conversation:snyk', 'snyk-io[bot]', 'aikido', '### :white_check_mark: **Snyk checks have passed. No issues have been found so far.**
-
-| Status | Scan Engine | Critical | High | Medium | Low | Total (0) |
-|---|---|---|---|---|---|---|
-| :white_check_mark: | Open Source Security| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
-| :white_check_mark: | Licenses| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
-| :white_check_mark: | Code Security| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
-| :white_check_mark: | Secrets| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |', '2024-12-06T05:00:00.000Z', '2024-12-06T05:00:00.000Z', false, 'https://github.example/demo-org/payments-api/pull/127#issuecomment-50024'),
-  (50025, 'demo-org/infra-terraform#122:conversation:sonarqube', 'sonarqubecloud[bot]', 'aikido', '## [![Quality Gate Failed]()](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1) **Quality Gate failed**  
-Failed conditions  
-[3 New Major Issues](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1) (required ≤ 0)  
-  
-[See analysis details on SonarQube Cloud](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1)
-
-', '2025-01-02T04:00:00.000Z', '2025-01-02T04:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/122#issuecomment-50025'),
-  (50032, 'demo-org/infra-terraform#122:conversation:dependabot', 'dependabot[bot]', 'aikido', 'Superseded by #34.', '2025-01-02T08:00:00.000Z', '2025-01-02T08:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/122#issuecomment-50032'),
-  (50027, 'demo-org/infra-terraform#102:conversation:sonarqube', 'sonarqubecloud[bot]', 'aikido', '## [![Quality Gate Passed]()](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1) **Quality Gate passed**  
+| :white_check_mark: | Secrets| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |', '2024-12-01T10:00:00.000Z', '2024-12-01T10:00:00.000Z', false, 'https://github.example/demo-org/mobile-app/pull/127#issuecomment-50121'),
+  (50283, 'demo-org/mobile-app#127:conversation:dependabot', 'dependabot[bot]', 'aikido', 'Superseded by #30.', '2024-12-01T11:00:00.000Z', '2024-12-01T11:00:00.000Z', false, 'https://github.example/demo-org/mobile-app/pull/127#issuecomment-50283'),
+  (50238, 'demo-org/mobile-app#127:conversation:sonarqube', 'sonarqubecloud[bot]', 'aikido', '## [![Quality Gate Passed]()](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1) **Quality Gate passed**  
 Issues  
 [0 New issues](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1)  
 [0 Accepted issues](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1)
@@ -869,30 +1653,1171 @@ Measures
   
 [See analysis details on SonarQube Cloud](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1)
 
-', '2024-12-24T04:00:00.000Z', '2024-12-24T04:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/102#issuecomment-50027'),
-  (50028, 'demo-org/payments-api#105:conversation:sonarqube', 'sonarqubecloud[bot]', 'aikido', '## [![Quality Gate Failed]()](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1) **Quality Gate failed**  
+', '2024-12-01T12:00:00.000Z', '2024-12-01T12:00:00.000Z', false, 'https://github.example/demo-org/mobile-app/pull/127#issuecomment-50238'),
+  (50239, 'demo-org/mobile-app#127:conversation:sonarqube', 'marta-demo', 'dev', 'Looking into it.', '2024-12-02T05:00:00.000Z', '2024-12-02T05:00:00.000Z', false, 'https://github.example/demo-org/mobile-app/pull/127#issuecomment-50239'),
+  (50218, 'demo-org/payments-api#105:conversation:sonarqube', 'sonarqubecloud[bot]', 'aikido', '## [![Quality Gate Failed]()](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1) **Quality Gate failed**  
+Failed conditions  
+[1 New Critical Issues](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1) (required ≤ 0)  
+[2 New Minor Issues](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1) (required ≤ 0)  
+  
+[See analysis details on SonarQube Cloud](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1)
+
+', '2024-11-30T12:00:00.000Z', '2024-11-30T12:00:00.000Z', false, 'https://github.example/demo-org/payments-api/pull/105#issuecomment-50218'),
+  (50122, 'demo-org/payments-api#105:conversation:snyk', 'snyk-io[bot]', 'aikido', '### :no_entry: **Snyk checks have failed. 6 issues have been found so far.**
+
+| Status | Scan Engine | Critical | High | Medium | Low | Total (6) |
+|---|---|---|---|---|---|---|
+| :white_check_mark: | Open Source Security| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :white_check_mark: | Licenses| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :no_entry: | Code Security| 0 | 0 | 0 | 6 | [ 6 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :white_check_mark: | Secrets| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |', '2024-11-30T15:00:00.000Z', '2024-11-30T15:00:00.000Z', false, 'https://github.example/demo-org/payments-api/pull/105#issuecomment-50122'),
+  (50271, 'demo-org/payments-api#105:conversation:dependabot', 'dependabot[bot]', 'aikido', 'Superseded by #70.', '2024-11-30T16:00:00.000Z', '2024-11-30T16:00:00.000Z', false, 'https://github.example/demo-org/payments-api/pull/105#issuecomment-50271'),
+  (50123, 'demo-org/payments-api#105:conversation:dependabot', 'sofia-demo', 'dev', 'Known issue, tracked separately.', '2024-12-01T03:00:00.000Z', '2024-12-01T03:00:00.000Z', false, 'https://github.example/demo-org/payments-api/pull/105#issuecomment-50123'),
+  (50219, 'demo-org/payments-api#105:conversation:dependabot', 'luis-demo', 'dev', 'Looking into it.', '2024-12-01T18:00:00.000Z', '2024-12-01T18:00:00.000Z', false, 'https://github.example/demo-org/payments-api/pull/105#issuecomment-50219'),
+  (50231, 'demo-org/web-portal#123:conversation:sonarqube', 'sonarqubecloud[bot]', 'aikido', '## [![Quality Gate Failed]()](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1) **Quality Gate failed**  
 Failed conditions  
 [1 Security Hotspot](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1) (required ≤ 0)  
 [1 New Critical Issues](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1) (required ≤ 0)  
   
 [See analysis details on SonarQube Cloud](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1)
 
-', '2024-11-30T12:00:00.000Z', '2024-11-30T12:00:00.000Z', false, 'https://github.example/demo-org/payments-api/pull/105#issuecomment-50028'),
-  (50029, 'demo-org/infra-terraform#108:conversation:sonarqube', 'sonarqubecloud[bot]', 'aikido', '## [![Quality Gate Failed]()](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1) **Quality Gate failed**  
+', '2024-10-30T05:00:00.000Z', '2024-10-30T05:00:00.000Z', false, 'https://github.example/demo-org/web-portal/pull/123#issuecomment-50231'),
+  (50285, 'demo-org/web-portal#123:conversation:dependabot', 'dependabot[bot]', 'aikido', 'Superseded by #85.', '2024-10-30T07:00:00.000Z', '2024-10-30T07:00:00.000Z', false, 'https://github.example/demo-org/web-portal/pull/123#issuecomment-50285'),
+  (50124, 'demo-org/web-portal#123:conversation:snyk', 'snyk-io[bot]', 'aikido', '### :white_check_mark: **Snyk checks have passed. No issues have been found so far.**
+
+| Status | Scan Engine | Critical | High | Medium | Low | Total (0) |
+|---|---|---|---|---|---|---|
+| :white_check_mark: | Open Source Security| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :white_check_mark: | Licenses| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :white_check_mark: | Code Security| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :white_check_mark: | Secrets| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |', '2024-10-30T08:00:00.000Z', '2024-10-30T08:00:00.000Z', false, 'https://github.example/demo-org/web-portal/pull/123#issuecomment-50124'),
+  (50286, 'demo-org/web-portal#123:conversation:snyk', 'ana-demo', 'dev', 'Looking into it.', '2024-10-31T03:00:00.000Z', '2024-10-31T03:00:00.000Z', false, 'https://github.example/demo-org/web-portal/pull/123#issuecomment-50286'),
+  (50281, 'demo-org/web-portal#114:conversation:dependabot', 'dependabot[bot]', 'aikido', 'Superseded by #38.', '2024-10-31T04:00:00.000Z', '2024-10-31T04:00:00.000Z', false, 'https://github.example/demo-org/web-portal/pull/114#issuecomment-50281'),
+  (50125, 'demo-org/web-portal#114:conversation:snyk', 'snyk-io[bot]', 'aikido', '### :no_entry: **Snyk checks have failed. 1 issues have been found so far.**
+
+| Status | Scan Engine | Critical | High | Medium | Low | Total (1) |
+|---|---|---|---|---|---|---|
+| :white_check_mark: | Open Source Security| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :white_check_mark: | Licenses| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :white_check_mark: | Code Security| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :no_entry: | Secrets| 0 | 0 | 0 | 1 | [ 1 issues](https://app.snyk.io/org/demo/pr-checks/demo) |', '2024-10-31T05:00:00.000Z', '2024-10-31T05:00:00.000Z', false, 'https://github.example/demo-org/web-portal/pull/114#issuecomment-50125'),
+  (50237, 'demo-org/web-portal#114:conversation:sonarqube', 'sonarqubecloud[bot]', 'aikido', '## [![Quality Gate Failed]()](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1) **Quality Gate failed**  
+Failed conditions  
+[2 New Minor Issues](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1) (required ≤ 0)  
+  
+[See analysis details on SonarQube Cloud](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1)
+
+', '2024-10-31T05:00:00.000Z', '2024-10-31T05:00:00.000Z', false, 'https://github.example/demo-org/web-portal/pull/114#issuecomment-50237'),
+  (50126, 'demo-org/mobile-app#126:conversation:snyk', 'snyk-io[bot]', 'aikido', '### :no_entry: **Snyk checks have failed. 4 issues have been found so far.**
+
+| Status | Scan Engine | Critical | High | Medium | Low | Total (4) |
+|---|---|---|---|---|---|---|
+| :white_check_mark: | Open Source Security| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :white_check_mark: | Licenses| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :white_check_mark: | Code Security| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :no_entry: | Secrets| 4 | 0 | 0 | 0 | [ 4 issues](https://app.snyk.io/org/demo/pr-checks/demo) |', '2024-11-11T11:00:00.000Z', '2024-11-11T11:00:00.000Z', false, 'https://github.example/demo-org/mobile-app/pull/126#issuecomment-50126'),
+  (50245, 'demo-org/mobile-app#126:conversation:dependabot', 'dependabot[bot]', 'aikido', 'Superseded by #12.', '2024-11-11T12:00:00.000Z', '2024-11-11T12:00:00.000Z', false, 'https://github.example/demo-org/mobile-app/pull/126#issuecomment-50245'),
+  (50188, 'demo-org/mobile-app#126:conversation:sonarqube', 'sonarqubecloud[bot]', 'aikido', '## [![Quality Gate Failed]()](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1) **Quality Gate failed**  
+Failed conditions  
+[1 New Critical Issues](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1) (required ≤ 0)  
+[2 New Minor Issues](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1) (required ≤ 0)  
+  
+[See analysis details on SonarQube Cloud](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1)
+
+', '2024-11-11T13:00:00.000Z', '2024-11-11T13:00:00.000Z', false, 'https://github.example/demo-org/mobile-app/pull/126#issuecomment-50188'),
+  (50127, 'demo-org/mobile-app#126:conversation:sonarqube', 'sofia-demo', 'dev', 'Known issue, tracked separately.', '2024-11-12T00:00:00.000Z', '2024-11-12T00:00:00.000Z', false, 'https://github.example/demo-org/mobile-app/pull/126#issuecomment-50127'),
+  (50246, 'demo-org/mobile-app#126:conversation:sonarqube', 'marta-demo', 'dev', 'Known issue, tracked separately.', '2024-11-12T08:00:00.000Z', '2024-11-12T08:00:00.000Z', false, 'https://github.example/demo-org/mobile-app/pull/126#issuecomment-50246'),
+  (50240, 'demo-org/payments-api#127:conversation:sonarqube', 'sonarqubecloud[bot]', 'aikido', '## [![Quality Gate Failed]()](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1) **Quality Gate failed**  
+Failed conditions  
+[1 Security Hotspot](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1) (required ≤ 0)  
+[1 New Critical Issues](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1) (required ≤ 0)  
+  
+[See analysis details on SonarQube Cloud](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1)
+
+', '2024-12-06T00:00:00.000Z', '2024-12-06T00:00:00.000Z', false, 'https://github.example/demo-org/payments-api/pull/127#issuecomment-50240'),
+  (50128, 'demo-org/payments-api#127:conversation:snyk', 'snyk-io[bot]', 'aikido', '### :white_check_mark: **Snyk checks have passed. No issues have been found so far.**
+
+| Status | Scan Engine | Critical | High | Medium | Low | Total (0) |
+|---|---|---|---|---|---|---|
+| :white_check_mark: | Open Source Security| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :white_check_mark: | Licenses| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :white_check_mark: | Code Security| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :white_check_mark: | Secrets| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |', '2024-12-06T05:00:00.000Z', '2024-12-06T05:00:00.000Z', false, 'https://github.example/demo-org/payments-api/pull/127#issuecomment-50128'),
+  (50259, 'demo-org/payments-api#127:conversation:dependabot', 'dependabot[bot]', 'aikido', 'Superseded by #88.', '2024-12-06T05:00:00.000Z', '2024-12-06T05:00:00.000Z', false, 'https://github.example/demo-org/payments-api/pull/127#issuecomment-50259'),
+  (50129, 'demo-org/payments-api#113:conversation:snyk', 'snyk-io[bot]', 'aikido', '### :no_entry: **Snyk checks have failed. 9 issues have been found so far.**
+
+| Status | Scan Engine | Critical | High | Medium | Low | Total (9) |
+|---|---|---|---|---|---|---|
+| :white_check_mark: | Open Source Security| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :no_entry: | Licenses| 0 | 0 | 0 | 9 | [ 9 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :white_check_mark: | Code Security| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :white_check_mark: | Secrets| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |', '2024-12-06T18:00:00.000Z', '2024-12-06T18:00:00.000Z', false, 'https://github.example/demo-org/payments-api/pull/113#issuecomment-50129'),
+  (50208, 'demo-org/payments-api#113:conversation:sonarqube', 'sonarqubecloud[bot]', 'aikido', '## [![Quality Gate Failed]()](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1) **Quality Gate failed**  
+Failed conditions  
+[1 New Critical Issues](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1) (required ≤ 0)  
+[2 New Minor Issues](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1) (required ≤ 0)  
+  
+[See analysis details on SonarQube Cloud](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1)
+
+', '2024-12-06T19:00:00.000Z', '2024-12-06T19:00:00.000Z', false, 'https://github.example/demo-org/payments-api/pull/113#issuecomment-50208'),
+  (50260, 'demo-org/payments-api#113:conversation:dependabot', 'dependabot[bot]', 'aikido', 'Superseded by #47.', '2024-12-06T22:00:00.000Z', '2024-12-06T22:00:00.000Z', false, 'https://github.example/demo-org/payments-api/pull/113#issuecomment-50260'),
+  (50261, 'demo-org/payments-api#113:conversation:dependabot', 'marta-demo', 'dev', 'Known issue, tracked separately.', '2024-12-07T04:00:00.000Z', '2024-12-07T04:00:00.000Z', false, 'https://github.example/demo-org/payments-api/pull/113#issuecomment-50261'),
+  (50130, 'demo-org/payments-api#113:conversation:dependabot', 'pablo-demo', 'dev', 'Known issue, tracked separately.', '2024-12-07T08:00:00.000Z', '2024-12-07T08:00:00.000Z', false, 'https://github.example/demo-org/payments-api/pull/113#issuecomment-50130'),
+  (50131, 'demo-org/mobile-app#113:conversation:snyk', 'snyk-io[bot]', 'aikido', '### :no_entry: **Snyk checks have failed. 9 issues have been found so far.**
+
+| Status | Scan Engine | Critical | High | Medium | Low | Total (9) |
+|---|---|---|---|---|---|---|
+| :white_check_mark: | Open Source Security| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :white_check_mark: | Licenses| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :white_check_mark: | Code Security| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :no_entry: | Secrets| 0 | 0 | 9 | 0 | [ 9 issues](https://app.snyk.io/org/demo/pr-checks/demo) |', '2024-11-27T12:00:00.000Z', '2024-11-27T12:00:00.000Z', false, 'https://github.example/demo-org/mobile-app/pull/113#issuecomment-50131'),
+  (50267, 'demo-org/mobile-app#113:conversation:dependabot', 'dependabot[bot]', 'aikido', 'Superseded by #13.', '2024-11-27T12:00:00.000Z', '2024-11-27T12:00:00.000Z', false, 'https://github.example/demo-org/mobile-app/pull/113#issuecomment-50267'),
+  (50202, 'demo-org/mobile-app#113:conversation:sonarqube', 'sonarqubecloud[bot]', 'aikido', '## [![Quality Gate Failed]()](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1) **Quality Gate failed**  
 Failed conditions  
 [3 New Major Issues](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1) (required ≤ 0)  
   
 [See analysis details on SonarQube Cloud](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1)
 
-', '2024-11-06T13:00:00.000Z', '2024-11-06T13:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/108#issuecomment-50029'),
-  (50030, 'demo-org/payments-api#120:conversation:dependabot', 'dependabot[bot]', 'aikido', 'Superseded by #63.', '2024-10-16T23:00:00.000Z', '2024-10-16T23:00:00.000Z', false, 'https://github.example/demo-org/payments-api/pull/120#issuecomment-50030'),
-  (50031, 'demo-org/payments-api#120:conversation:dependabot', 'luis-demo', 'dev', 'Known issue, tracked separately.', '2024-10-17T15:00:00.000Z', '2024-10-17T15:00:00.000Z', false, 'https://github.example/demo-org/payments-api/pull/120#issuecomment-50031'),
-  (50033, 'demo-org/infra-terraform#103:conversation:dependabot', 'dependabot[bot]', 'aikido', 'Superseded by #69.', '2024-11-19T15:00:00.000Z', '2024-11-19T15:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/103#issuecomment-50033'),
-  (50034, 'demo-org/payments-api#113:conversation:dependabot', 'dependabot[bot]', 'aikido', 'Superseded by #69.', '2024-12-06T22:00:00.000Z', '2024-12-06T22:00:00.000Z', false, 'https://github.example/demo-org/payments-api/pull/113#issuecomment-50034'),
-  (50035, 'demo-org/infra-terraform#117:conversation:dependabot', 'dependabot[bot]', 'aikido', 'Superseded by #21.', '2024-10-14T05:00:00.000Z', '2024-10-14T05:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/117#issuecomment-50035'),
-  (50036, 'demo-org/infra-terraform#117:conversation:dependabot', 'marta-demo', 'dev', 'Known issue, tracked separately.', '2024-10-14T12:00:00.000Z', '2024-10-14T12:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/117#issuecomment-50036')
+', '2024-11-27T14:00:00.000Z', '2024-11-27T14:00:00.000Z', false, 'https://github.example/demo-org/mobile-app/pull/113#issuecomment-50202'),
+  (50268, 'demo-org/mobile-app#113:conversation:sonarqube', 'luis-demo', 'dev', 'Looking into it.', '2024-11-28T16:00:00.000Z', '2024-11-28T16:00:00.000Z', false, 'https://github.example/demo-org/mobile-app/pull/113#issuecomment-50268'),
+  (50132, 'demo-org/mobile-app#113:conversation:sonarqube', 'marta-demo', 'dev', 'Known issue, tracked separately.', '2024-11-28T18:00:00.000Z', '2024-11-28T18:00:00.000Z', false, 'https://github.example/demo-org/mobile-app/pull/113#issuecomment-50132'),
+  (50133, 'demo-org/infra-terraform#103:conversation:snyk', 'snyk-io[bot]', 'aikido', '### :white_check_mark: **Snyk checks have passed. No issues have been found so far.**
+
+| Status | Scan Engine | Critical | High | Medium | Low | Total (0) |
+|---|---|---|---|---|---|---|
+| :white_check_mark: | Open Source Security| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :white_check_mark: | Licenses| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :white_check_mark: | Code Security| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :white_check_mark: | Secrets| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |', '2024-11-19T15:00:00.000Z', '2024-11-19T15:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/103#issuecomment-50133'),
+  (50227, 'demo-org/infra-terraform#103:conversation:sonarqube', 'sonarqubecloud[bot]', 'aikido', '## [![Quality Gate Failed]()](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1) **Quality Gate failed**  
+Failed conditions  
+[1 Security Hotspot](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1) (required ≤ 0)  
+[1 New Critical Issues](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1) (required ≤ 0)  
+  
+[See analysis details on SonarQube Cloud](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1)
+
+', '2024-11-19T17:00:00.000Z', '2024-11-19T17:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/103#issuecomment-50227'),
+  (50242, 'demo-org/infra-terraform#103:conversation:dependabot', 'dependabot[bot]', 'aikido', 'Superseded by #88.', '2024-11-19T18:00:00.000Z', '2024-11-19T18:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/103#issuecomment-50242'),
+  (50243, 'demo-org/infra-terraform#103:conversation:dependabot', 'marta-demo', 'dev', 'Known issue, tracked separately.', '2024-11-19T19:00:00.000Z', '2024-11-19T19:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/103#issuecomment-50243'),
+  (50250, 'demo-org/mobile-app#107:conversation:dependabot', 'dependabot[bot]', 'aikido', 'Superseded by #39.', '2024-11-15T05:00:00.000Z', '2024-11-15T05:00:00.000Z', false, 'https://github.example/demo-org/mobile-app/pull/107#issuecomment-50250'),
+  (50234, 'demo-org/mobile-app#107:conversation:sonarqube', 'sonarqubecloud[bot]', 'aikido', '## [![Quality Gate Passed]()](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1) **Quality Gate passed**  
+Issues  
+[0 New issues](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1)  
+[0 Accepted issues](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1)
+
+Measures  
+[0 Security Hotspots](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1)  
+[100.0% Coverage on New Code](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1)  
+[0.0% Duplication on New Code](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1)  
+  
+[See analysis details on SonarQube Cloud](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1)
+
+', '2024-11-15T07:00:00.000Z', '2024-11-15T07:00:00.000Z', false, 'https://github.example/demo-org/mobile-app/pull/107#issuecomment-50234'),
+  (50134, 'demo-org/mobile-app#107:conversation:snyk', 'snyk-io[bot]', 'aikido', '### :no_entry: **Snyk checks have failed. 7 issues have been found so far.**
+
+| Status | Scan Engine | Critical | High | Medium | Low | Total (7) |
+|---|---|---|---|---|---|---|
+| :white_check_mark: | Open Source Security| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :white_check_mark: | Licenses| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :white_check_mark: | Code Security| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :no_entry: | Secrets| 0 | 0 | 7 | 0 | [ 7 issues](https://app.snyk.io/org/demo/pr-checks/demo) |', '2024-11-15T10:00:00.000Z', '2024-11-15T10:00:00.000Z', false, 'https://github.example/demo-org/mobile-app/pull/107#issuecomment-50134'),
+  (50135, 'demo-org/mobile-app#107:conversation:snyk', 'ana-demo', 'dev', 'Known issue, tracked separately.', '2024-11-15T19:00:00.000Z', '2024-11-15T19:00:00.000Z', false, 'https://github.example/demo-org/mobile-app/pull/107#issuecomment-50135'),
+  (50235, 'demo-org/mobile-app#107:conversation:snyk', 'pablo-demo', 'dev', 'Known issue, tracked separately.', '2024-11-16T04:00:00.000Z', '2024-11-16T04:00:00.000Z', false, 'https://github.example/demo-org/mobile-app/pull/107#issuecomment-50235'),
+  (50136, 'demo-org/web-portal#104:conversation:snyk', 'snyk-io[bot]', 'aikido', '### :no_entry: **Snyk checks have failed. 4 issues have been found so far.**
+
+| Status | Scan Engine | Critical | High | Medium | Low | Total (4) |
+|---|---|---|---|---|---|---|
+| :white_check_mark: | Open Source Security| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :white_check_mark: | Licenses| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :white_check_mark: | Code Security| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :no_entry: | Secrets| 0 | 0 | 4 | 0 | [ 4 issues](https://app.snyk.io/org/demo/pr-checks/demo) |', '2024-11-28T20:00:00.000Z', '2024-11-28T20:00:00.000Z', false, 'https://github.example/demo-org/web-portal/pull/104#issuecomment-50136'),
+  (50203, 'demo-org/web-portal#104:conversation:sonarqube', 'sonarqubecloud[bot]', 'aikido', '## [![Quality Gate Passed]()](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1) **Quality Gate passed**  
+Issues  
+[0 New issues](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1)  
+[0 Accepted issues](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1)
+
+Measures  
+[0 Security Hotspots](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1)  
+[100.0% Coverage on New Code](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1)  
+[0.0% Duplication on New Code](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1)  
+  
+[See analysis details on SonarQube Cloud](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1)
+
+', '2024-11-28T20:00:00.000Z', '2024-11-28T20:00:00.000Z', false, 'https://github.example/demo-org/web-portal/pull/104#issuecomment-50203'),
+  (50284, 'demo-org/web-portal#104:conversation:dependabot', 'dependabot[bot]', 'aikido', 'Superseded by #94.', '2024-11-29T00:00:00.000Z', '2024-11-29T00:00:00.000Z', false, 'https://github.example/demo-org/web-portal/pull/104#issuecomment-50284'),
+  (50277, 'demo-org/mobile-app#123:conversation:dependabot', 'dependabot[bot]', 'aikido', 'Superseded by #27.', '2024-12-22T13:00:00.000Z', '2024-12-22T13:00:00.000Z', false, 'https://github.example/demo-org/mobile-app/pull/123#issuecomment-50277'),
+  (50137, 'demo-org/mobile-app#123:conversation:snyk', 'snyk-io[bot]', 'aikido', '### :white_check_mark: **Snyk checks have passed. No issues have been found so far.**
+
+| Status | Scan Engine | Critical | High | Medium | Low | Total (0) |
+|---|---|---|---|---|---|---|
+| :white_check_mark: | Open Source Security| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :white_check_mark: | Licenses| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :white_check_mark: | Code Security| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :white_check_mark: | Secrets| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |', '2024-12-22T14:00:00.000Z', '2024-12-22T14:00:00.000Z', false, 'https://github.example/demo-org/mobile-app/pull/123#issuecomment-50137'),
+  (50204, 'demo-org/mobile-app#123:conversation:sonarqube', 'sonarqubecloud[bot]', 'aikido', '## [![Quality Gate Failed]()](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1) **Quality Gate failed**  
+Failed conditions  
+[3 New Major Issues](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1) (required ≤ 0)  
+  
+[See analysis details on SonarQube Cloud](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1)
+
+', '2024-12-22T17:00:00.000Z', '2024-12-22T17:00:00.000Z', false, 'https://github.example/demo-org/mobile-app/pull/123#issuecomment-50204'),
+  (50222, 'demo-org/web-portal#119:conversation:sonarqube', 'sonarqubecloud[bot]', 'aikido', '## [![Quality Gate Failed]()](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1) **Quality Gate failed**  
+Failed conditions  
+[1 Security Hotspot](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1) (required ≤ 0)  
+[1 New Critical Issues](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1) (required ≤ 0)  
+  
+[See analysis details on SonarQube Cloud](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1)
+
+', '2024-10-17T04:00:00.000Z', '2024-10-17T04:00:00.000Z', false, 'https://github.example/demo-org/web-portal/pull/119#issuecomment-50222'),
+  (50138, 'demo-org/web-portal#119:conversation:snyk', 'snyk-io[bot]', 'aikido', '### :no_entry: **Snyk checks have failed. 8 issues have been found so far.**
+
+| Status | Scan Engine | Critical | High | Medium | Low | Total (8) |
+|---|---|---|---|---|---|---|
+| :white_check_mark: | Open Source Security| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :white_check_mark: | Licenses| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :white_check_mark: | Code Security| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :no_entry: | Secrets| 0 | 0 | 0 | 8 | [ 8 issues](https://app.snyk.io/org/demo/pr-checks/demo) |', '2024-10-17T06:00:00.000Z', '2024-10-17T06:00:00.000Z', false, 'https://github.example/demo-org/web-portal/pull/119#issuecomment-50138'),
+  (50269, 'demo-org/web-portal#119:conversation:dependabot', 'dependabot[bot]', 'aikido', 'Superseded by #38.', '2024-10-17T08:00:00.000Z', '2024-10-17T08:00:00.000Z', false, 'https://github.example/demo-org/web-portal/pull/119#issuecomment-50269'),
+  (50223, 'demo-org/web-portal#119:conversation:dependabot', 'marta-demo', 'dev', 'Looking into it.', '2024-10-18T06:00:00.000Z', '2024-10-18T06:00:00.000Z', false, 'https://github.example/demo-org/web-portal/pull/119#issuecomment-50223'),
+  (50270, 'demo-org/web-portal#119:conversation:dependabot', 'luis-demo', 'dev', 'Looking into it.', '2024-10-18T10:00:00.000Z', '2024-10-18T10:00:00.000Z', false, 'https://github.example/demo-org/web-portal/pull/119#issuecomment-50270'),
+  (50215, 'demo-org/infra-terraform#112:conversation:sonarqube', 'sonarqubecloud[bot]', 'aikido', '## [![Quality Gate Passed]()](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1) **Quality Gate passed**  
+Issues  
+[0 New issues](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1)  
+[0 Accepted issues](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1)
+
+Measures  
+[0 Security Hotspots](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1)  
+[100.0% Coverage on New Code](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1)  
+[0.0% Duplication on New Code](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1)  
+  
+[See analysis details on SonarQube Cloud](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1)
+
+', '2024-10-16T17:00:00.000Z', '2024-10-16T17:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/112#issuecomment-50215'),
+  (50139, 'demo-org/infra-terraform#112:conversation:snyk', 'snyk-io[bot]', 'aikido', '### :no_entry: **Snyk checks have failed. 3 issues have been found so far.**
+
+| Status | Scan Engine | Critical | High | Medium | Low | Total (3) |
+|---|---|---|---|---|---|---|
+| :white_check_mark: | Open Source Security| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :white_check_mark: | Licenses| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :no_entry: | Code Security| 0 | 0 | 0 | 3 | [ 3 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :white_check_mark: | Secrets| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |', '2024-10-16T18:00:00.000Z', '2024-10-16T18:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/112#issuecomment-50139'),
+  (50278, 'demo-org/infra-terraform#112:conversation:dependabot', 'dependabot[bot]', 'aikido', 'Superseded by #41.', '2024-10-16T18:00:00.000Z', '2024-10-16T18:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/112#issuecomment-50278'),
+  (50140, 'demo-org/infra-terraform#112:conversation:dependabot', 'sofia-demo', 'dev', 'Known issue, tracked separately.', '2024-10-16T19:00:00.000Z', '2024-10-16T19:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/112#issuecomment-50140'),
+  (50216, 'demo-org/infra-terraform#112:conversation:dependabot', 'sofia-demo', 'dev', 'Known issue, tracked separately.', '2024-10-17T20:00:00.000Z', '2024-10-17T20:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/112#issuecomment-50216'),
+  (50206, 'demo-org/web-portal#131:conversation:sonarqube', 'sonarqubecloud[bot]', 'aikido', '## [![Quality Gate Passed]()](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1) **Quality Gate passed**  
+Issues  
+[0 New issues](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1)  
+[0 Accepted issues](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1)
+
+Measures  
+[0 Security Hotspots](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1)  
+[100.0% Coverage on New Code](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1)  
+[0.0% Duplication on New Code](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1)  
+  
+[See analysis details on SonarQube Cloud](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1)
+
+', '2024-12-14T12:00:00.000Z', '2024-12-14T12:00:00.000Z', false, 'https://github.example/demo-org/web-portal/pull/131#issuecomment-50206'),
+  (50141, 'demo-org/web-portal#131:conversation:snyk', 'snyk-io[bot]', 'aikido', '### :white_check_mark: **Snyk checks have passed. No issues have been found so far.**
+
+| Status | Scan Engine | Critical | High | Medium | Low | Total (0) |
+|---|---|---|---|---|---|---|
+| :white_check_mark: | Open Source Security| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :white_check_mark: | Licenses| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :white_check_mark: | Code Security| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :white_check_mark: | Secrets| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |', '2024-12-14T14:00:00.000Z', '2024-12-14T14:00:00.000Z', false, 'https://github.example/demo-org/web-portal/pull/131#issuecomment-50141'),
+  (50241, 'demo-org/web-portal#131:conversation:dependabot', 'dependabot[bot]', 'aikido', 'Superseded by #59.', '2024-12-14T16:00:00.000Z', '2024-12-14T16:00:00.000Z', false, 'https://github.example/demo-org/web-portal/pull/131#issuecomment-50241'),
+  (50207, 'demo-org/web-portal#131:conversation:dependabot', 'luis-demo', 'dev', 'Known issue, tracked separately.', '2024-12-14T17:00:00.000Z', '2024-12-14T17:00:00.000Z', false, 'https://github.example/demo-org/web-portal/pull/131#issuecomment-50207'),
+  (50142, 'demo-org/payments-api#118:conversation:snyk', 'snyk-io[bot]', 'aikido', '### :no_entry: **Snyk checks have failed. 4 issues have been found so far.**
+
+| Status | Scan Engine | Critical | High | Medium | Low | Total (4) |
+|---|---|---|---|---|---|---|
+| :white_check_mark: | Open Source Security| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :white_check_mark: | Licenses| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :no_entry: | Code Security| 4 | 0 | 0 | 0 | [ 4 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :white_check_mark: | Secrets| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |', '2024-12-01T17:00:00.000Z', '2024-12-01T17:00:00.000Z', false, 'https://github.example/demo-org/payments-api/pull/118#issuecomment-50142'),
+  (50264, 'demo-org/payments-api#118:conversation:dependabot', 'dependabot[bot]', 'aikido', 'Superseded by #14.', '2024-12-01T18:00:00.000Z', '2024-12-01T18:00:00.000Z', false, 'https://github.example/demo-org/payments-api/pull/118#issuecomment-50264'),
+  (50220, 'demo-org/payments-api#118:conversation:sonarqube', 'sonarqubecloud[bot]', 'aikido', '## [![Quality Gate Passed]()](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1) **Quality Gate passed**  
+Issues  
+[0 New issues](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1)  
+[0 Accepted issues](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1)
+
+Measures  
+[0 Security Hotspots](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1)  
+[100.0% Coverage on New Code](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1)  
+[0.0% Duplication on New Code](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1)  
+  
+[See analysis details on SonarQube Cloud](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1)
+
+', '2024-12-01T19:00:00.000Z', '2024-12-01T19:00:00.000Z', false, 'https://github.example/demo-org/payments-api/pull/118#issuecomment-50220'),
+  (50143, 'demo-org/payments-api#118:conversation:sonarqube', 'ana-demo', 'dev', 'Looking into it.', '2024-12-01T21:00:00.000Z', '2024-12-01T21:00:00.000Z', false, 'https://github.example/demo-org/payments-api/pull/118#issuecomment-50143'),
+  (50221, 'demo-org/payments-api#118:conversation:sonarqube', 'pablo-demo', 'dev', 'Looking into it.', '2024-12-02T13:00:00.000Z', '2024-12-02T13:00:00.000Z', false, 'https://github.example/demo-org/payments-api/pull/118#issuecomment-50221'),
+  (50144, 'demo-org/payments-api#119:conversation:snyk', 'snyk-io[bot]', 'aikido', '### :no_entry: **Snyk checks have failed. 4 issues have been found so far.**
+
+| Status | Scan Engine | Critical | High | Medium | Low | Total (4) |
+|---|---|---|---|---|---|---|
+| :no_entry: | Open Source Security| 0 | 0 | 4 | 0 | [ 4 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :white_check_mark: | Licenses| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :white_check_mark: | Code Security| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :white_check_mark: | Secrets| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |', '2024-11-29T11:00:00.000Z', '2024-11-29T11:00:00.000Z', false, 'https://github.example/demo-org/payments-api/pull/119#issuecomment-50144'),
+  (50211, 'demo-org/payments-api#119:conversation:sonarqube', 'sonarqubecloud[bot]', 'aikido', '## [![Quality Gate Failed]()](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1) **Quality Gate failed**  
+Failed conditions  
+[1 New Critical Issues](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1) (required ≤ 0)  
+[2 New Minor Issues](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1) (required ≤ 0)  
+  
+[See analysis details on SonarQube Cloud](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1)
+
+', '2024-11-29T14:00:00.000Z', '2024-11-29T14:00:00.000Z', false, 'https://github.example/demo-org/payments-api/pull/119#issuecomment-50211'),
+  (50249, 'demo-org/payments-api#119:conversation:dependabot', 'dependabot[bot]', 'aikido', 'Superseded by #26.', '2024-11-29T16:00:00.000Z', '2024-11-29T16:00:00.000Z', false, 'https://github.example/demo-org/payments-api/pull/119#issuecomment-50249'),
+  (50212, 'demo-org/payments-api#119:conversation:dependabot', 'marta-demo', 'dev', 'Known issue, tracked separately.', '2024-11-29T23:00:00.000Z', '2024-11-29T23:00:00.000Z', false, 'https://github.example/demo-org/payments-api/pull/119#issuecomment-50212'),
+  (50145, 'demo-org/payments-api#123:conversation:snyk', 'snyk-io[bot]', 'aikido', '### :white_check_mark: **Snyk checks have passed. No issues have been found so far.**
+
+| Status | Scan Engine | Critical | High | Medium | Low | Total (0) |
+|---|---|---|---|---|---|---|
+| :white_check_mark: | Open Source Security| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :white_check_mark: | Licenses| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :white_check_mark: | Code Security| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :white_check_mark: | Secrets| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |', '2024-12-03T23:00:00.000Z', '2024-12-03T23:00:00.000Z', false, 'https://github.example/demo-org/payments-api/pull/123#issuecomment-50145'),
+  (50265, 'demo-org/payments-api#123:conversation:dependabot', 'dependabot[bot]', 'aikido', 'Superseded by #35.', '2024-12-03T23:00:00.000Z', '2024-12-03T23:00:00.000Z', false, 'https://github.example/demo-org/payments-api/pull/123#issuecomment-50265'),
+  (50217, 'demo-org/payments-api#123:conversation:sonarqube', 'sonarqubecloud[bot]', 'aikido', '## [![Quality Gate Failed]()](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1) **Quality Gate failed**  
+Failed conditions  
+[1 New Critical Issues](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1) (required ≤ 0)  
+[2 New Minor Issues](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1) (required ≤ 0)  
+  
+[See analysis details on SonarQube Cloud](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1)
+
+', '2024-12-04T01:00:00.000Z', '2024-12-04T01:00:00.000Z', false, 'https://github.example/demo-org/payments-api/pull/123#issuecomment-50217'),
+  (50266, 'demo-org/payments-api#123:conversation:sonarqube', 'ana-demo', 'dev', 'Looking into it.', '2024-12-04T19:00:00.000Z', '2024-12-04T19:00:00.000Z', false, 'https://github.example/demo-org/payments-api/pull/123#issuecomment-50266'),
+  (50146, 'demo-org/payments-api#123:conversation:sonarqube', 'pablo-demo', 'dev', 'Looking into it.', '2024-12-05T00:00:00.000Z', '2024-12-05T00:00:00.000Z', false, 'https://github.example/demo-org/payments-api/pull/123#issuecomment-50146'),
+  (50272, 'demo-org/web-portal#120:conversation:dependabot', 'dependabot[bot]', 'aikido', 'Superseded by #62.', '2024-12-14T02:00:00.000Z', '2024-12-14T02:00:00.000Z', false, 'https://github.example/demo-org/web-portal/pull/120#issuecomment-50272'),
+  (50147, 'demo-org/web-portal#120:conversation:snyk', 'snyk-io[bot]', 'aikido', '### :no_entry: **Snyk checks have failed. 5 issues have been found so far.**
+
+| Status | Scan Engine | Critical | High | Medium | Low | Total (5) |
+|---|---|---|---|---|---|---|
+| :no_entry: | Open Source Security| 5 | 0 | 0 | 0 | [ 5 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :white_check_mark: | Licenses| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :white_check_mark: | Code Security| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :white_check_mark: | Secrets| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |', '2024-12-14T06:00:00.000Z', '2024-12-14T06:00:00.000Z', false, 'https://github.example/demo-org/web-portal/pull/120#issuecomment-50147'),
+  (50226, 'demo-org/web-portal#120:conversation:sonarqube', 'sonarqubecloud[bot]', 'aikido', '## [![Quality Gate Passed]()](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1) **Quality Gate passed**  
+Issues  
+[0 New issues](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1)  
+[0 Accepted issues](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1)
+
+Measures  
+[0 Security Hotspots](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1)  
+[100.0% Coverage on New Code](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1)  
+[0.0% Duplication on New Code](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1)  
+  
+[See analysis details on SonarQube Cloud](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1)
+
+', '2024-12-14T07:00:00.000Z', '2024-12-14T07:00:00.000Z', false, 'https://github.example/demo-org/web-portal/pull/120#issuecomment-50226'),
+  (50148, 'demo-org/web-portal#111:conversation:snyk', 'snyk-io[bot]', 'aikido', '### :no_entry: **Snyk checks have failed. 6 issues have been found so far.**
+
+| Status | Scan Engine | Critical | High | Medium | Low | Total (6) |
+|---|---|---|---|---|---|---|
+| :white_check_mark: | Open Source Security| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :no_entry: | Licenses| 0 | 0 | 6 | 0 | [ 6 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :white_check_mark: | Code Security| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :white_check_mark: | Secrets| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |', '2024-10-17T15:00:00.000Z', '2024-10-17T15:00:00.000Z', false, 'https://github.example/demo-org/web-portal/pull/111#issuecomment-50148'),
+  (50236, 'demo-org/web-portal#111:conversation:sonarqube', 'sonarqubecloud[bot]', 'aikido', '## [![Quality Gate Failed]()](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1) **Quality Gate failed**  
+Failed conditions  
+[2 New Minor Issues](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1) (required ≤ 0)  
+  
+[See analysis details on SonarQube Cloud](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1)
+
+', '2024-10-17T16:00:00.000Z', '2024-10-17T16:00:00.000Z', false, 'https://github.example/demo-org/web-portal/pull/111#issuecomment-50236'),
+  (50244, 'demo-org/web-portal#111:conversation:dependabot', 'dependabot[bot]', 'aikido', 'Superseded by #68.', '2024-10-17T20:00:00.000Z', '2024-10-17T20:00:00.000Z', false, 'https://github.example/demo-org/web-portal/pull/111#issuecomment-50244'),
+  (50149, 'demo-org/web-portal#111:conversation:dependabot', 'marta-demo', 'dev', 'Looking into it.', '2024-10-18T01:00:00.000Z', '2024-10-18T01:00:00.000Z', false, 'https://github.example/demo-org/web-portal/pull/111#issuecomment-50149'),
+  (50150, 'demo-org/infra-terraform#109:conversation:snyk', 'snyk-io[bot]', 'aikido', '### :white_check_mark: **Snyk checks have passed. No issues have been found so far.**
+
+| Status | Scan Engine | Critical | High | Medium | Low | Total (0) |
+|---|---|---|---|---|---|---|
+| :white_check_mark: | Open Source Security| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :white_check_mark: | Licenses| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :white_check_mark: | Code Security| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :white_check_mark: | Secrets| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |', '2024-12-05T13:00:00.000Z', '2024-12-05T13:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/109#issuecomment-50150'),
+  (50190, 'demo-org/infra-terraform#109:conversation:sonarqube', 'sonarqubecloud[bot]', 'aikido', '## [![Quality Gate Failed]()](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1) **Quality Gate failed**  
+Failed conditions  
+[1 New Critical Issues](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1) (required ≤ 0)  
+[2 New Minor Issues](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1) (required ≤ 0)  
+  
+[See analysis details on SonarQube Cloud](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1)
+
+', '2024-12-05T14:00:00.000Z', '2024-12-05T14:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/109#issuecomment-50190'),
+  (50191, 'demo-org/infra-terraform#109:conversation:sonarqube', 'sofia-demo', 'dev', 'Looking into it.', '2024-12-05T15:00:00.000Z', '2024-12-05T15:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/109#issuecomment-50191'),
+  (50292, 'demo-org/infra-terraform#109:conversation:dependabot', 'dependabot[bot]', 'aikido', 'Superseded by #43.', '2024-12-05T15:00:00.000Z', '2024-12-05T15:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/109#issuecomment-50292'),
+  (50151, 'demo-org/infra-terraform#109:conversation:dependabot', 'sofia-demo', 'dev', 'Known issue, tracked separately.', '2024-12-06T10:00:00.000Z', '2024-12-06T10:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/109#issuecomment-50151'),
+  (50152, 'demo-org/web-portal#109:conversation:snyk', 'snyk-io[bot]', 'aikido', '### :no_entry: **Snyk checks have failed. 7 issues have been found so far.**
+
+| Status | Scan Engine | Critical | High | Medium | Low | Total (7) |
+|---|---|---|---|---|---|---|
+| :white_check_mark: | Open Source Security| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :white_check_mark: | Licenses| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :no_entry: | Code Security| 0 | 7 | 0 | 0 | [ 7 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :white_check_mark: | Secrets| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |', '2024-12-10T11:00:00.000Z', '2024-12-10T11:00:00.000Z', false, 'https://github.example/demo-org/web-portal/pull/109#issuecomment-50152'),
+  (50228, 'demo-org/web-portal#109:conversation:sonarqube', 'sonarqubecloud[bot]', 'aikido', '## [![Quality Gate Failed]()](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1) **Quality Gate failed**  
+Failed conditions  
+[1 New Critical Issues](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1) (required ≤ 0)  
+[2 New Minor Issues](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1) (required ≤ 0)  
+  
+[See analysis details on SonarQube Cloud](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1)
+
+', '2024-12-10T14:00:00.000Z', '2024-12-10T14:00:00.000Z', false, 'https://github.example/demo-org/web-portal/pull/109#issuecomment-50228'),
+  (50263, 'demo-org/web-portal#109:conversation:dependabot', 'dependabot[bot]', 'aikido', 'Superseded by #75.', '2024-12-10T16:00:00.000Z', '2024-12-10T16:00:00.000Z', false, 'https://github.example/demo-org/web-portal/pull/109#issuecomment-50263'),
+  (50293, 'demo-org/payments-api#115:conversation:dependabot', 'dependabot[bot]', 'aikido', 'Superseded by #77.', '2024-12-11T08:00:00.000Z', '2024-12-11T08:00:00.000Z', false, 'https://github.example/demo-org/payments-api/pull/115#issuecomment-50293'),
+  (50153, 'demo-org/payments-api#115:conversation:snyk', 'snyk-io[bot]', 'aikido', '### :no_entry: **Snyk checks have failed. 1 issues have been found so far.**
+
+| Status | Scan Engine | Critical | High | Medium | Low | Total (1) |
+|---|---|---|---|---|---|---|
+| :white_check_mark: | Open Source Security| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :no_entry: | Licenses| 0 | 0 | 1 | 0 | [ 1 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :white_check_mark: | Code Security| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :white_check_mark: | Secrets| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |', '2024-12-11T10:00:00.000Z', '2024-12-11T10:00:00.000Z', false, 'https://github.example/demo-org/payments-api/pull/115#issuecomment-50153'),
+  (50213, 'demo-org/payments-api#115:conversation:sonarqube', 'sonarqubecloud[bot]', 'aikido', '## [![Quality Gate Failed]()](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1) **Quality Gate failed**  
+Failed conditions  
+[1 Security Hotspot](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1) (required ≤ 0)  
+[1 New Critical Issues](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1) (required ≤ 0)  
+  
+[See analysis details on SonarQube Cloud](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1)
+
+', '2024-12-11T12:00:00.000Z', '2024-12-11T12:00:00.000Z', false, 'https://github.example/demo-org/payments-api/pull/115#issuecomment-50213'),
+  (50154, 'demo-org/payments-api#115:conversation:sonarqube', 'ana-demo', 'dev', 'Looking into it.', '2024-12-11T16:00:00.000Z', '2024-12-11T16:00:00.000Z', false, 'https://github.example/demo-org/payments-api/pull/115#issuecomment-50154'),
+  (50214, 'demo-org/payments-api#115:conversation:sonarqube', 'luis-demo', 'dev', 'Looking into it.', '2024-12-12T06:00:00.000Z', '2024-12-12T06:00:00.000Z', false, 'https://github.example/demo-org/payments-api/pull/115#issuecomment-50214'),
+  (50273, 'demo-org/infra-terraform#122:conversation:dependabot', 'dependabot[bot]', 'aikido', 'Superseded by #74.', '2025-01-02T04:00:00.000Z', '2025-01-02T04:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/122#issuecomment-50273'),
+  (50155, 'demo-org/infra-terraform#122:conversation:snyk', 'snyk-io[bot]', 'aikido', '### :white_check_mark: **Snyk checks have passed. No issues have been found so far.**
+
+| Status | Scan Engine | Critical | High | Medium | Low | Total (0) |
+|---|---|---|---|---|---|---|
+| :white_check_mark: | Open Source Security| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :white_check_mark: | Licenses| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :white_check_mark: | Code Security| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :white_check_mark: | Secrets| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |', '2025-01-02T06:00:00.000Z', '2025-01-02T06:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/122#issuecomment-50155'),
+  (50224, 'demo-org/infra-terraform#122:conversation:sonarqube', 'sonarqubecloud[bot]', 'aikido', '## [![Quality Gate Failed]()](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1) **Quality Gate failed**  
+Failed conditions  
+[1 Security Hotspot](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1) (required ≤ 0)  
+[1 New Critical Issues](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1) (required ≤ 0)  
+  
+[See analysis details on SonarQube Cloud](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1)
+
+', '2025-01-02T09:00:00.000Z', '2025-01-02T09:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/122#issuecomment-50224'),
+  (50156, 'demo-org/infra-terraform#122:conversation:sonarqube', 'sofia-demo', 'dev', 'Known issue, tracked separately.', '2025-01-02T20:00:00.000Z', '2025-01-02T20:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/122#issuecomment-50156'),
+  (50225, 'demo-org/infra-terraform#122:conversation:sonarqube', 'luis-demo', 'dev', 'Looking into it.', '2025-01-03T15:00:00.000Z', '2025-01-03T15:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/122#issuecomment-50225'),
+  (50201, 'demo-org/infra-terraform#102:conversation:sonarqube', 'sonarqubecloud[bot]', 'aikido', '## [![Quality Gate Failed]()](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1) **Quality Gate failed**  
+Failed conditions  
+[2 New Minor Issues](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1) (required ≤ 0)  
+  
+[See analysis details on SonarQube Cloud](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1)
+
+', '2024-12-23T23:00:00.000Z', '2024-12-23T23:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/102#issuecomment-50201'),
+  (50157, 'demo-org/infra-terraform#102:conversation:snyk', 'snyk-io[bot]', 'aikido', '### :no_entry: **Snyk checks have failed. 8 issues have been found so far.**
+
+| Status | Scan Engine | Critical | High | Medium | Low | Total (8) |
+|---|---|---|---|---|---|---|
+| :white_check_mark: | Open Source Security| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :white_check_mark: | Licenses| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :white_check_mark: | Code Security| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :no_entry: | Secrets| 0 | 0 | 0 | 8 | [ 8 issues](https://app.snyk.io/org/demo/pr-checks/demo) |', '2024-12-24T00:00:00.000Z', '2024-12-24T00:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/102#issuecomment-50157'),
+  (50276, 'demo-org/infra-terraform#102:conversation:dependabot', 'dependabot[bot]', 'aikido', 'Superseded by #43.', '2024-12-24T01:00:00.000Z', '2024-12-24T01:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/102#issuecomment-50276'),
+  (50158, 'demo-org/infra-terraform#102:conversation:dependabot', 'ana-demo', 'dev', 'Looking into it.', '2024-12-25T03:00:00.000Z', '2024-12-25T03:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/102#issuecomment-50158'),
+  (50159, 'demo-org/web-portal#128:conversation:snyk', 'snyk-io[bot]', 'aikido', '### :no_entry: **Snyk checks have failed. 4 issues have been found so far.**
+
+| Status | Scan Engine | Critical | High | Medium | Low | Total (4) |
+|---|---|---|---|---|---|---|
+| :no_entry: | Open Source Security| 0 | 0 | 0 | 4 | [ 4 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :white_check_mark: | Licenses| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :white_check_mark: | Code Security| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :white_check_mark: | Secrets| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |', '2024-10-28T10:00:00.000Z', '2024-10-28T10:00:00.000Z', false, 'https://github.example/demo-org/web-portal/pull/128#issuecomment-50159'),
+  (50232, 'demo-org/web-portal#128:conversation:sonarqube', 'sonarqubecloud[bot]', 'aikido', '## [![Quality Gate Failed]()](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1) **Quality Gate failed**  
+Failed conditions  
+[1 New Critical Issues](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1) (required ≤ 0)  
+[2 New Minor Issues](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1) (required ≤ 0)  
+  
+[See analysis details on SonarQube Cloud](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1)
+
+', '2024-10-28T11:00:00.000Z', '2024-10-28T11:00:00.000Z', false, 'https://github.example/demo-org/web-portal/pull/128#issuecomment-50232'),
+  (50282, 'demo-org/web-portal#128:conversation:dependabot', 'dependabot[bot]', 'aikido', 'Superseded by #19.', '2024-10-28T14:00:00.000Z', '2024-10-28T14:00:00.000Z', false, 'https://github.example/demo-org/web-portal/pull/128#issuecomment-50282'),
+  (50160, 'demo-org/web-portal#128:conversation:dependabot', 'luis-demo', 'dev', 'Looking into it.', '2024-10-28T17:00:00.000Z', '2024-10-28T17:00:00.000Z', false, 'https://github.example/demo-org/web-portal/pull/128#issuecomment-50160'),
+  (50233, 'demo-org/web-portal#128:conversation:dependabot', 'marta-demo', 'dev', 'Looking into it.', '2024-10-29T02:00:00.000Z', '2024-10-29T02:00:00.000Z', false, 'https://github.example/demo-org/web-portal/pull/128#issuecomment-50233'),
+  (50161, 'demo-org/infra-terraform#108:conversation:snyk', 'snyk-io[bot]', 'aikido', '### :white_check_mark: **Snyk checks have passed. No issues have been found so far.**
+
+| Status | Scan Engine | Critical | High | Medium | Low | Total (0) |
+|---|---|---|---|---|---|---|
+| :white_check_mark: | Open Source Security| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :white_check_mark: | Licenses| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :white_check_mark: | Code Security| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :white_check_mark: | Secrets| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |', '2024-11-06T11:00:00.000Z', '2024-11-06T11:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/108#issuecomment-50161'),
+  (50186, 'demo-org/infra-terraform#108:conversation:sonarqube', 'sonarqubecloud[bot]', 'aikido', '## [![Quality Gate Passed]()](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1) **Quality Gate passed**  
+Issues  
+[0 New issues](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1)  
+[0 Accepted issues](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1)
+
+Measures  
+[0 Security Hotspots](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1)  
+[100.0% Coverage on New Code](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1)  
+[0.0% Duplication on New Code](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1)  
+  
+[See analysis details on SonarQube Cloud](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1)
+
+', '2024-11-06T11:00:00.000Z', '2024-11-06T11:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/108#issuecomment-50186'),
+  (50254, 'demo-org/infra-terraform#108:conversation:dependabot', 'dependabot[bot]', 'aikido', 'Superseded by #66.', '2024-11-06T11:00:00.000Z', '2024-11-06T11:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/108#issuecomment-50254'),
+  (50162, 'demo-org/infra-terraform#108:conversation:dependabot', 'sofia-demo', 'dev', 'Known issue, tracked separately.', '2024-11-07T04:00:00.000Z', '2024-11-07T04:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/108#issuecomment-50162'),
+  (50255, 'demo-org/infra-terraform#108:conversation:dependabot', 'sofia-demo', 'dev', 'Looking into it.', '2024-11-07T09:00:00.000Z', '2024-11-07T09:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/108#issuecomment-50255'),
+  (50163, 'demo-org/infra-terraform#125:conversation:snyk', 'snyk-io[bot]', 'aikido', '### :no_entry: **Snyk checks have failed. 4 issues have been found so far.**
+
+| Status | Scan Engine | Critical | High | Medium | Low | Total (4) |
+|---|---|---|---|---|---|---|
+| :no_entry: | Open Source Security| 0 | 4 | 0 | 0 | [ 4 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :white_check_mark: | Licenses| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :white_check_mark: | Code Security| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :white_check_mark: | Secrets| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |', '2024-10-16T03:00:00.000Z', '2024-10-16T03:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/125#issuecomment-50163'),
+  (50274, 'demo-org/infra-terraform#125:conversation:dependabot', 'dependabot[bot]', 'aikido', 'Superseded by #91.', '2024-10-16T05:00:00.000Z', '2024-10-16T05:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/125#issuecomment-50274'),
+  (50196, 'demo-org/infra-terraform#125:conversation:sonarqube', 'sonarqubecloud[bot]', 'aikido', '## [![Quality Gate Failed]()](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1) **Quality Gate failed**  
+Failed conditions  
+[1 New Critical Issues](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1) (required ≤ 0)  
+[2 New Minor Issues](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1) (required ≤ 0)  
+  
+[See analysis details on SonarQube Cloud](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1)
+
+', '2024-10-16T08:00:00.000Z', '2024-10-16T08:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/125#issuecomment-50196'),
+  (50197, 'demo-org/infra-terraform#125:conversation:sonarqube', 'sofia-demo', 'dev', 'Known issue, tracked separately.', '2024-10-16T18:00:00.000Z', '2024-10-16T18:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/125#issuecomment-50197'),
+  (50275, 'demo-org/infra-terraform#125:conversation:sonarqube', 'luis-demo', 'dev', 'Known issue, tracked separately.', '2024-10-17T09:00:00.000Z', '2024-10-17T09:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/125#issuecomment-50275'),
+  (50229, 'demo-org/mobile-app#105:conversation:sonarqube', 'sonarqubecloud[bot]', 'aikido', '## [![Quality Gate Passed]()](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1) **Quality Gate passed**  
+Issues  
+[0 New issues](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1)  
+[0 Accepted issues](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1)
+
+Measures  
+[0 Security Hotspots](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1)  
+[100.0% Coverage on New Code](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1)  
+[0.0% Duplication on New Code](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1)  
+  
+[See analysis details on SonarQube Cloud](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1)
+
+', '2024-12-15T20:00:00.000Z', '2024-12-15T20:00:00.000Z', false, 'https://github.example/demo-org/mobile-app/pull/105#issuecomment-50229'),
+  (50290, 'demo-org/mobile-app#105:conversation:dependabot', 'dependabot[bot]', 'aikido', 'Superseded by #25.', '2024-12-15T20:00:00.000Z', '2024-12-15T20:00:00.000Z', false, 'https://github.example/demo-org/mobile-app/pull/105#issuecomment-50290'),
+  (50164, 'demo-org/mobile-app#105:conversation:snyk', 'snyk-io[bot]', 'aikido', '### :no_entry: **Snyk checks have failed. 4 issues have been found so far.**
+
+| Status | Scan Engine | Critical | High | Medium | Low | Total (4) |
+|---|---|---|---|---|---|---|
+| :white_check_mark: | Open Source Security| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :white_check_mark: | Licenses| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :white_check_mark: | Code Security| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :no_entry: | Secrets| 4 | 0 | 0 | 0 | [ 4 issues](https://app.snyk.io/org/demo/pr-checks/demo) |', '2024-12-15T21:00:00.000Z', '2024-12-15T21:00:00.000Z', false, 'https://github.example/demo-org/mobile-app/pull/105#issuecomment-50164'),
+  (50291, 'demo-org/mobile-app#105:conversation:snyk', 'sofia-demo', 'dev', 'Known issue, tracked separately.', '2024-12-16T14:00:00.000Z', '2024-12-16T14:00:00.000Z', false, 'https://github.example/demo-org/mobile-app/pull/105#issuecomment-50291'),
+  (50165, 'demo-org/mobile-app#105:conversation:snyk', 'sofia-demo', 'dev', 'Known issue, tracked separately.', '2024-12-16T18:00:00.000Z', '2024-12-16T18:00:00.000Z', false, 'https://github.example/demo-org/mobile-app/pull/105#issuecomment-50165'),
+  (50230, 'demo-org/mobile-app#105:conversation:snyk', 'sofia-demo', 'dev', 'Looking into it.', '2024-12-16T21:00:00.000Z', '2024-12-16T21:00:00.000Z', false, 'https://github.example/demo-org/mobile-app/pull/105#issuecomment-50230'),
+  (50192, 'demo-org/payments-api#120:conversation:sonarqube', 'sonarqubecloud[bot]', 'aikido', '## [![Quality Gate Failed]()](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1) **Quality Gate failed**  
+Failed conditions  
+[1 New Critical Issues](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1) (required ≤ 0)  
+[2 New Minor Issues](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1) (required ≤ 0)  
+  
+[See analysis details on SonarQube Cloud](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1)
+
+', '2024-10-16T21:00:00.000Z', '2024-10-16T21:00:00.000Z', false, 'https://github.example/demo-org/payments-api/pull/120#issuecomment-50192'),
+  (50279, 'demo-org/payments-api#120:conversation:dependabot', 'dependabot[bot]', 'aikido', 'Superseded by #53.', '2024-10-16T21:00:00.000Z', '2024-10-16T21:00:00.000Z', false, 'https://github.example/demo-org/payments-api/pull/120#issuecomment-50279'),
+  (50166, 'demo-org/payments-api#120:conversation:snyk', 'snyk-io[bot]', 'aikido', '### :white_check_mark: **Snyk checks have passed. No issues have been found so far.**
+
+| Status | Scan Engine | Critical | High | Medium | Low | Total (0) |
+|---|---|---|---|---|---|---|
+| :white_check_mark: | Open Source Security| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :white_check_mark: | Licenses| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :white_check_mark: | Code Security| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :white_check_mark: | Secrets| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |', '2024-10-17T00:00:00.000Z', '2024-10-17T00:00:00.000Z', false, 'https://github.example/demo-org/payments-api/pull/120#issuecomment-50166'),
+  (50280, 'demo-org/payments-api#120:conversation:snyk', 'luis-demo', 'dev', 'Looking into it.', '2024-10-17T18:00:00.000Z', '2024-10-17T18:00:00.000Z', false, 'https://github.example/demo-org/payments-api/pull/120#issuecomment-50280'),
+  (50167, 'demo-org/payments-api#120:conversation:snyk', 'sofia-demo', 'dev', 'Known issue, tracked separately.', '2024-10-18T02:00:00.000Z', '2024-10-18T02:00:00.000Z', false, 'https://github.example/demo-org/payments-api/pull/120#issuecomment-50167'),
+  (50193, 'demo-org/payments-api#120:conversation:snyk', 'pablo-demo', 'dev', 'Looking into it.', '2024-10-18T02:00:00.000Z', '2024-10-18T02:00:00.000Z', false, 'https://github.example/demo-org/payments-api/pull/120#issuecomment-50193'),
+  (50184, 'demo-org/mobile-app#116:conversation:sonarqube', 'sonarqubecloud[bot]', 'aikido', '## [![Quality Gate Failed]()](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1) **Quality Gate failed**  
+Failed conditions  
+[2 New Minor Issues](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1) (required ≤ 0)  
+  
+[See analysis details on SonarQube Cloud](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1)
+
+', '2024-11-04T00:00:00.000Z', '2024-11-04T00:00:00.000Z', false, 'https://github.example/demo-org/mobile-app/pull/116#issuecomment-50184'),
+  (50253, 'demo-org/mobile-app#116:conversation:dependabot', 'dependabot[bot]', 'aikido', 'Superseded by #70.', '2024-11-04T00:00:00.000Z', '2024-11-04T00:00:00.000Z', false, 'https://github.example/demo-org/mobile-app/pull/116#issuecomment-50253'),
+  (50168, 'demo-org/mobile-app#116:conversation:snyk', 'snyk-io[bot]', 'aikido', '### :no_entry: **Snyk checks have failed. 7 issues have been found so far.**
+
+| Status | Scan Engine | Critical | High | Medium | Low | Total (7) |
+|---|---|---|---|---|---|---|
+| :white_check_mark: | Open Source Security| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :no_entry: | Licenses| 0 | 7 | 0 | 0 | [ 7 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :white_check_mark: | Code Security| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :white_check_mark: | Secrets| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |', '2024-11-04T01:00:00.000Z', '2024-11-04T01:00:00.000Z', false, 'https://github.example/demo-org/mobile-app/pull/116#issuecomment-50168'),
+  (50185, 'demo-org/mobile-app#116:conversation:snyk', 'ana-demo', 'dev', 'Looking into it.', '2024-11-04T07:00:00.000Z', '2024-11-04T07:00:00.000Z', false, 'https://github.example/demo-org/mobile-app/pull/116#issuecomment-50185'),
+  (50198, 'demo-org/payments-api#102:conversation:sonarqube', 'sonarqubecloud[bot]', 'aikido', '## [![Quality Gate Failed]()](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1) **Quality Gate failed**  
+Failed conditions  
+[1 New Critical Issues](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1) (required ≤ 0)  
+[2 New Minor Issues](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1) (required ≤ 0)  
+  
+[See analysis details on SonarQube Cloud](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1)
+
+', '2024-12-22T05:00:00.000Z', '2024-12-22T05:00:00.000Z', false, 'https://github.example/demo-org/payments-api/pull/102#issuecomment-50198'),
+  (50252, 'demo-org/payments-api#102:conversation:dependabot', 'dependabot[bot]', 'aikido', 'Superseded by #63.', '2024-12-22T05:00:00.000Z', '2024-12-22T05:00:00.000Z', false, 'https://github.example/demo-org/payments-api/pull/102#issuecomment-50252'),
+  (50169, 'demo-org/payments-api#102:conversation:snyk', 'snyk-io[bot]', 'aikido', '### :no_entry: **Snyk checks have failed. 6 issues have been found so far.**
+
+| Status | Scan Engine | Critical | High | Medium | Low | Total (6) |
+|---|---|---|---|---|---|---|
+| :no_entry: | Open Source Security| 0 | 0 | 0 | 6 | [ 6 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :white_check_mark: | Licenses| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :white_check_mark: | Code Security| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :white_check_mark: | Secrets| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |', '2024-12-22T07:00:00.000Z', '2024-12-22T07:00:00.000Z', false, 'https://github.example/demo-org/payments-api/pull/102#issuecomment-50169'),
+  (50199, 'demo-org/payments-api#102:conversation:snyk', 'sofia-demo', 'dev', 'Known issue, tracked separately.', '2024-12-22T07:00:00.000Z', '2024-12-22T07:00:00.000Z', false, 'https://github.example/demo-org/payments-api/pull/102#issuecomment-50199'),
+  (50170, 'demo-org/mobile-app#112:conversation:snyk', 'snyk-io[bot]', 'aikido', '### :white_check_mark: **Snyk checks have passed. No issues have been found so far.**
+
+| Status | Scan Engine | Critical | High | Medium | Low | Total (0) |
+|---|---|---|---|---|---|---|
+| :white_check_mark: | Open Source Security| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :white_check_mark: | Licenses| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :white_check_mark: | Code Security| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :white_check_mark: | Secrets| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |', '2024-11-07T19:00:00.000Z', '2024-11-07T19:00:00.000Z', false, 'https://github.example/demo-org/mobile-app/pull/112#issuecomment-50170'),
+  (50194, 'demo-org/mobile-app#112:conversation:sonarqube', 'sonarqubecloud[bot]', 'aikido', '## [![Quality Gate Passed]()](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1) **Quality Gate passed**  
+Issues  
+[0 New issues](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1)  
+[0 Accepted issues](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1)
+
+Measures  
+[0 Security Hotspots](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1)  
+[100.0% Coverage on New Code](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1)  
+[0.0% Duplication on New Code](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1)  
+  
+[See analysis details on SonarQube Cloud](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1)
+
+', '2024-11-07T19:00:00.000Z', '2024-11-07T19:00:00.000Z', false, 'https://github.example/demo-org/mobile-app/pull/112#issuecomment-50194'),
+  (50258, 'demo-org/mobile-app#112:conversation:dependabot', 'dependabot[bot]', 'aikido', 'Superseded by #48.', '2024-11-07T19:00:00.000Z', '2024-11-07T19:00:00.000Z', false, 'https://github.example/demo-org/mobile-app/pull/112#issuecomment-50258'),
+  (50171, 'demo-org/mobile-app#112:conversation:dependabot', 'ana-demo', 'dev', 'Looking into it.', '2024-11-08T07:00:00.000Z', '2024-11-08T07:00:00.000Z', false, 'https://github.example/demo-org/mobile-app/pull/112#issuecomment-50171'),
+  (50195, 'demo-org/mobile-app#112:conversation:dependabot', 'sofia-demo', 'dev', 'Looking into it.', '2024-11-08T09:00:00.000Z', '2024-11-08T09:00:00.000Z', false, 'https://github.example/demo-org/mobile-app/pull/112#issuecomment-50195'),
+  (50209, 'demo-org/payments-api#109:conversation:sonarqube', 'sonarqubecloud[bot]', 'aikido', '## [![Quality Gate Failed]()](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1) **Quality Gate failed**  
+Failed conditions  
+[1 New Critical Issues](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1) (required ≤ 0)  
+[2 New Minor Issues](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1) (required ≤ 0)  
+  
+[See analysis details on SonarQube Cloud](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1)
+
+', '2024-11-25T06:00:00.000Z', '2024-11-25T06:00:00.000Z', false, 'https://github.example/demo-org/payments-api/pull/109#issuecomment-50209'),
+  (50172, 'demo-org/payments-api#109:conversation:snyk', 'snyk-io[bot]', 'aikido', '### :no_entry: **Snyk checks have failed. 5 issues have been found so far.**
+
+| Status | Scan Engine | Critical | High | Medium | Low | Total (5) |
+|---|---|---|---|---|---|---|
+| :white_check_mark: | Open Source Security| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :no_entry: | Licenses| 0 | 5 | 0 | 0 | [ 5 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :white_check_mark: | Code Security| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :white_check_mark: | Secrets| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |', '2024-11-25T07:00:00.000Z', '2024-11-25T07:00:00.000Z', false, 'https://github.example/demo-org/payments-api/pull/109#issuecomment-50172'),
+  (50251, 'demo-org/payments-api#109:conversation:dependabot', 'dependabot[bot]', 'aikido', 'Superseded by #68.', '2024-11-25T09:00:00.000Z', '2024-11-25T09:00:00.000Z', false, 'https://github.example/demo-org/payments-api/pull/109#issuecomment-50251'),
+  (50173, 'demo-org/payments-api#109:conversation:dependabot', 'marta-demo', 'dev', 'Looking into it.', '2024-11-26T06:00:00.000Z', '2024-11-26T06:00:00.000Z', false, 'https://github.example/demo-org/payments-api/pull/109#issuecomment-50173'),
+  (50174, 'demo-org/infra-terraform#117:conversation:snyk', 'snyk-io[bot]', 'aikido', '### :no_entry: **Snyk checks have failed. 9 issues have been found so far.**
+
+| Status | Scan Engine | Critical | High | Medium | Low | Total (9) |
+|---|---|---|---|---|---|---|
+| :white_check_mark: | Open Source Security| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :white_check_mark: | Licenses| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :white_check_mark: | Code Security| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :no_entry: | Secrets| 0 | 9 | 0 | 0 | [ 9 issues](https://app.snyk.io/org/demo/pr-checks/demo) |', '2024-10-14T03:00:00.000Z', '2024-10-14T03:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/117#issuecomment-50174'),
+  (50287, 'demo-org/infra-terraform#117:conversation:dependabot', 'dependabot[bot]', 'aikido', 'Superseded by #51.', '2024-10-14T03:00:00.000Z', '2024-10-14T03:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/117#issuecomment-50287'),
+  (50187, 'demo-org/infra-terraform#117:conversation:sonarqube', 'sonarqubecloud[bot]', 'aikido', '## [![Quality Gate Failed]()](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1) **Quality Gate failed**  
+Failed conditions  
+[3 New Major Issues](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1) (required ≤ 0)  
+  
+[See analysis details on SonarQube Cloud](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1)
+
+', '2024-10-14T07:00:00.000Z', '2024-10-14T07:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/117#issuecomment-50187'),
+  (50288, 'demo-org/infra-terraform#117:conversation:sonarqube', 'pablo-demo', 'dev', 'Looking into it.', '2024-10-14T16:00:00.000Z', '2024-10-14T16:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/117#issuecomment-50288'),
+  (50175, 'demo-org/infra-terraform#117:conversation:sonarqube', 'pablo-demo', 'dev', 'Known issue, tracked separately.', '2024-10-14T18:00:00.000Z', '2024-10-14T18:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/117#issuecomment-50175'),
+  (50200, 'demo-org/mobile-app#121:conversation:sonarqube', 'sonarqubecloud[bot]', 'aikido', '## [![Quality Gate Passed]()](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1) **Quality Gate passed**  
+Issues  
+[0 New issues](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1)  
+[0 Accepted issues](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1)
+
+Measures  
+[0 Security Hotspots](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1)  
+[100.0% Coverage on New Code](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1)  
+[0.0% Duplication on New Code](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1)  
+  
+[See analysis details on SonarQube Cloud](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1)
+
+', '2024-10-29T17:00:00.000Z', '2024-10-29T17:00:00.000Z', false, 'https://github.example/demo-org/mobile-app/pull/121#issuecomment-50200'),
+  (50262, 'demo-org/mobile-app#121:conversation:dependabot', 'dependabot[bot]', 'aikido', 'Superseded by #69.', '2024-10-29T18:00:00.000Z', '2024-10-29T18:00:00.000Z', false, 'https://github.example/demo-org/mobile-app/pull/121#issuecomment-50262'),
+  (50176, 'demo-org/mobile-app#121:conversation:snyk', 'snyk-io[bot]', 'aikido', '### :white_check_mark: **Snyk checks have passed. No issues have been found so far.**
+
+| Status | Scan Engine | Critical | High | Medium | Low | Total (0) |
+|---|---|---|---|---|---|---|
+| :white_check_mark: | Open Source Security| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :white_check_mark: | Licenses| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :white_check_mark: | Code Security| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :white_check_mark: | Secrets| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |', '2024-10-29T21:00:00.000Z', '2024-10-29T21:00:00.000Z', false, 'https://github.example/demo-org/mobile-app/pull/121#issuecomment-50176'),
+  (50177, 'demo-org/mobile-app#121:conversation:snyk', 'ana-demo', 'dev', 'Looking into it.', '2024-10-30T07:00:00.000Z', '2024-10-30T07:00:00.000Z', false, 'https://github.example/demo-org/mobile-app/pull/121#issuecomment-50177'),
+  (50178, 'demo-org/infra-terraform#105:conversation:snyk', 'snyk-io[bot]', 'aikido', '### :no_entry: **Snyk checks have failed. 5 issues have been found so far.**
+
+| Status | Scan Engine | Critical | High | Medium | Low | Total (5) |
+|---|---|---|---|---|---|---|
+| :white_check_mark: | Open Source Security| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :white_check_mark: | Licenses| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :no_entry: | Code Security| 5 | 0 | 0 | 0 | [ 5 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :white_check_mark: | Secrets| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |', '2024-11-18T02:00:00.000Z', '2024-11-18T02:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/105#issuecomment-50178'),
+  (50210, 'demo-org/infra-terraform#105:conversation:sonarqube', 'sonarqubecloud[bot]', 'aikido', '## [![Quality Gate Passed]()](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1) **Quality Gate passed**  
+Issues  
+[0 New issues](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1)  
+[0 Accepted issues](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1)
+
+Measures  
+[0 Security Hotspots](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1)  
+[100.0% Coverage on New Code](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1)  
+[0.0% Duplication on New Code](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1)  
+  
+[See analysis details on SonarQube Cloud](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1)
+
+', '2024-11-18T05:00:00.000Z', '2024-11-18T05:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/105#issuecomment-50210'),
+  (50289, 'demo-org/infra-terraform#105:conversation:dependabot', 'dependabot[bot]', 'aikido', 'Superseded by #33.', '2024-11-18T07:00:00.000Z', '2024-11-18T07:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/105#issuecomment-50289'),
+  (50205, 'demo-org/infra-terraform#119:conversation:sonarqube', 'sonarqubecloud[bot]', 'aikido', '## [![Quality Gate Failed]()](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1) **Quality Gate failed**  
+Failed conditions  
+[1 Security Hotspot](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1) (required ≤ 0)  
+[1 New Critical Issues](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1) (required ≤ 0)  
+  
+[See analysis details on SonarQube Cloud](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1)
+
+', '2024-11-18T18:00:00.000Z', '2024-11-18T18:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/119#issuecomment-50205'),
+  (50256, 'demo-org/infra-terraform#119:conversation:dependabot', 'dependabot[bot]', 'aikido', 'Superseded by #79.', '2024-11-18T19:00:00.000Z', '2024-11-18T19:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/119#issuecomment-50256'),
+  (50179, 'demo-org/infra-terraform#119:conversation:snyk', 'snyk-io[bot]', 'aikido', '### :no_entry: **Snyk checks have failed. 2 issues have been found so far.**
+
+| Status | Scan Engine | Critical | High | Medium | Low | Total (2) |
+|---|---|---|---|---|---|---|
+| :white_check_mark: | Open Source Security| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :white_check_mark: | Licenses| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :no_entry: | Code Security| 2 | 0 | 0 | 0 | [ 2 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :white_check_mark: | Secrets| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |', '2024-11-18T22:00:00.000Z', '2024-11-18T22:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/119#issuecomment-50179'),
+  (50257, 'demo-org/infra-terraform#119:conversation:snyk', 'ana-demo', 'dev', 'Looking into it.', '2024-11-19T07:00:00.000Z', '2024-11-19T07:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/119#issuecomment-50257'),
+  (50183, 'demo-org/mobile-app#111:conversation:sonarqube', 'sonarqubecloud[bot]', 'aikido', '## [![Quality Gate Failed]()](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1) **Quality Gate failed**  
+Failed conditions  
+[2 New Minor Issues](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1) (required ≤ 0)  
+  
+[See analysis details on SonarQube Cloud](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1)
+
+', '2024-11-03T01:00:00.000Z', '2024-11-03T01:00:00.000Z', false, 'https://github.example/demo-org/mobile-app/pull/111#issuecomment-50183'),
+  (50180, 'demo-org/mobile-app#111:conversation:snyk', 'snyk-io[bot]', 'aikido', '### :white_check_mark: **Snyk checks have passed. No issues have been found so far.**
+
+| Status | Scan Engine | Critical | High | Medium | Low | Total (0) |
+|---|---|---|---|---|---|---|
+| :white_check_mark: | Open Source Security| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :white_check_mark: | Licenses| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :white_check_mark: | Code Security| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :white_check_mark: | Secrets| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |', '2024-11-03T03:00:00.000Z', '2024-11-03T03:00:00.000Z', false, 'https://github.example/demo-org/mobile-app/pull/111#issuecomment-50180'),
+  (50248, 'demo-org/mobile-app#111:conversation:dependabot', 'dependabot[bot]', 'aikido', 'Superseded by #11.', '2024-11-03T04:00:00.000Z', '2024-11-03T04:00:00.000Z', false, 'https://github.example/demo-org/mobile-app/pull/111#issuecomment-50248'),
+  (50181, 'demo-org/mobile-app#111:conversation:dependabot', 'luis-demo', 'dev', 'Known issue, tracked separately.', '2024-11-03T23:00:00.000Z', '2024-11-03T23:00:00.000Z', false, 'https://github.example/demo-org/mobile-app/pull/111#issuecomment-50181'),
+  (50182, 'demo-org/web-portal#102:conversation:snyk', 'snyk-io[bot]', 'aikido', '### :no_entry: **Snyk checks have failed. 7 issues have been found so far.**
+
+| Status | Scan Engine | Critical | High | Medium | Low | Total (7) |
+|---|---|---|---|---|---|---|
+| :no_entry: | Open Source Security| 0 | 0 | 7 | 0 | [ 7 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :white_check_mark: | Licenses| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :white_check_mark: | Code Security| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :white_check_mark: | Secrets| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |', '2024-11-19T07:00:00.000Z', '2024-11-19T07:00:00.000Z', false, 'https://github.example/demo-org/web-portal/pull/102#issuecomment-50182'),
+  (50189, 'demo-org/web-portal#102:conversation:sonarqube', 'sonarqubecloud[bot]', 'aikido', '## [![Quality Gate Passed]()](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1) **Quality Gate passed**  
+Issues  
+[0 New issues](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1)  
+[0 Accepted issues](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1)
+
+Measures  
+[0 Security Hotspots](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1)  
+[100.0% Coverage on New Code](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1)  
+[0.0% Duplication on New Code](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1)  
+  
+[See analysis details on SonarQube Cloud](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1)
+
+', '2024-11-19T08:00:00.000Z', '2024-11-19T08:00:00.000Z', false, 'https://github.example/demo-org/web-portal/pull/102#issuecomment-50189'),
+  (50247, 'demo-org/web-portal#102:conversation:dependabot', 'dependabot[bot]', 'aikido', 'Superseded by #64.', '2024-11-19T10:00:00.000Z', '2024-11-19T10:00:00.000Z', false, 'https://github.example/demo-org/web-portal/pull/102#issuecomment-50247'),
+  (-10000000070000, 'demo-org/payments-api#900:pull_request:continuum', 'aws-continuum[bot]', 'aikido', '## Risk assessment
+
+**Severity: Medium**
+
+The order handler returns any order by id. The fix compares the order owner with the caller.
+
+Changed file: `src/orders/handler.ts`', '2024-12-22T12:00:00.000Z', '2024-12-22T12:00:00.000Z', false, 'https://github.example/demo-org/payments-api/pull/900'),
+  (90001, 'demo-org/payments-api#900:pull_request:continuum', 'pablo-demo', 'dev', 'Looking at the change.', '2024-12-22T20:00:00.000Z', '2024-12-22T20:00:00.000Z', false, 'https://github.example/demo-org/payments-api/pull/900#issuecomment-90001'),
+  (-10000000070001, 'demo-org/web-portal#900:pull_request:continuum', 'aws-continuum[bot]', 'aikido', '## Risk assessment
+
+**Severity: Critical**
+
+The export route skips the role check. The fix rejects callers without the reports role.
+
+Changed file: `src/reports/export.ts`', '2024-12-18T23:00:00.000Z', '2024-12-18T23:00:00.000Z', false, 'https://github.example/demo-org/web-portal/pull/900'),
+  (90002, 'demo-org/web-portal#900:pull_request:continuum', 'marta-demo', 'dev', 'Will review it tomorrow.', '2024-12-19T15:00:00.000Z', '2024-12-19T15:00:00.000Z', false, 'https://github.example/demo-org/web-portal/pull/900#issuecomment-90002'),
+  (90003, 'demo-org/web-portal#900:pull_request:continuum', 'marta-demo', 'dev', 'Looking at the change.', '2024-12-20T05:00:00.000Z', '2024-12-20T05:00:00.000Z', false, 'https://github.example/demo-org/web-portal/pull/900#issuecomment-90003'),
+  (-10000000070002, 'demo-org/infra-terraform#900:pull_request:continuum', 'aws-continuum[bot]', 'aikido', '## Risk assessment
+
+**Severity: High**
+
+The document query filters only by id. The fix adds the tenant to the filter.
+
+Changed file: `src/docs/queries.ts`', '2024-12-02T22:00:00.000Z', '2024-12-02T22:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/900'),
+  (-10000000070003, 'demo-org/mobile-app#900:pull_request:continuum', 'aws-continuum[bot]', 'aikido', '## Risk assessment
+
+**Severity: Low**
+
+The callback follows any redirect parameter. The fix allows only relative paths.
+
+Changed file: `src/auth/callback.ts`', '2024-12-15T12:00:00.000Z', '2024-12-15T12:00:00.000Z', false, 'https://github.example/demo-org/mobile-app/pull/900'),
+  (90004, 'demo-org/mobile-app#900:pull_request:continuum', 'sofia-demo', 'dev', 'Checked the test, this looks right.', '2024-12-15T19:00:00.000Z', '2024-12-15T19:00:00.000Z', false, 'https://github.example/demo-org/mobile-app/pull/900#issuecomment-90004'),
+  (-10000000070004, 'demo-org/payments-api#901:pull_request:continuum', 'aws-continuum[bot]', 'aikido', '## Risk assessment
+
+**Severity: High**
+
+The order handler returns any order by id. The fix compares the order owner with the caller.
+
+Changed file: `src/orders/handler.ts`', '2024-12-23T23:00:00.000Z', '2024-12-23T23:00:00.000Z', false, 'https://github.example/demo-org/payments-api/pull/901'),
+  (-10000000070005, 'demo-org/web-portal#901:pull_request:continuum', 'aws-continuum[bot]', 'aikido', '## Risk assessment
+
+**Severity: High**
+
+The export route skips the role check. The fix rejects callers without the reports role.
+
+Changed file: `src/reports/export.ts`', '2024-12-13T18:00:00.000Z', '2024-12-13T18:00:00.000Z', false, 'https://github.example/demo-org/web-portal/pull/901'),
+  (-10000000070006, 'demo-org/infra-terraform#901:pull_request:continuum', 'aws-continuum[bot]', 'aikido', '## Risk assessment
+
+**Severity: High**
+
+The document query filters only by id. The fix adds the tenant to the filter.
+
+Changed file: `src/docs/queries.ts`', '2024-12-29T14:00:00.000Z', '2024-12-29T14:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/901'),
+  (90005, 'demo-org/infra-terraform#901:pull_request:continuum', 'pablo-demo', 'dev', 'Will review it tomorrow.', '2024-12-30T07:00:00.000Z', '2024-12-30T07:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/901#issuecomment-90005'),
+  (90006, 'demo-org/infra-terraform#901:pull_request:continuum', 'pablo-demo', 'dev', 'Looking at the change.', '2024-12-30T18:00:00.000Z', '2024-12-30T18:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/901#issuecomment-90006'),
+  (-10000000070007, 'demo-org/mobile-app#901:pull_request:continuum', 'aws-continuum[bot]', 'aikido', '## Risk assessment
+
+**Severity: High**
+
+The callback follows any redirect parameter. The fix allows only relative paths.
+
+Changed file: `src/auth/callback.ts`', '2024-11-26T18:00:00.000Z', '2024-11-26T18:00:00.000Z', false, 'https://github.example/demo-org/mobile-app/pull/901'),
+  (-10000000070008, 'demo-org/payments-api#902:pull_request:continuum', 'aws-continuum[bot]', 'aikido', '## Risk assessment
+
+**Severity: Low**
+
+The order handler returns any order by id. The fix compares the order owner with the caller.
+
+Changed file: `src/orders/handler.ts`', '2024-12-14T21:00:00.000Z', '2024-12-14T21:00:00.000Z', false, 'https://github.example/demo-org/payments-api/pull/902'),
+  (-10000000070009, 'demo-org/web-portal#902:pull_request:continuum', 'aws-continuum[bot]', 'aikido', '## Risk assessment
+
+**Severity: High**
+
+The export route skips the role check. The fix rejects callers without the reports role.
+
+Changed file: `src/reports/export.ts`', '2024-12-12T16:00:00.000Z', '2024-12-12T16:00:00.000Z', false, 'https://github.example/demo-org/web-portal/pull/902'),
+  (90007, 'demo-org/web-portal#902:pull_request:continuum', 'sofia-demo', 'dev', 'Will review it tomorrow.', '2024-12-13T12:00:00.000Z', '2024-12-13T12:00:00.000Z', false, 'https://github.example/demo-org/web-portal/pull/902#issuecomment-90007'),
+  (90008, 'demo-org/web-portal#902:pull_request:continuum', 'sofia-demo', 'dev', 'Will review it tomorrow.', '2024-12-13T13:00:00.000Z', '2024-12-13T13:00:00.000Z', false, 'https://github.example/demo-org/web-portal/pull/902#issuecomment-90008'),
+  (-10000000070010, 'demo-org/infra-terraform#902:pull_request:continuum', 'aws-continuum[bot]', 'aikido', '## Risk assessment
+
+**Severity: Low**
+
+The document query filters only by id. The fix adds the tenant to the filter.
+
+Changed file: `src/docs/queries.ts`', '2024-12-24T16:00:00.000Z', '2024-12-24T16:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/902'),
+  (-10000000070011, 'demo-org/mobile-app#902:pull_request:continuum', 'aws-continuum[bot]', 'aikido', '## Risk assessment
+
+**Severity: Low**
+
+The callback follows any redirect parameter. The fix allows only relative paths.
+
+Changed file: `src/auth/callback.ts`', '2024-11-27T03:00:00.000Z', '2024-11-27T03:00:00.000Z', false, 'https://github.example/demo-org/mobile-app/pull/902'),
+  (-10000000070012, 'demo-org/payments-api#903:pull_request:continuum', 'aws-continuum[bot]', 'aikido', '## Risk assessment
+
+**Severity: High**
+
+The order handler returns any order by id. The fix compares the order owner with the caller.
+
+Changed file: `src/orders/handler.ts`', '2024-12-29T13:00:00.000Z', '2024-12-29T13:00:00.000Z', false, 'https://github.example/demo-org/payments-api/pull/903'),
+  (90009, 'demo-org/payments-api#903:pull_request:continuum', 'ana-demo', 'dev', 'Will review it tomorrow.', '2024-12-30T05:00:00.000Z', '2024-12-30T05:00:00.000Z', false, 'https://github.example/demo-org/payments-api/pull/903#issuecomment-90009'),
+  (-10000000070013, 'demo-org/web-portal#903:pull_request:continuum', 'aws-continuum[bot]', 'aikido', '## Risk assessment
+
+**Severity: Critical**
+
+The export route skips the role check. The fix rejects callers without the reports role.
+
+Changed file: `src/reports/export.ts`', '2024-12-23T14:00:00.000Z', '2024-12-23T14:00:00.000Z', false, 'https://github.example/demo-org/web-portal/pull/903'),
+  (-10000000070014, 'demo-org/infra-terraform#903:pull_request:continuum', 'aws-continuum[bot]', 'aikido', '## Risk assessment
+
+**Severity: Low**
+
+The document query filters only by id. The fix adds the tenant to the filter.
+
+Changed file: `src/docs/queries.ts`', '2024-12-12T18:00:00.000Z', '2024-12-12T18:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/903'),
+  (90010, 'demo-org/infra-terraform#903:pull_request:continuum', 'marta-demo', 'dev', 'Checked the test, this looks right.', '2024-12-12T23:00:00.000Z', '2024-12-12T23:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/903#issuecomment-90010'),
+  (90011, 'demo-org/infra-terraform#903:pull_request:continuum', 'marta-demo', 'dev', 'Checked the test, this looks right.', '2024-12-13T07:00:00.000Z', '2024-12-13T07:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/903#issuecomment-90011'),
+  (-10000000070015, 'demo-org/mobile-app#903:pull_request:continuum', 'aws-continuum[bot]', 'aikido', '## Risk assessment
+
+**Severity: Medium**
+
+The callback follows any redirect parameter. The fix allows only relative paths.
+
+Changed file: `src/auth/callback.ts`', '2024-12-05T08:00:00.000Z', '2024-12-05T08:00:00.000Z', false, 'https://github.example/demo-org/mobile-app/pull/903'),
+  (90012, 'demo-org/mobile-app#903:pull_request:continuum', 'sofia-demo', 'dev', 'Looking at the change.', '2024-12-06T04:00:00.000Z', '2024-12-06T04:00:00.000Z', false, 'https://github.example/demo-org/mobile-app/pull/903#issuecomment-90012'),
+  (-10000000070016, 'demo-org/payments-api#904:pull_request:continuum', 'aws-continuum[bot]', 'aikido', '## Risk assessment
+
+**Severity: High**
+
+The order handler returns any order by id. The fix compares the order owner with the caller.
+
+Changed file: `src/orders/handler.ts`', '2024-12-11T08:00:00.000Z', '2024-12-11T08:00:00.000Z', false, 'https://github.example/demo-org/payments-api/pull/904'),
+  (-10000000070017, 'demo-org/web-portal#904:pull_request:continuum', 'aws-continuum[bot]', 'aikido', '## Risk assessment
+
+**Severity: Medium**
+
+The export route skips the role check. The fix rejects callers without the reports role.
+
+Changed file: `src/reports/export.ts`', '2024-12-23T02:00:00.000Z', '2024-12-23T02:00:00.000Z', false, 'https://github.example/demo-org/web-portal/pull/904'),
+  (90013, 'demo-org/web-portal#904:pull_request:continuum', 'marta-demo', 'dev', 'Will review it tomorrow.', '2024-12-23T05:00:00.000Z', '2024-12-23T05:00:00.000Z', false, 'https://github.example/demo-org/web-portal/pull/904#issuecomment-90013'),
+  (90014, 'demo-org/web-portal#904:pull_request:continuum', 'marta-demo', 'dev', 'Will review it tomorrow.', '2024-12-24T00:00:00.000Z', '2024-12-24T00:00:00.000Z', false, 'https://github.example/demo-org/web-portal/pull/904#issuecomment-90014'),
+  (-10000000070018, 'demo-org/infra-terraform#904:pull_request:continuum', 'aws-continuum[bot]', 'aikido', '## Risk assessment
+
+**Severity: High**
+
+The document query filters only by id. The fix adds the tenant to the filter.
+
+Changed file: `src/docs/queries.ts`', '2024-12-04T04:00:00.000Z', '2024-12-04T04:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/904'),
+  (90015, 'demo-org/infra-terraform#904:pull_request:continuum', 'luis-demo', 'dev', 'Will review it tomorrow.', '2024-12-04T22:00:00.000Z', '2024-12-04T22:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/904#issuecomment-90015'),
+  (-10000000070019, 'demo-org/mobile-app#904:pull_request:continuum', 'aws-continuum[bot]', 'aikido', '## Risk assessment
+
+**Severity: High**
+
+The callback follows any redirect parameter. The fix allows only relative paths.
+
+Changed file: `src/auth/callback.ts`', '2024-12-21T06:00:00.000Z', '2024-12-21T06:00:00.000Z', false, 'https://github.example/demo-org/mobile-app/pull/904'),
+  (-10000000070020, 'demo-org/payments-api#905:pull_request:continuum', 'aws-continuum[bot]', 'aikido', '## Risk assessment
+
+**Severity: High**
+
+The order handler returns any order by id. The fix compares the order owner with the caller.
+
+Changed file: `src/orders/handler.ts`', '2024-12-24T23:00:00.000Z', '2024-12-24T23:00:00.000Z', false, 'https://github.example/demo-org/payments-api/pull/905'),
+  (-10000000070021, 'demo-org/web-portal#905:pull_request:continuum', 'aws-continuum[bot]', 'aikido', '## Risk assessment
+
+**Severity: Low**
+
+The export route skips the role check. The fix rejects callers without the reports role.
+
+Changed file: `src/reports/export.ts`', '2025-01-01T04:00:00.000Z', '2025-01-01T04:00:00.000Z', false, 'https://github.example/demo-org/web-portal/pull/905'),
+  (90016, 'demo-org/web-portal#905:pull_request:continuum', 'ana-demo', 'dev', 'Will review it tomorrow.', '2025-01-01T05:00:00.000Z', '2025-01-01T05:00:00.000Z', false, 'https://github.example/demo-org/web-portal/pull/905#issuecomment-90016'),
+  (-10000000070022, 'demo-org/infra-terraform#905:pull_request:continuum', 'aws-continuum[bot]', 'aikido', '## Risk assessment
+
+**Severity: Medium**
+
+The document query filters only by id. The fix adds the tenant to the filter.
+
+Changed file: `src/docs/queries.ts`', '2024-12-05T01:00:00.000Z', '2024-12-05T01:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/905'),
+  (90017, 'demo-org/infra-terraform#905:pull_request:continuum', 'marta-demo', 'dev', 'Checked the test, this looks right.', '2024-12-05T05:00:00.000Z', '2024-12-05T05:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/905#issuecomment-90017'),
+  (90018, 'demo-org/infra-terraform#905:pull_request:continuum', 'marta-demo', 'dev', 'Looking at the change.', '2024-12-05T18:00:00.000Z', '2024-12-05T18:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/905#issuecomment-90018'),
+  (-10000000070023, 'demo-org/mobile-app#905:pull_request:continuum', 'aws-continuum[bot]', 'aikido', '## Risk assessment
+
+**Severity: High**
+
+The callback follows any redirect parameter. The fix allows only relative paths.
+
+Changed file: `src/auth/callback.ts`', '2024-12-29T19:00:00.000Z', '2024-12-29T19:00:00.000Z', false, 'https://github.example/demo-org/mobile-app/pull/905'),
+  (-10000000070024, 'demo-org/payments-api#906:pull_request:continuum', 'aws-continuum[bot]', 'aikido', '## Risk assessment
+
+**Severity: Low**
+
+The order handler returns any order by id. The fix compares the order owner with the caller.
+
+Changed file: `src/orders/handler.ts`', '2024-12-31T20:00:00.000Z', '2024-12-31T20:00:00.000Z', false, 'https://github.example/demo-org/payments-api/pull/906'),
+  (90019, 'demo-org/payments-api#906:pull_request:continuum', 'luis-demo', 'dev', 'Looking at the change.', '2024-12-31T22:00:00.000Z', '2024-12-31T22:00:00.000Z', false, 'https://github.example/demo-org/payments-api/pull/906#issuecomment-90019'),
+  (-10000000070025, 'demo-org/web-portal#906:pull_request:continuum', 'aws-continuum[bot]', 'aikido', '## Risk assessment
+
+**Severity: High**
+
+The export route skips the role check. The fix rejects callers without the reports role.
+
+Changed file: `src/reports/export.ts`', '2024-12-08T12:00:00.000Z', '2024-12-08T12:00:00.000Z', false, 'https://github.example/demo-org/web-portal/pull/906'),
+  (90020, 'demo-org/web-portal#906:pull_request:continuum', 'luis-demo', 'dev', 'Checked the test, this looks right.', '2024-12-08T21:00:00.000Z', '2024-12-08T21:00:00.000Z', false, 'https://github.example/demo-org/web-portal/pull/906#issuecomment-90020'),
+  (90021, 'demo-org/web-portal#906:pull_request:continuum', 'luis-demo', 'dev', 'Looking at the change.', '2024-12-08T22:00:00.000Z', '2024-12-08T22:00:00.000Z', false, 'https://github.example/demo-org/web-portal/pull/906#issuecomment-90021'),
+  (-10000000070026, 'demo-org/infra-terraform#906:pull_request:continuum', 'aws-continuum[bot]', 'aikido', '## Risk assessment
+
+**Severity: Medium**
+
+The document query filters only by id. The fix adds the tenant to the filter.
+
+Changed file: `src/docs/queries.ts`', '2024-12-04T19:00:00.000Z', '2024-12-04T19:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/906'),
+  (-10000000070027, 'demo-org/mobile-app#906:pull_request:continuum', 'aws-continuum[bot]', 'aikido', '## Risk assessment
+
+**Severity: Low**
+
+The callback follows any redirect parameter. The fix allows only relative paths.
+
+Changed file: `src/auth/callback.ts`', '2024-12-12T07:00:00.000Z', '2024-12-12T07:00:00.000Z', false, 'https://github.example/demo-org/mobile-app/pull/906'),
+  (90022, 'demo-org/mobile-app#906:pull_request:continuum', 'ana-demo', 'dev', 'Looking at the change.', '2024-12-13T00:00:00.000Z', '2024-12-13T00:00:00.000Z', false, 'https://github.example/demo-org/mobile-app/pull/906#issuecomment-90022'),
+  (-10000000070028, 'demo-org/payments-api#907:pull_request:continuum', 'aws-continuum[bot]', 'aikido', '## Risk assessment
+
+**Severity: High**
+
+The order handler returns any order by id. The fix compares the order owner with the caller.
+
+Changed file: `src/orders/handler.ts`', '2024-12-07T22:00:00.000Z', '2024-12-07T22:00:00.000Z', false, 'https://github.example/demo-org/payments-api/pull/907'),
+  (-10000000070029, 'demo-org/web-portal#907:pull_request:continuum', 'aws-continuum[bot]', 'aikido', '## Risk assessment
+
+**Severity: Medium**
+
+The export route skips the role check. The fix rejects callers without the reports role.
+
+Changed file: `src/reports/export.ts`', '2024-12-18T02:00:00.000Z', '2024-12-18T02:00:00.000Z', false, 'https://github.example/demo-org/web-portal/pull/907'),
+  (-10000000070030, 'demo-org/infra-terraform#907:pull_request:continuum', 'aws-continuum[bot]', 'aikido', '## Risk assessment
+
+**Severity: Low**
+
+The document query filters only by id. The fix adds the tenant to the filter.
+
+Changed file: `src/docs/queries.ts`', '2024-12-26T10:00:00.000Z', '2024-12-26T10:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/907'),
+  (90023, 'demo-org/infra-terraform#907:pull_request:continuum', 'luis-demo', 'dev', 'Checked the test, this looks right.', '2024-12-27T06:00:00.000Z', '2024-12-27T06:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/907#issuecomment-90023'),
+  (90024, 'demo-org/infra-terraform#907:pull_request:continuum', 'luis-demo', 'dev', 'Checked the test, this looks right.', '2024-12-28T01:00:00.000Z', '2024-12-28T01:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/907#issuecomment-90024'),
+  (-10000000070031, 'demo-org/mobile-app#907:pull_request:continuum', 'aws-continuum[bot]', 'aikido', '## Risk assessment
+
+**Severity: High**
+
+The callback follows any redirect parameter. The fix allows only relative paths.
+
+Changed file: `src/auth/callback.ts`', '2024-12-30T14:00:00.000Z', '2024-12-30T14:00:00.000Z', false, 'https://github.example/demo-org/mobile-app/pull/907'),
+  (-10000000070032, 'demo-org/payments-api#908:pull_request:continuum', 'aws-continuum[bot]', 'aikido', '## Risk assessment
+
+**Severity: Critical**
+
+The order handler returns any order by id. The fix compares the order owner with the caller.
+
+Changed file: `src/orders/handler.ts`', '2024-12-07T19:00:00.000Z', '2024-12-07T19:00:00.000Z', false, 'https://github.example/demo-org/payments-api/pull/908'),
+  (-10000000070033, 'demo-org/web-portal#908:pull_request:continuum', 'aws-continuum[bot]', 'aikido', '## Risk assessment
+
+**Severity: Low**
+
+The export route skips the role check. The fix rejects callers without the reports role.
+
+Changed file: `src/reports/export.ts`', '2024-12-21T21:00:00.000Z', '2024-12-21T21:00:00.000Z', false, 'https://github.example/demo-org/web-portal/pull/908'),
+  (90025, 'demo-org/web-portal#908:pull_request:continuum', 'ana-demo', 'dev', 'Checked the test, this looks right.', '2024-12-22T10:00:00.000Z', '2024-12-22T10:00:00.000Z', false, 'https://github.example/demo-org/web-portal/pull/908#issuecomment-90025'),
+  (90026, 'demo-org/web-portal#908:pull_request:continuum', 'ana-demo', 'dev', 'Looking at the change.', '2024-12-22T17:00:00.000Z', '2024-12-22T17:00:00.000Z', false, 'https://github.example/demo-org/web-portal/pull/908#issuecomment-90026'),
+  (-10000000070034, 'demo-org/infra-terraform#908:pull_request:continuum', 'aws-continuum[bot]', 'aikido', '## Risk assessment
+
+**Severity: Medium**
+
+The document query filters only by id. The fix adds the tenant to the filter.
+
+Changed file: `src/docs/queries.ts`', '2024-12-01T23:00:00.000Z', '2024-12-01T23:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/908'),
+  (-10000000070035, 'demo-org/mobile-app#908:pull_request:continuum', 'aws-continuum[bot]', 'aikido', '## Risk assessment
+
+**Severity: Low**
+
+The callback follows any redirect parameter. The fix allows only relative paths.
+
+Changed file: `src/auth/callback.ts`', '2024-12-23T00:00:00.000Z', '2024-12-23T00:00:00.000Z', false, 'https://github.example/demo-org/mobile-app/pull/908'),
+  (-10000000070036, 'demo-org/payments-api#909:pull_request:continuum', 'aws-continuum[bot]', 'aikido', '## Risk assessment
+
+**Severity: Low**
+
+The order handler returns any order by id. The fix compares the order owner with the caller.
+
+Changed file: `src/orders/handler.ts`', '2024-12-06T04:00:00.000Z', '2024-12-06T04:00:00.000Z', false, 'https://github.example/demo-org/payments-api/pull/909'),
+  (90027, 'demo-org/payments-api#909:pull_request:continuum', 'ana-demo', 'dev', 'Will review it tomorrow.', '2024-12-06T08:00:00.000Z', '2024-12-06T08:00:00.000Z', false, 'https://github.example/demo-org/payments-api/pull/909#issuecomment-90027'),
+  (-10000000070037, 'demo-org/web-portal#909:pull_request:continuum', 'aws-continuum[bot]', 'aikido', '## Risk assessment
+
+**Severity: Critical**
+
+The export route skips the role check. The fix rejects callers without the reports role.
+
+Changed file: `src/reports/export.ts`', '2024-12-16T21:00:00.000Z', '2024-12-16T21:00:00.000Z', false, 'https://github.example/demo-org/web-portal/pull/909'),
+  (-10000000070038, 'demo-org/infra-terraform#909:pull_request:continuum', 'aws-continuum[bot]', 'aikido', '## Risk assessment
+
+**Severity: Low**
+
+The document query filters only by id. The fix adds the tenant to the filter.
+
+Changed file: `src/docs/queries.ts`', '2024-12-15T13:00:00.000Z', '2024-12-15T13:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/909'),
+  (90028, 'demo-org/infra-terraform#909:pull_request:continuum', 'pablo-demo', 'dev', 'Looking at the change.', '2024-12-16T09:00:00.000Z', '2024-12-16T09:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/909#issuecomment-90028'),
+  (90029, 'demo-org/infra-terraform#909:pull_request:continuum', 'pablo-demo', 'dev', 'Looking at the change.', '2024-12-16T10:00:00.000Z', '2024-12-16T10:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/909#issuecomment-90029'),
+  (-10000000070039, 'demo-org/mobile-app#909:pull_request:continuum', 'aws-continuum[bot]', 'aikido', '## Risk assessment
+
+**Severity: Low**
+
+The callback follows any redirect parameter. The fix allows only relative paths.
+
+Changed file: `src/auth/callback.ts`', '2024-12-18T21:00:00.000Z', '2024-12-18T21:00:00.000Z', false, 'https://github.example/demo-org/mobile-app/pull/909'),
+  (90030, 'demo-org/mobile-app#909:pull_request:continuum', 'sofia-demo', 'dev', 'Checked the test, this looks right.', '2024-12-19T09:00:00.000Z', '2024-12-19T09:00:00.000Z', false, 'https://github.example/demo-org/mobile-app/pull/909#issuecomment-90030'),
+  (120005, 'gitlab.com/demo-group/web-frontend#1:inline:120005', 'aikido-security-bot', 'aikido', '**Medium** | Dockerfile runs container as root', '2024-11-09T01:00:00.000Z', '2024-11-09T01:00:00.000Z', false, 'https://gitlab.example/demo-group/web-frontend/-/merge_requests/1#note_120005'),
+  (120015, 'gitlab.com/demo-group/web-frontend#3:inline:120015', 'aikido-security-bot', 'aikido', '**Critical** | License GPL-3.0 incompatible with project policy', '2024-11-30T13:00:00.000Z', '2024-11-30T13:00:00.000Z', false, 'https://gitlab.example/demo-group/web-frontend/-/merge_requests/3#note_120015'),
+  (120016, 'gitlab.com/demo-group/web-frontend#3:inline:120016', 'aikido-security-bot', 'aikido', '**High** | Terraform resource allows public access', '2024-11-30T14:00:00.000Z', '2024-11-30T14:00:00.000Z', false, 'https://gitlab.example/demo-group/web-frontend/-/merge_requests/3#note_120016'),
+  (120003, 'gitlab.com/demo-group/payments-service#1:inline:120003', 'aikido-security-bot', 'aikido', '**Low** | Secret token committed in source file', '2024-12-12T15:00:00.000Z', '2024-12-12T15:00:00.000Z', false, 'https://gitlab.example/demo-group/payments-service/-/merge_requests/1#note_120003'),
+  (120004, 'gitlab.com/demo-group/payments-service#1:inline:120003', 'marta-demo', 'dev', 'We will handle it in another MR.', '2024-12-12T18:00:00.000Z', '2024-12-12T18:00:00.000Z', false, 'https://gitlab.example/demo-group/payments-service/-/merge_requests/1#note_120004'),
+  (120001, 'gitlab.com/demo-group/payments-service#1:inline:120001', 'aikido-security-bot', 'aikido', '**High** | XSS: unsanitized input rendered in template', '2024-12-12T18:00:00.000Z', '2024-12-12T18:00:00.000Z', false, 'https://gitlab.example/demo-group/payments-service/-/merge_requests/1#note_120001'),
+  (120002, 'gitlab.com/demo-group/payments-service#1:inline:120001', 'marta-demo', 'dev', 'We will handle it in another MR.', '2024-12-13T21:00:00.000Z', '2024-12-13T21:00:00.000Z', false, 'https://gitlab.example/demo-group/payments-service/-/merge_requests/1#note_120002'),
+  (120007, 'gitlab.com/demo-group/payments-service#2:inline:120007', 'aikido-security-bot', 'aikido', '**High** | License GPL-3.0 incompatible with project policy', '2024-12-17T03:00:00.000Z', '2024-12-17T03:00:00.000Z', false, 'https://gitlab.example/demo-group/payments-service/-/merge_requests/2#note_120007'),
+  (120008, 'gitlab.com/demo-group/payments-service#2:inline:120007', 'luis-demo', 'dev', 'False positive in this case.', '2024-12-17T17:00:00.000Z', '2024-12-17T17:00:00.000Z', false, 'https://gitlab.example/demo-group/payments-service/-/merge_requests/2#note_120008'),
+  (120006, 'gitlab.com/demo-group/payments-service#2:inline:120006', 'aikido-security-bot', 'aikido', '**Medium** | Outdated dependency lodash, upgrade recommended', '2024-12-17T06:00:00.000Z', '2024-12-17T06:00:00.000Z', false, 'https://gitlab.example/demo-group/payments-service/-/merge_requests/2#note_120006'),
+  (120011, 'gitlab.com/demo-group/web-frontend#2:inline:120011', 'aikido-security-bot', 'aikido', '**Low** | Hardcoded credential detected in configuration', '2024-12-22T11:00:00.000Z', '2024-12-22T11:00:00.000Z', false, 'https://gitlab.example/demo-group/web-frontend/-/merge_requests/2#note_120011'),
+  (120012, 'gitlab.com/demo-group/web-frontend#2:inline:120011', 'ana-demo', 'dev', 'We will handle it in another MR.', '2024-12-22T16:00:00.000Z', '2024-12-22T16:00:00.000Z', false, 'https://gitlab.example/demo-group/web-frontend/-/merge_requests/2#note_120012'),
+  (120009, 'gitlab.com/demo-group/web-frontend#2:inline:120009', 'aikido-security-bot', 'aikido', '**High** | Secret token committed in source file', '2024-12-22T15:00:00.000Z', '2024-12-22T15:00:00.000Z', false, 'https://gitlab.example/demo-group/web-frontend/-/merge_requests/2#note_120009'),
+  (120010, 'gitlab.com/demo-group/web-frontend#2:inline:120009', 'ana-demo', 'dev', 'We will handle it in another MR.', '2024-12-23T09:00:00.000Z', '2024-12-23T09:00:00.000Z', false, 'https://gitlab.example/demo-group/web-frontend/-/merge_requests/2#note_120010'),
+  (120019, 'gitlab.com/demo-group/web-frontend#4:inline:120019', 'aikido-security-bot', 'aikido', '**Medium** | Secret token committed in source file', '2024-12-28T07:00:00.000Z', '2024-12-28T07:00:00.000Z', false, 'https://gitlab.example/demo-group/web-frontend/-/merge_requests/4#note_120019'),
+  (120020, 'gitlab.com/demo-group/web-frontend#4:inline:120019', 'sofia-demo', 'dev', 'False positive in this case.', '2024-12-28T10:00:00.000Z', '2024-12-28T10:00:00.000Z', false, 'https://gitlab.example/demo-group/web-frontend/-/merge_requests/4#note_120020'),
+  (120013, 'gitlab.com/demo-group/payments-service#3:inline:120013', 'aikido-security-bot', 'aikido', '**Critical** | Dockerfile runs container as root', '2024-12-29T16:00:00.000Z', '2024-12-29T16:00:00.000Z', false, 'https://gitlab.example/demo-group/payments-service/-/merge_requests/3#note_120013'),
+  (120014, 'gitlab.com/demo-group/payments-service#3:inline:120013', 'ana-demo', 'dev', 'We will handle it in another MR.', '2024-12-29T17:00:00.000Z', '2024-12-29T17:00:00.000Z', false, 'https://gitlab.example/demo-group/payments-service/-/merge_requests/3#note_120014'),
+  (120017, 'gitlab.com/demo-group/payments-service#4:inline:120017', 'aikido-security-bot', 'aikido', '**High** | Terraform resource allows public access', '2024-12-30T15:00:00.000Z', '2024-12-30T15:00:00.000Z', false, 'https://gitlab.example/demo-group/payments-service/-/merge_requests/4#note_120017'),
+  (120018, 'gitlab.com/demo-group/payments-service#4:inline:120017', 'luis-demo', 'dev', 'False positive in this case.', '2024-12-31T17:00:00.000Z', '2024-12-31T17:00:00.000Z', false, 'https://gitlab.example/demo-group/payments-service/-/merge_requests/4#note_120018'),
+  (120021, 'gitlab.com/demo-group/payments-service#1:conversation:snyk', 'snyk-bot', 'aikido', '### :no_entry: **Snyk checks have failed. 9 issues have been found so far.**
+
+| Status | Scan Engine | Critical | High | Medium | Low | Total (9) |
+|---|---|---|---|---|---|---|
+| :white_check_mark: | Open Source Security| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :white_check_mark: | Licenses| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :no_entry: | Code Security| 0 | 0 | 9 | 0 | [ 9 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :white_check_mark: | Secrets| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |', '2024-12-12T15:00:00.000Z', '2024-12-12T15:00:00.000Z', false, 'https://gitlab.example/demo-group/payments-service/-/merge_requests/1#note_120021'),
+  (120022, 'gitlab.com/demo-group/payments-service#1:conversation:snyk', 'marta-demo', 'dev', 'Looking into it.', '2024-12-13T15:00:00.000Z', '2024-12-13T15:00:00.000Z', false, 'https://gitlab.example/demo-group/payments-service/-/merge_requests/1#note_120022'),
+  (120023, 'gitlab.com/demo-group/payments-service#2:conversation:snyk', 'snyk-bot', 'aikido', '### :no_entry: **Snyk checks have failed. 8 issues have been found so far.**
+
+| Status | Scan Engine | Critical | High | Medium | Low | Total (8) |
+|---|---|---|---|---|---|---|
+| :white_check_mark: | Open Source Security| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :white_check_mark: | Licenses| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :no_entry: | Code Security| 0 | 0 | 8 | 0 | [ 8 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :white_check_mark: | Secrets| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |', '2024-12-17T07:00:00.000Z', '2024-12-17T07:00:00.000Z', false, 'https://gitlab.example/demo-group/payments-service/-/merge_requests/2#note_120023'),
+  (120024, 'gitlab.com/demo-group/web-frontend#3:conversation:snyk', 'snyk-bot', 'aikido', '### :white_check_mark: **Snyk checks have passed. No issues have been found so far.**
+
+| Status | Scan Engine | Critical | High | Medium | Low | Total (0) |
+|---|---|---|---|---|---|---|
+| :white_check_mark: | Open Source Security| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :white_check_mark: | Licenses| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :white_check_mark: | Code Security| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :white_check_mark: | Secrets| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |', '2024-11-30T13:00:00.000Z', '2024-11-30T13:00:00.000Z', false, 'https://gitlab.example/demo-group/web-frontend/-/merge_requests/3#note_120024'),
+  (120025, 'gitlab.com/demo-group/web-frontend#3:conversation:snyk', 'pablo-demo', 'dev', 'Looking into it.', '2024-11-30T18:00:00.000Z', '2024-11-30T18:00:00.000Z', false, 'https://gitlab.example/demo-group/web-frontend/-/merge_requests/3#note_120025'),
+  (120026, 'gitlab.com/demo-group/web-frontend#4:conversation:snyk', 'snyk-bot', 'aikido', '### :no_entry: **Snyk checks have failed. 7 issues have been found so far.**
+
+| Status | Scan Engine | Critical | High | Medium | Low | Total (7) |
+|---|---|---|---|---|---|---|
+| :white_check_mark: | Open Source Security| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :white_check_mark: | Licenses| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :no_entry: | Code Security| 0 | 0 | 0 | 7 | [ 7 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
+| :white_check_mark: | Secrets| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |', '2024-12-28T05:00:00.000Z', '2024-12-28T05:00:00.000Z', false, 'https://gitlab.example/demo-group/web-frontend/-/merge_requests/4#note_120026'),
+  (120027, 'gitlab.com/demo-group/web-frontend#4:conversation:snyk', 'sofia-demo', 'dev', 'Known issue, tracked separately.', '2024-12-29T00:00:00.000Z', '2024-12-29T00:00:00.000Z', false, 'https://gitlab.example/demo-group/web-frontend/-/merge_requests/4#note_120027'),
+  (120028, 'gitlab.com/demo-group/web-frontend#1:conversation:sonarqube', 'sonarcloud', 'aikido', '## [![Quality Gate Failed]()](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1) **Quality Gate failed**  
+Failed conditions  
+[1 New Critical Issues](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1) (required ≤ 0)  
+[2 New Minor Issues](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1) (required ≤ 0)  
+  
+[See analysis details on SonarQube Cloud](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1)
+
+', '2024-11-09T02:00:00.000Z', '2024-11-09T02:00:00.000Z', false, 'https://gitlab.example/demo-group/web-frontend/-/merge_requests/1#note_120028'),
+  (120029, 'gitlab.com/demo-group/web-frontend#1:conversation:sonarqube', 'ana-demo', 'dev', 'Known issue, tracked separately.', '2024-11-10T08:00:00.000Z', '2024-11-10T08:00:00.000Z', false, 'https://gitlab.example/demo-group/web-frontend/-/merge_requests/1#note_120029'),
+  (120030, 'gitlab.com/demo-group/web-frontend#2:conversation:sonarqube', 'sonarcloud', 'aikido', '## [![Quality Gate Failed]()](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1) **Quality Gate failed**  
+Failed conditions  
+[2 New Minor Issues](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1) (required ≤ 0)  
+  
+[See analysis details on SonarQube Cloud](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1)
+
+', '2024-12-22T10:00:00.000Z', '2024-12-22T10:00:00.000Z', false, 'https://gitlab.example/demo-group/web-frontend/-/merge_requests/2#note_120030'),
+  (120031, 'gitlab.com/demo-group/payments-service#4:conversation:sonarqube', 'sonarcloud', 'aikido', '## [![Quality Gate Passed]()](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1) **Quality Gate passed**  
+Issues  
+[0 New issues](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1)  
+[0 Accepted issues](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1)
+
+Measures  
+[0 Security Hotspots](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1)  
+[100.0% Coverage on New Code](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1)  
+[0.0% Duplication on New Code](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1)  
+  
+[See analysis details on SonarQube Cloud](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1)
+
+', '2024-12-30T13:00:00.000Z', '2024-12-30T13:00:00.000Z', false, 'https://gitlab.example/demo-group/payments-service/-/merge_requests/4#note_120031')
 on conflict (github_id) do update set thread_id = excluded.thread_id, author = excluded.author, role = excluded.role, body = excluded.body, created_at = excluded.created_at, updated_at = excluded.updated_at, deleted = excluded.deleted, url = excluded.url;
 
 insert into public.app_config (id, bot_pattern, tools, repos, history_start, reconcile_hours, retention_months, demo_mode) values
-  ('singleton', 'aikido', '[{"id":"aikido","name":"Aikido","botPattern":"aikido","enabled":true,"verified":true,"rules":{"types":[{"value":"autofix","pattern":"opened a newer autofix|\\[aikido\\] fix \\d+"},{"value":"secrets","pattern":"secret|hardcoded (credential|password|key)|leaked (credential|token|key)"},{"value":"dependencies","pattern":"\\baikido-\\d{4}-\\d+\\b|\\bcve-\\d{4}-\\d+|\\bghsa-|dependenc|outdated package|open source|vulnerable (package|version)"},{"value":"iac","pattern":"iac|terraform|cloudformation|dockerfile|infrastructure as code|dnssec|\\bimds(v2)?\\b|\\bec2\\b|security group|s3 bucket|kubernetes|helm chart"},{"value":"sast","pattern":"sast|injection|xss|ssrf|insecure|vulnerab|v-html|path traversal|deserializ"},{"value":"licenses","pattern":"licen[sc]e"}],"severities":[{"value":"critical","pattern":"critical"},{"value":"high","pattern":"\\bhigh\\b"},{"value":"medium","pattern":"medium|moderate"},{"value":"low","pattern":"\\blow\\b"}]}},{"id":"snyk","name":"Snyk","botPattern":"^snyk(-io|-bot)?(\\[bot\\])?$","enabled":true,"verified":true,"rules":{"types":[],"severities":[]}},{"id":"wiz","name":"Wiz","botPattern":"wiz.*\\[bot\\]$","enabled":true,"verified":true,"rules":{"types":[{"value":"licenses","pattern":"Software Management Finding - Software License"},{"value":"iac","pattern":"WizRule-IaC"},{"value":"dependencies","pattern":"WizRule-Vulnerability"},{"value":"dependencies","pattern":"WizRule-SoftwareManagement"}],"severities":[{"value":"critical","pattern":"alt=\"Critical\""},{"value":"high","pattern":"alt=\"High\""},{"value":"medium","pattern":"alt=\"Medium\""},{"value":"low","pattern":"alt=\"Low\""}]}},{"id":"sonarqube","name":"SonarQube Cloud","botPattern":"^sonarqube?cloud|^sonarcloud","enabled":true,"verified":true,"rules":{"types":[],"severities":[]}},{"id":"dependabot","name":"Dependabot","botPattern":"^dependabot(\\[bot\\])?$","enabled":true,"verified":true,"rules":{"types":[{"value":"dependencies","pattern":"\\S"}],"severities":[]}}]'::jsonb, '["demo-org/payments-api","demo-org/web-portal","demo-org/infra-terraform","demo-org/mobile-app"]'::jsonb, '2024-10-08T12:00:00.000Z', 24, 24, true)
+  ('singleton', 'aikido', '[{"id":"aikido","name":"Aikido","botPattern":"^aikido[\\w-]*(\\[bot\\])?$","enabled":true,"verified":true,"rules":{"types":[{"value":"autofix","pattern":"opened a newer autofix|\\[aikido\\] fix \\d+"},{"value":"secrets","pattern":"secret|hardcoded (credential|password|key)|leaked (credential|token|key)"},{"value":"dependencies","pattern":"\\baikido-\\d{4}-\\d+\\b|\\bcve-\\d{4}-\\d+|\\bghsa-|dependenc|outdated package|open source|vulnerable (package|version)"},{"value":"iac","pattern":"iac|terraform|cloudformation|dockerfile|infrastructure as code|dnssec|\\bimds(v2)?\\b|\\bec2\\b|security group|s3 bucket|kubernetes|helm chart"},{"value":"sast","pattern":"sast|injection|xss|ssrf|insecure|vulnerab|v-html|path traversal|deserializ"},{"value":"licenses","pattern":"licen[sc]e"}],"severities":[{"value":"critical","pattern":"critical"},{"value":"high","pattern":"\\bhigh\\b"},{"value":"medium","pattern":"medium|moderate"},{"value":"low","pattern":"\\blow\\b"}]}},{"id":"snyk","name":"Snyk","botPattern":"^snyk(-io|-bot)?(\\[bot\\])?$","enabled":true,"verified":true,"rules":{"types":[],"severities":[]}},{"id":"wiz","name":"Wiz","botPattern":"^([\\w-]*-)?wiz[\\w-]*\\[bot\\]$","enabled":true,"verified":true,"rules":{"types":[{"value":"licenses","pattern":"Software Management Finding - Software License"},{"value":"iac","pattern":"WizRule-IaC"},{"value":"dependencies","pattern":"WizRule-Vulnerability"},{"value":"dependencies","pattern":"WizRule-SoftwareManagement"}],"severities":[{"value":"critical","pattern":"alt=\"Critical\""},{"value":"high","pattern":"alt=\"High\""},{"value":"medium","pattern":"alt=\"Medium\""},{"value":"low","pattern":"alt=\"Low\""}]}},{"id":"sonarqube","name":"SonarQube Cloud","botPattern":"^(sonarqube?cloud|sonarcloud)(\\[bot\\])?$","enabled":true,"verified":true,"rules":{"types":[],"severities":[]}},{"id":"dependabot","name":"Dependabot","botPattern":"^dependabot(\\[bot\\])?$","enabled":true,"verified":true,"rules":{"types":[{"value":"dependencies","pattern":"\\S"}],"severities":[]}},{"id":"continuum","name":"AWS Continuum","botPattern":"^(aws-continuum|continuum-beta-[a-z0-9]+)\\[bot\\]$","enabled":true,"verified":true,"rules":{"types":[],"severities":[]}}]'::jsonb, '["demo-org/payments-api","demo-org/web-portal","demo-org/infra-terraform","demo-org/mobile-app","gitlab.com/demo-group/payments-service","gitlab.com/demo-group/web-frontend"]'::jsonb, '2024-10-08T12:00:00.000Z', 24, 24, true)
 on conflict (id) do update set bot_pattern = excluded.bot_pattern, tools = excluded.tools, repos = excluded.repos, history_start = excluded.history_start, reconcile_hours = excluded.reconcile_hours, retention_months = excluded.retention_months, demo_mode = excluded.demo_mode;

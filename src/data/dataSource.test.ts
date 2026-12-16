@@ -31,7 +31,7 @@ describe.each(makers)('contrato DataSource: %s', (_name, make) => {
   it('filtra', async () => {
     const s = make();
     const page = await s.listThreadRows({ severity: 'critical', resolved: false }, { page: 0, pageSize: 500 });
-    expect(page.total).toBe(ds.threads.filter((t) => t.kind === 'inline' && t.severity === 'critical' && !t.resolved).length);
+    expect(page.total).toBe(ds.threads.filter((t) => (t.kind === 'inline' || t.kind === 'pull_request') && t.severity === 'critical' && !t.resolved).length);
     expect(page.items.every((r) => r.thread.severity === 'critical' && !r.thread.resolved)).toBe(true);
   });
   it('returns the detail with comments in order', async () => {

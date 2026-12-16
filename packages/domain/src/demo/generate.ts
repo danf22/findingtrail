@@ -441,7 +441,7 @@ function appendOtherToolThreads(
   const devLogin = (pr: DemoPullRequest) => (rng.chance(0.5) ? pr.author : rng.pick(DEV_LOGINS));
 
   // Wiz: inline threads. Several per PR are allowed, so the (PR, tool) guard is not used.
-  for (let i = 0; i < 9; i++) {
+  for (let i = 0; i < 70; i++) {
     const pr = rng.pick(prs);
     const tpl = rng.pick(WIZ_INLINE);
     const severity = rng.pick(['Critical', 'High', 'Medium', 'Low']);
@@ -527,13 +527,13 @@ function appendOtherToolThreads(
       }
     }
   };
-  conversation(DEMO_SNYK_LOGIN, 'snyk', 6, (i) =>
+  conversation(DEMO_SNYK_LOGIN, 'snyk', 54, (i) =>
     i % 3 === 2 ? snykBody(true, 0, 0, 0) : snykBody(false, rng.int(0, 3), rng.int(0, 3), rng.int(1, 9)),
   );
-  conversation(DEMO_SONAR_LOGIN, 'sonarqube', 5, (i) =>
+  conversation(DEMO_SONAR_LOGIN, 'sonarqube', 50, (i) =>
     i % 3 === 2 ? sonarBody(true, []) : sonarBody(false, rng.pick(SONAR_FAILURES)),
   );
-  conversation(DEMO_DEPENDABOT_LOGIN, 'dependabot', 5, () => `Superseded by #${rng.int(10, 99)}.`);
+  conversation(DEMO_DEPENDABOT_LOGIN, 'dependabot', 44, () => `Superseded by #${rng.int(10, 99)}.`);
 
   const tools = DEMO_TOOLS;
   const byId = new Map(tools.map((t) => [t.id, t]));
@@ -585,10 +585,11 @@ const CONTINUUM_FIXES: { title: string; path: string; text: string }[] = [
   { title: 'Scope the document query to the tenant', path: 'src/docs/queries.ts', text: 'The document query filters only by id. The fix adds the tenant to the filter.' },
   { title: 'Validate the redirect target after sign-in', path: 'src/auth/callback.ts', text: 'The callback follows any redirect parameter. The fix allows only relative paths.' },
 ];
-/** Planned outcome per demo Continuum PR, in order: 5 open, 2 merged, 1 closed without merge. */
-const CONTINUUM_STATES: DemoPullRequest['state'][] = ['open', 'merged', 'open', 'open', 'closed', 'open', 'merged', 'open'];
+/** Planned outcome per demo Continuum PR, in order: the 8 original outcomes, repeated five times (25 open, 10 merged, 5 closed without merge). */
+const CONTINUUM_BASE_STATES: DemoPullRequest['state'][] = ['open', 'merged', 'open', 'open', 'closed', 'open', 'merged', 'open'];
+const CONTINUUM_STATES: DemoPullRequest['state'][] = Array.from({ length: 5 }, () => CONTINUUM_BASE_STATES).flat();
 /**
- * Adds 8 synthetic AWS Continuum fix PRs (numbers 900+) with their own PRNG (`seed + 2`), after every other tool,
+ * Adds 40 synthetic AWS Continuum fix PRs (numbers 900+) with their own PRNG (`seed + 2`), after every other tool,
  * so no earlier data changes. Each PR becomes one `pull_request` thread through `buildPullRequestThreads`
  * and `parseToolComment`. A merged PR is resolved by a developer at merge time.
  */

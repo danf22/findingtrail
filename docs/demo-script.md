@@ -1,5 +1,5 @@
 # FindingTrail demo script (2 to 3 minutes)
-For AWS "Amplify Your Ideas" judges. No account needed: the public demo runs in the browser on synthetic data (6 repositories, about 250 threads, 19 of them in 2 synthetic GitLab projects).
+For AWS "Amplify Your Ideas" judges. No account needed: the public demo runs in the browser on synthetic data (6 repositories, about 450 threads, 19 of them in 2 synthetic GitLab projects).
 Open https://findingtrail.app and choose **Explore the live demo** (or **Live demo** in the top bar). A "Demo mode: synthetic data" banner confirms you are in the demo.
 | Time | Screen | Click | Say |
 | --- | --- | --- | --- |

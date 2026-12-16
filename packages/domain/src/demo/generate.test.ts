@@ -13,9 +13,9 @@ describe('generateDemoDataset', () => {
 
   it('produces the expected volume', () => {
     expect(ds.repos).toHaveLength(6);
-    expect(ds.pullRequests).toHaveLength(56);
+    expect(ds.pullRequests).toHaveLength(88);
     expect(ds.threads.length).toBeGreaterThanOrEqual(150);
-    expect(ds.threads.length).toBeLessThanOrEqual(300);
+    expect(ds.threads.length).toBeLessThanOrEqual(700);
     expect(ds.appConfig.demoMode).toBe(true);
   });
 
@@ -53,19 +53,19 @@ describe('generateDemoDataset', () => {
     expect(new Set(ds.threads.map((t) => t.id)).size).toBe(ds.threads.length);
     expect(new Set(ds.comments.map((c) => c.githubId)).size).toBe(ds.comments.length);
     const other = ds.threads.filter((t) => t.tool !== 'aikido' && repoHost(t.repo) === 'github');
-    expect(other.length).toBe(33);
+    expect(other.length).toBe(230);
     expect(other.filter((t) => t.kind === 'conversation').every((t) => !t.id.endsWith(':conversation') && t.id.includes(`:conversation:${t.tool}`))).toBe(true);
   });
-  it('adds 8 Continuum pull-request threads: 5 open, 2 merged and resolved by a person, 1 closed', () => {
+  it('adds 40 Continuum pull-request threads: 25 open, 10 merged and resolved by a person, 5 closed', () => {
     const cont = ds.threads.filter((t) => t.tool === 'continuum');
-    expect(cont).toHaveLength(8);
+    expect(cont).toHaveLength(40);
     expect(cont.every((t) => t.kind === 'pull_request' && t.findingType === 'sast' && t.severity !== 'unknown')).toBe(true);
     const state = (t: (typeof cont)[number]) => ds.pullRequests.find((p) => p.repo === t.repo && p.number === t.prNumber)!;
     expect(cont.every((t) => state(t).author === 'aws-continuum[bot]' && t.prNumber >= 900)).toBe(true);
-    expect(cont.filter((t) => state(t).state === 'open')).toHaveLength(5);
-    expect(cont.filter((t) => state(t).state === 'closed')).toHaveLength(1);
+    expect(cont.filter((t) => state(t).state === 'open')).toHaveLength(25);
+    expect(cont.filter((t) => state(t).state === 'closed')).toHaveLength(5);
     const merged = cont.filter((t) => state(t).state === 'merged');
-    expect(merged).toHaveLength(2);
+    expect(merged).toHaveLength(10);
     for (const t of merged) {
       expect(t.resolved).toBe(true);
       expect(t.resolvedByKind).toBe('person');

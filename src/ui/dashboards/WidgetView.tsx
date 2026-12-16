@@ -229,7 +229,7 @@ function Body({ title, result, chart, spark }: { title: string; result: WidgetRe
                     <td>{toolLabel(t.tool)}</td>
                     <td className="num">{t.falsePositives ? <a href={listHref(t.drillDown)}>{t.falsePositives}</a> : 0} <span className="muted">of {t.classified}</span></td>
                     <td className="num">{t.hours}</td>
-                    <td className="num">{formatCost(t.cost, settings.currency)}</td>
+                    <td className="num"><span className="money">{formatCost(t.cost, settings.currency)}</span></td>
                   </tr>
                 ))}
               </tbody>

@@ -216,7 +216,7 @@ function ToolTable({ aggregates, range, cost }: { aggregates: ToolAggregate[]; r
                   {costOf.get(a.tool)?.falsePositives ? (
                     <span className="time-lost">
                       <span>{costOf.get(a.tool)!.hours} h</span>
-                      <span className="muted">{formatCost(costOf.get(a.tool)!.cost, cost.settings.currency)}</span>
+                      <span className="money">{formatCost(costOf.get(a.tool)!.cost, cost.settings.currency)}</span>
                     </span>
                   ) : '—'}
                 </td>

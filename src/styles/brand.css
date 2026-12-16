@@ -12,12 +12,15 @@
     radial-gradient(1000px 600px at 100% -10%, color-mix(in srgb, var(--brand-violet) 46%, transparent) 0%, transparent 62%),
     radial-gradient(800px 480px at 50% 110%, color-mix(in srgb, var(--brand-cyan) 18%, transparent) 0%, transparent 60%);
   --topbar-glass: color-mix(in srgb, var(--surface) 70%, transparent);
+  /* Money green for estimated costs: 5.4:1 on the light surface. */
+  --money: #137a3a;
 }
 :root[data-theme='dark'] {
   --gradient: radial-gradient(1100px 520px at 8% -12%, color-mix(in srgb, var(--accent) 18%, transparent) 0%, transparent 62%),
     radial-gradient(900px 500px at 100% -5%, color-mix(in srgb, var(--brand-violet) 20%, transparent) 0%, transparent 58%),
     radial-gradient(700px 420px at 55% 115%, color-mix(in srgb, var(--brand-cyan) 8%, transparent) 0%, transparent 60%);
   --topbar-glass: color-mix(in srgb, var(--surface) 62%, transparent);
+  --money: #4ade80;
 }
 
 /* Background: colour blobs (in --gradient) plus the landing page grid, fading out below the top. */

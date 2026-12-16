@@ -34,10 +34,12 @@
 .cost-panel-body p { margin: 0; flex: 1 1 18rem; }
 .cost-total { display: flex; align-items: baseline; gap: var(--space-3); margin: 0 0 var(--space-2); flex: none !important; }
 .cost-hours { font-size: 2rem; font-weight: 800; line-height: 1; background: linear-gradient(135deg, var(--text), var(--w-accent, var(--accent))); -webkit-background-clip: text; background-clip: text; color: transparent; }
-.cost-money { font-size: 1.15rem; font-weight: 700; color: var(--text-muted); }
+.cost-money { font-size: 1.15rem; font-weight: 700; color: var(--money); }
 .cost-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: var(--space-3); margin: var(--space-3) 0; }
 .time-lost { display: inline-grid; justify-items: end; line-height: 1.25; white-space: nowrap; }
 .time-lost .muted { font-size: 0.8rem; }
+.money { font-weight: 700; color: var(--money); }
+.time-lost .money { font-size: 0.8rem; font-weight: 700; color: var(--money); }
 .th-sub { display: block; font-weight: 600; text-transform: none; letter-spacing: 0; color: var(--text-muted); font-size: 0.72rem; }
 .insights-table .sevbar-track { min-width: 7rem; }
 .insights-table th, .insights-table td { padding-left: 0.5rem; padding-right: 0.5rem; }
