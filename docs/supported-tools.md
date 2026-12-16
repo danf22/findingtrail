@@ -4,7 +4,7 @@ The full tool table (with the repositories each parser was verified against), th
 
 | Tool | Status | What is parsed | Verified against |
 | --- | --- | --- | --- |
-| Aikido | Verified | Inline findings (type, severity) and conversation comments | encoredev/encore, codeforamerica/vita-min, Aikido-demo-apps/vulnerable-demo-app-1, danf22/SanantonioAWS |
+| Aikido | Verified | Inline findings (type, severity) and conversation comments | encoredev/encore, codeforamerica/vita-min, Aikido-demo-apps/vulnerable-demo-app-1, danf22/SanantonioAWS, and 19 more public repositories added on 2026-12-16 whose pull requests carry comments by `aikido-pr-checks[bot]` (findings) or `aikido-autofix[bot]` (AutoFix PRs, stored as type `autofix`), for example StackOneHQ/defender, XTM-One-Platform/xtm-one, VisioLab/cash-register-api, honestbank/terraform-aws-subnet and quiltt/quiltt-sdks |
 | Wiz Code | Verified | Inline findings and the summary comment; bot logins are per tenant, so set the login pattern in Admin | m0n7i-Labs/insecure-java-app, mrichardson-wiz/juice-shop |
 | Snyk | Verified | Summary comment with counts per engine; Merge Risk reviews are stored as upgrade risk, outside the finding metrics | elise-jones-snyk/juice-shop, z4ce/node-goof1, SherfeyInv/nx, didik-snyk/nodejs-goof, Astainba/juice-shop, snyk-playground/juice-shop, stack-spot/citron-navigator |
 | SonarQube Cloud | Verified | Quality Gate summary only: type and severity from the failed conditions | AntaresSimulatorTeam/antares-datamanager-back, suitenumerique/meet, ansible/ansible-ui, thkruz/keeptrack.space, OneCommunityGlobal/HGNRest, ddev/ddev-intellij-plugin, timothe/demo-java-security |
