@@ -127,3 +127,21 @@ describe('non developer accounts', () => {
     expect(m).not.toMatch(/create trigger/);
   });
 });
+describe('functions used by CHECK constraints', () => {
+  // A CHECK runs with the privileges of the writing role. New functions are executable by service_role only, so a
+  // function called from a CHECK on a table that `authenticated` writes needs an explicit grant to authenticated.
+  const stripped = sql.replace(/--[^\n]*/g, '');
+  const used = new Set<string>();
+  for (const m of stripped.matchAll(/(?<!with\s+)\bcheck\s*\(([^;]*)/gi)) {
+    for (const f of m[1].matchAll(/\b((?:public|private)\.[a-z_][a-z0-9_]*)\s*\(/gi)) used.add(f[1].toLowerCase());
+  }
+  it('finds the known validators', () => {
+    expect([...used].sort()).toEqual(['private.dashboard_spec_ok', 'public.is_gitlab_scanner_accounts', 'public.is_non_developer_accounts']);
+  });
+  for (const fn of used) {
+    it(`grants execute on ${fn} to authenticated`, () => {
+      const re = new RegExp(`grant execute on function ${fn.replace('.', '\\.')}\\([^)]*\\)\\s+to\\s+[^;]*\\bauthenticated\\b`, 'i');
+      expect(stripped).toMatch(re);
+    });
+  }
+});
