@@ -6,7 +6,8 @@ import '../test/setup';
 import type { InsightsRun } from '@findingtrail/domain';
 import type { AdminApi, GithubStatus, RepoSetting } from '../data/types';
 import { MAX_CLASSIFY_PASSES } from './AddReposWizard';
-import { pendingReplies, SetupGuide, setupSteps } from './SetupGuide';
+import { MAX_IMPORT_PASSES } from './backfillPasses';
+import { importCounts, pendingReplies, SetupGuide, setupSteps } from './SetupGuide';
 
 const repo = (over: Partial<RepoSetting> = {}): RepoSetting => ({
   fullName: 'acme/api', source: 'github', external: false, archived: false, included: true, accessState: 'ok',
@@ -118,13 +119,127 @@ describe('SetupGuide', () => {
     expect(await within(guide).findByText('Added https://github.com/encoredev/encore.')).toBeInTheDocument();
     expect(onChanged).toHaveBeenCalledTimes(2);
   });
-  it('step 3 imports history and says how to continue a paused import', async () => {
-    const api = fakeApi(connected);
-    renderGuide(api, [repo()]);
-    const guide = await readyGuide();
-    await userEvent.click(within(guide).getByRole('button', { name: 'Import history' }));
-    expect(api.startBackfill).toHaveBeenCalledWith(['acme/api']);
-    expect(await within(guide).findByText(/Paused with 1 repository left/)).toBeInTheDocument();
+  describe('import history step', () => {
+    type Pass = { status: 'ok' | 'partial'; cursor?: string; state?: RepoSetting['syncState'] };
+    /** Fake backend: each startBackfill call applies the next scripted pass to the repository and answers like the function. */
+    function importApi(script: (n: number) => Pass, initial: Partial<RepoSetting> = {}) {
+      const state = repo({ syncState: 'pending', ...initial });
+      let calls = 0;
+      const api = fakeApi(connected, {
+        listRepoSettings: vi.fn(async () => [{ ...state }]),
+        startBackfill: vi.fn(async () => {
+          const p = script(++calls);
+          state.cursor = p.cursor ?? state.cursor;
+          state.syncState = p.state ?? (p.status === 'ok' ? 'done' : 'pending');
+          return { status: p.status, remaining: p.status === 'ok' ? [] : [state.fullName] };
+        }),
+      });
+      return { api, state };
+    }
+    const click = async () => {
+      const guide = await readyGuide();
+      await userEvent.click(within(guide).getByRole('button', { name: /Import history|Importing/ }));
+      return guide;
+    };
+    it('repeats passes until every repository is done and says so', async () => {
+      const { api } = importApi((n) => (n < 3 ? { status: 'partial', cursor: `2026-0${n}-10T12:00:00Z` } : { status: 'ok', cursor: '2026-03-10T12:00:00Z' }), { syncState: 'pending' });
+      renderGuide(api, [repo({ syncState: 'pending' })]);
+      const guide = await click();
+      expect(await within(guide).findByText('History imported.')).toBeInTheDocument();
+      expect(api.startBackfill).toHaveBeenCalledTimes(3);
+    });
+    it('stops when a pass moves no repository and tells the admin to press again', async () => {
+      const { api } = importApi((n) => ({ status: 'partial', cursor: n === 1 ? '2026-02-10T12:00:00Z' : undefined }));
+      renderGuide(api, [repo({ syncState: 'pending' })]);
+      const guide = await click();
+      expect(await within(guide).findByText(/Imported 0 of 1 repository; 1 still reading .*Press Import history again to continue\./)).toBeInTheDocument();
+      // Pass 1 moves the checkpoint, pass 2 does not.
+      expect(api.startBackfill).toHaveBeenCalledTimes(2);
+      expect(within(guide).queryByText('History imported.')).not.toBeInTheDocument();
+    });
+    it('never makes more than MAX_IMPORT_PASSES passes in one click', async () => {
+      const { api } = importApi((n) => ({ status: 'partial', cursor: `2026-01-${String(n).padStart(2, '0')}T12:00:00Z` }));
+      renderGuide(api, [repo({ syncState: 'pending' })]);
+      await click();
+      await waitFor(() => expect(api.startBackfill).toHaveBeenCalledTimes(MAX_IMPORT_PASSES));
+      expect(await screen.findByText(/1 still reading/)).toBeInTheDocument();
+    });
+    it('narrows the next pass to the repositories the last one left', async () => {
+      const a = repo({ fullName: 'acme/a', syncState: 'pending' });
+      const b = repo({ fullName: 'acme/b', syncState: 'pending' });
+      const states = [a, b].map((r) => ({ ...r }));
+      let n = 0;
+      const api = fakeApi(connected, {
+        listRepoSettings: vi.fn(async () => states.map((r) => ({ ...r }))),
+        startBackfill: vi.fn(async () => {
+          n++;
+          states[0]!.syncState = 'done';
+          if (n === 2) states[1]!.syncState = 'done';
+          states[1]!.cursor = `2026-01-0${n}T12:00:00Z`;
+          return n === 1 ? { status: 'partial' as const, remaining: ['acme/b'] } : { status: 'ok' as const, remaining: [] };
+        }),
+      });
+      renderGuide(api, [a, b]);
+      await click();
+      await screen.findByText('History imported.');
+      expect((api.startBackfill as ReturnType<typeof vi.fn>).mock.calls.map((c) => c[0])).toEqual([['acme/a', 'acme/b'], ['acme/b']]);
+    });
+    it('shows the pass while it runs', async () => {
+      let release: () => void = () => undefined;
+      const gate = new Promise<void>((r) => { release = r; });
+      const api = fakeApi(connected, {
+        listRepoSettings: vi.fn(async () => [repo({ syncState: 'pending' })]),
+        startBackfill: vi.fn(async () => {
+          await gate;
+          return { status: 'ok' as const, remaining: [] };
+        }),
+      });
+      renderGuide(api, [repo({ syncState: 'pending' })]);
+      const guide = await click();
+      expect(await within(guide).findByRole('button', { name: `Importing… (pass 1 of ${MAX_IMPORT_PASSES})` })).toBeDisabled();
+      release();
+      await within(guide).findByText(/Imported 0 of 1 repository|History imported/);
+    });
+    it('counts repositories with errors and does not say the history is imported', async () => {
+      const bad = repo({ fullName: 'acme/bad', syncState: 'error' });
+      const good = repo({ fullName: 'acme/good', syncState: 'pending' });
+      const api = fakeApi(connected, {
+        listRepoSettings: vi.fn(async () => [bad, { ...good, syncState: 'done' as const }]),
+        startBackfill: vi.fn(async () => ({ status: 'ok' as const, remaining: [] })),
+      });
+      renderGuide(api, [bad, good]);
+      const guide = await click();
+      expect(await within(guide).findByText('Imported 1 of 2 repositories; 1 with errors (see Sync below).')).toBeInTheDocument();
+      expect(within(guide).queryByText('History imported.')).not.toBeInTheDocument();
+    });
+    it('shows an alert when a pass throws', async () => {
+      const api = fakeApi(connected, { listRepoSettings: vi.fn(async () => [repo()]), startBackfill: vi.fn(async () => { throw new Error('Only admins can do this.'); }) });
+      renderGuide(api, [repo()]);
+      const guide = await click();
+      expect(await within(guide).findByRole('alert')).toHaveTextContent('Only admins can do this.');
+      expect(within(guide).getByRole('button', { name: 'Import history' })).toBeEnabled();
+    });
+    it('lists how far a paused repository got, and never reads as done while one is pending', () => {
+      const repos = [
+        repo({ fullName: 'acme/api', syncState: 'pending', cursor: '2026-11-03T12:00:00Z' }),
+        repo({ fullName: 'acme/web', syncState: 'pending' }),
+        repo({ fullName: 'acme/run', syncState: 'running', cursor: '2026-05-03T12:00:00Z' }),
+        repo({ fullName: 'acme/x1', syncState: 'pending' }),
+        repo({ fullName: 'acme/ok', syncState: 'done' }),
+      ];
+      const step = setupSteps({ status: connected, repos, runs: [] }).find((x) => x.id === 'backfill')!;
+      expect(step.done).toBe(false);
+      expect(step.detail).toMatch(/1 of 5 repositories imported\./);
+      expect(step.detail).toMatch(/api: read up to .*2026/);
+      expect(step.detail).toContain('web: not started');
+      expect(step.detail).toMatch(/run: reading, read up to .*2026/);
+      expect(step.detail).toContain('and 1 more');
+      expect(step.detail).toContain('oldest merge requests are read first');
+      expect(setupSteps({ status: connected, repos: [repo({ syncState: 'done' })], runs: [] }).find((x) => x.id === 'backfill')!.detail).not.toMatch(/Still reading/);
+    });
+    it('importCounts separates done, failed and still reading', () => {
+      expect(importCounts([repo({ syncState: 'done' }), repo({ fullName: 'a/b', syncState: 'error' }), repo({ fullName: 'a/c', syncState: 'running' }), repo({ fullName: 'a/d' })])).toEqual({ total: 4, done: 1, failed: 1, reading: 2 });
+    });
   });
   it('shows errors from an action', async () => {
     renderGuide(fakeApi(connected, { classifyReplies: vi.fn(async () => { throw new Error('Model access denied.'); }) }), [repo({ syncState: 'done' })]);

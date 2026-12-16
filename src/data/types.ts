@@ -95,6 +95,8 @@ export interface SyncRunInfo {
   repo: string;
   startedAt: string;
   status: string | null;
+  /** Counts the run stored in `progress`; absent for runs that did not report them (and in demo mode). */
+  progress?: { mergeRequests?: number; skippedEmpty?: number; comments?: number };
 }
 export interface BackfillResult {
   status: 'ok' | 'partial';

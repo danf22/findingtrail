@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import type { InsightsRun } from '@findingtrail/domain';
 import type { AdminApi, ClassifyResult, GithubStatus, GitlabStatus, RepoSetting } from '../data/types';
 import { MAX_CLASSIFY_PASSES } from './AddReposWizard';
+import { formatCursorDate, MAX_IMPORT_PASSES, runBackfillPasses } from './backfillPasses';
 import { insightsHref } from './router';
 import { ErrorState, Loading } from './states';
 import { useAsync } from './useAsync';
@@ -55,7 +56,31 @@ export const pendingReplies = (unclassifiedIds: readonly string[], runs: Insight
 };
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const repoCount = (n: number) => plural(n, 'repository', 'repositories');
+/** How many repositories are listed by name in the import step. */
+const LISTED_UNFINISHED = 3;
+/** Where one unfinished repository stands: its checkpoint date, or that it has not started. */
+const readingStatus = (r: RepoSetting) =>
+  r.syncState === 'running'
+    ? `reading${r.cursor ? `, read up to ${formatCursorDate(r.cursor)}` : ''}`
+    : r.cursor
+      ? `read up to ${formatCursorDate(r.cursor)}`
+      : 'not started';
+/** Counts for the import step and its result message. A repository counts as pending until it is done or failed. */
+export function importCounts(repos: RepoSetting[]) {
+  const included = syncableRepos(repos);
+  const done = included.filter((r) => r.syncState === 'done').length;
+  const failed = included.filter((r) => r.syncState === 'error').length;
+  return { total: included.length, done, failed, reading: included.length - done - failed };
+}
 
+/** Names up to LISTED_UNFINISHED repositories that are still being read, with how far each one got. */
+function unfinishedDetail(included: RepoSetting[]): string {
+  const open = included.filter((r) => r.syncState !== 'done' && r.syncState !== 'error');
+  if (open.length === 0) return '';
+  const listed = open.slice(0, LISTED_UNFINISHED).map((r) => `${r.fullName.split('/').slice(-1)[0]}: ${readingStatus(r)}`);
+  const more = open.length > listed.length ? ` and ${open.length - listed.length} more` : '';
+  return ` Still reading: ${listed.join('; ')}${more}. Large repositories pause; the oldest merge requests are read first. Press Import history again to continue.`;
+}
 /** The setup steps in order, with their state derived from what is already stored. */
 export function setupSteps({ status, repos, runs, unclassified = 0, gitlab = null }: SetupInput): SetupStep[] {
   const classifyRuns = okRuns(runs, 'classify');
@@ -93,7 +118,7 @@ export function setupSteps({ status, repos, runs, unclassified = 0, gitlab = nul
       detail:
         included.length === 0
           ? 'Reads the past pull request comments of the included repositories.'
-          : `${synced} of ${repoCount(included.length)} imported${failed ? `, ${failed} with errors (see Sync below)` : ''}. Large repositories pause; run it again to continue.`,
+          : `${synced} of ${repoCount(included.length)} imported${failed ? `, ${failed} with errors (see Sync below)` : ''}.${unfinishedDetail(included)}`,
     },
     {
       id: 'classify',
@@ -232,10 +257,20 @@ export function SetupGuide({
   };
   const backfill = () =>
     act(async () => {
-      const r = await api.startBackfill(syncableRepos(shownRepos).map((x) => x.fullName));
-      return r.status === 'partial'
-        ? `Paused with ${repoCount(r.remaining.length)} left. Press Import history again to continue.`
-        : 'History imported.';
+      // Same loop as the classify step: capped passes, stopping when a pass moves no repository.
+      const names = syncableRepos(shownRepos).map((x) => x.fullName);
+      const r = await runBackfillPasses(api, names, setPass).finally(() => setPass(0));
+      let counts = importCounts(shownRepos);
+      try {
+        counts = importCounts(await api.listRepoSettings());
+      } catch {
+        // Keep the counts from the last known list; the message below never claims more than they show.
+        counts = { ...counts, reading: Math.max(counts.reading, r.status === 'partial' ? r.remaining.length : 0) };
+      }
+      const failedText = counts.failed ? `${counts.failed} with errors (see Sync below)` : '';
+      if (counts.reading === 0 && counts.failed === 0 && r.status === 'ok') return 'History imported.';
+      if (counts.reading === 0) return `Imported ${counts.done} of ${repoCount(counts.total)}; ${failedText}.`;
+      return `Imported ${counts.done} of ${repoCount(counts.total)}; ${counts.reading} still reading (oldest merge requests are read first, recent ones come last).${failedText ? ` ${failedText}.` : ''} Press Import history again to continue.`;
     });
   const classify = () =>
     act(async () => {
@@ -298,7 +333,7 @@ export function SetupGuide({
         </form>
       </>
     ),
-    backfill: <button type="button" className="btn-primary" onClick={() => void backfill()} disabled={busy}>{busy ? 'Importing…' : 'Import history'}</button>,
+    backfill: <button type="button" className="btn-primary" onClick={() => void backfill()} disabled={busy}>{busy ? `Importing…${pass > 0 ? ` (pass ${pass} of ${MAX_IMPORT_PASSES})` : ''}` : 'Import history'}</button>,
     classify: <button type="button" className="btn-primary" onClick={() => void classify()} disabled={busy || (pending === null && okRuns(runs, 'classify').length > 0)}>{busy ? `Classifying…${pass > 1 ? ` (pass ${pass})` : ''}` : 'Classify replies'}</button>,
     insights: (
       <div className="setup-actions">

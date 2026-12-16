@@ -336,6 +336,16 @@ describe('AI data (backend source)', () => {
     expect(await admin.testModel('m')).toEqual({ modelId: 'm', latencyMs: 9, inputTokens: 4, outputTokens: 1 });
     expect(await admin.classifyReplies()).toEqual({ status: 'partial', classified: 5, remaining: 7, skipped: 3, blocked: 2 });
   });
+  it('maps the counts stored in sync_runs.progress and ignores invalid ones', async () => {
+    const fake = fakeBackendClient(ds);
+    fake.tables.sync_runs.push(
+      { id: 'a', type: 'backfill', repo: 'x/y', started_at: '2026-01-02T00:00:00Z', status: 'ok', progress: { mergeRequests: 90, skippedEmpty: 40, comments: 3 } },
+      { id: 'b', type: 'backfill', repo: 'x/y', started_at: '2026-01-01T00:00:00Z', status: 'ok', progress: { mergeRequests: 'many', skippedEmpty: -1 } },
+      { id: 'c', type: 'backfill', repo: 'x/y', started_at: '2025-12-31T00:00:00Z', status: 'ok', progress: {} },
+    );
+    const runs = await createBackendSource(fake.client).admin!.listSyncRuns();
+    expect(runs.map((r) => r.progress)).toEqual([{ mergeRequests: 90, skippedEmpty: 40, comments: 3 }, undefined, undefined]);
+  });
   it('applies the author rules with POST /rerole, sends the cursor and maps the answer', async () => {
     const fetchMock = vi.fn(async () => new Response(JSON.stringify({ status: 'partial', checked: '40', changed: 3, removed: 1, next: { phase: 'threads', after: 'a#1' } })));
     vi.stubGlobal('fetch', fetchMock);

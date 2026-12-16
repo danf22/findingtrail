@@ -27,6 +27,7 @@ import { useAsync } from './useAsync';
 import { AiRunList } from './AiRunList';
 import { REPOS_SECTION_ID, SetupGuide } from './SetupGuide';
 import { AddReposWizard } from './AddReposWizard';
+import { formatCursorDate, MAX_IMPORT_PASSES, runBackfillPasses } from './backfillPasses';
 import { LatestAiRuns } from './LatestAiRuns';
 import { SlackCard } from './SlackCard';
 import { GitlabAccountsCard } from './GitlabAccountsCard';
@@ -42,6 +43,9 @@ const readAdvanced = () => {
 };
 
 const message = (e: unknown) => (e instanceof Error ? e.message : 'Something went wrong. Try again.');
+/** ", read N merge requests, M without notes skipped" for a run that reported them; empty otherwise. */
+const runCounts = (run: { progress?: { mergeRequests?: number; skippedEmpty?: number } }) =>
+  run.progress?.mergeRequests === undefined ? '' : `, read ${run.progress.mergeRequests} merge requests${run.progress.skippedEmpty ? `, ${run.progress.skippedEmpty} without notes skipped` : ''}`;
 const formatDate = (iso: string | null) => (iso ? new Date(iso).toLocaleString() : 'Never');
 const ACCESS_LABEL: Record<RepoSetting['accessState'], string> = { ok: 'OK', no_access: 'No access', not_public: 'No longer public' };
 
@@ -479,7 +483,9 @@ export function syncProgress(repo: RepoSetting, historyStart: string | null, now
 
 function SyncProgress({ repo, historyStart }: { repo: RepoSetting; historyStart: string | null }) {
   const pct = syncProgress(repo, historyStart);
-  if (pct === null) return <span className="panel-note">-</span>;
+  // The checkpoint date is shown for any repository that is not done, also when no percentage can be estimated.
+  const readUpTo = repo.syncState !== 'done' && repo.cursor ? <span className="panel-note"> read up to {formatCursorDate(repo.cursor)}</span> : null;
+  if (pct === null) return readUpTo ? <span className="sync-progress">{readUpTo}</span> : <span className="panel-note">-</span>;
   const title = repo.cursor && pct < 100 ? `Synced up to pull requests updated on ${formatDate(repo.cursor)}` : undefined;
   return (
     <span className="sync-progress" title={title}>
@@ -487,12 +493,14 @@ function SyncProgress({ repo, historyStart }: { repo: RepoSetting; historyStart:
         <span style={{ width: `${pct}%` }} />
       </span>
       <span className="sync-progress-value">{pct}%</span>
+      {readUpTo}
     </span>
   );
 }
 
 function SyncPanel({ api, repos, onChanged, version, readOnly }: { api: AdminApi; repos: RepoSetting[]; onChanged: () => void; version: number; readOnly: boolean }) {
   const [busy, setBusy] = useState(false);
+  const [pass, setPass] = useState(0);
   const [live, setLive] = useState<RepoSetting[] | null>(null);
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
   const runs = useAsync(() => api.listSyncRuns(), `runs:${version}`);
@@ -517,7 +525,7 @@ function SyncPanel({ api, repos, onChanged, version, readOnly }: { api: AdminApi
     setBusy(true);
     setNotice(null);
     try {
-      const r = await api.startBackfill(eligible.map((x) => x.fullName));
+      const r = await runBackfillPasses(api, eligible.map((x) => x.fullName), setPass);
       setNotice({
         ok: true,
         text: r.status === 'partial' ? `Backfill paused with ${r.remaining.length} repositories left. Run it again to continue.` : 'Backfill finished.',
@@ -526,6 +534,7 @@ function SyncPanel({ api, repos, onChanged, version, readOnly }: { api: AdminApi
       setNotice({ ok: false, text: message(e) });
     } finally {
       setBusy(false);
+      setPass(0);
       onChanged();
     }
   }
@@ -534,7 +543,7 @@ function SyncPanel({ api, repos, onChanged, version, readOnly }: { api: AdminApi
       <p className="panel-note">Backfill reads the pull request comments of included repositories. Nothing is read from a repository until you include it.</p>
       {readOnly ? null : (
         <p>
-          <button type="button" onClick={run} disabled={busy || eligible.length === 0}>{busy ? 'Running…' : 'Run backfill'}</button>
+          <button type="button" onClick={run} disabled={busy || eligible.length === 0}>{busy ? `Running…${pass > 0 ? ` (pass ${pass} of ${MAX_IMPORT_PASSES})` : ''}` : 'Run backfill'}</button>
         </p>
       )}
       {notice ? <p role={notice.ok ? 'status' : 'alert'} className={notice.ok ? 'status-ok' : 'status-error'}>{notice.text}</p> : null}
@@ -557,7 +566,7 @@ function SyncPanel({ api, repos, onChanged, version, readOnly }: { api: AdminApi
         <p className="panel-note">Progress is estimated from the update date of the last synced pull request{busy ? ' and refreshes every 10 seconds while the backfill runs' : ''}.</p>
       ) : null}
       {runs.state.status === 'ready' && runs.state.data.length > 0 ? (
-        <p className="panel-note">Last run: {runs.state.data[0].type} on {runs.state.data[0].repo} at {formatDate(runs.state.data[0].startedAt)} ({runs.state.data[0].status ?? 'unknown'}).</p>
+        <p className="panel-note">Last run: {runs.state.data[0].type} on {runs.state.data[0].repo} at {formatDate(runs.state.data[0].startedAt)} ({runs.state.data[0].status ?? 'unknown'}){runCounts(runs.state.data[0])}.</p>
       ) : null}
     </>
   );

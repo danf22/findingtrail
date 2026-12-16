@@ -246,6 +246,24 @@ describe('Admin sync and settings', () => {
     expect(api.startBackfill).toHaveBeenCalledWith(['acme/api']);
     expect(await screen.findByText('Backfill finished.')).toBeInTheDocument();
   });
+  it('shows how far a paused repository has read, even when no history start is set', async () => {
+    renderAdmin(fakeAdmin([repo({ included: true, syncState: 'pending', cursor: '2026-11-03T12:00:00Z' }), repo({ fullName: 'acme/web', included: true, syncState: 'done', cursor: '2026-12-01T12:00:00Z' })]));
+    const table = await screen.findByRole('table', { name: 'Sync state' });
+    const rows = within(table).getAllByRole('row');
+    expect(rows[1]).toHaveTextContent(/read up to .*2026/);
+    expect(rows[2]).not.toHaveTextContent(/read up to/);
+  });
+  it('repeats backfill passes while repositories keep moving', async () => {
+    let n = 0;
+    const startBackfill = vi.fn(async () => (++n < 3 ? { status: 'partial' as const, remaining: ['acme/api'] } : { status: 'ok' as const, remaining: [] }));
+    const api = fakeAdmin([repo({ included: true })], { startBackfill });
+    let cursor = 0;
+    (api.listRepoSettings as ReturnType<typeof vi.fn>).mockImplementation(async () => [repo({ included: true, syncState: 'pending', cursor: `2026-01-0${++cursor}T00:00:00Z` })]);
+    renderAdmin(api);
+    await userEvent.click(await screen.findByRole('button', { name: 'Run backfill' }));
+    expect(await screen.findByText('Backfill finished.')).toBeInTheDocument();
+    expect(startBackfill).toHaveBeenCalledTimes(3);
+  });
   it('disables backfill when nothing is included and shows per-repo errors', async () => {
     renderAdmin(fakeAdmin([repo()]));
     expect(await screen.findByRole('button', { name: 'Run backfill' })).toBeDisabled();

@@ -471,7 +471,16 @@ function createAdminApi(client: BackendClientLike, sync: SyncEndpoint): AdminApi
       const { data, error } = await client.from('sync_runs').select('*').order('started_at', { ascending: false }).range(0, 49);
       if (error || !data) loadFailed(error);
       return data.map(
-        (r): SyncRunInfo => ({ id: str(r.id), type: str(r.type), repo: str(r.repo), startedAt: str(r.started_at), status: strOrNull(r.status) }),
+        (r): SyncRunInfo => {
+          const info: SyncRunInfo = { id: str(r.id), type: str(r.type), repo: str(r.repo), startedAt: str(r.started_at), status: strOrNull(r.status) };
+          if (isObject(r.progress)) {
+            const p = r.progress as Rec;
+            const count = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : undefined);
+            const progress = { mergeRequests: count(p.mergeRequests), skippedEmpty: count(p.skippedEmpty), comments: count(p.comments) };
+            if (Object.values(progress).some((v) => v !== undefined)) info.progress = progress;
+          }
+          return info;
+        },
       );
     },
   };
