@@ -9,7 +9,26 @@ The full tool table (with the repositories each parser was verified against), th
 | Snyk | Verified | Summary comment with counts per engine; Merge Risk reviews are stored as upgrade risk, outside the finding metrics | elise-jones-snyk/juice-shop, z4ce/node-goof1, SherfeyInv/nx, didik-snyk/nodejs-goof, Astainba/juice-shop, snyk-playground/juice-shop, stack-spot/citron-navigator |
 | SonarQube Cloud | Verified | Quality Gate summary only: type and severity from the failed conditions | AntaresSimulatorTeam/antares-datamanager-back, suitenumerique/meet, ansible/ansible-ui, thkruz/keeptrack.space, OneCommunityGlobal/HGNRest, ddev/ddev-intellij-plugin, timothe/demo-java-security |
 | Dependabot | Verified | The bumps listed in the PR description, matched against the GitHub Advisory Database. Off by default | ansible/ansible-ui, suitenumerique/meet, extensionchecker/extensionchecker-site, codeforamerica/vita-min, awslabs/aws-healthomics-tools, thkruz/keeptrack.space, SherfeyInv/nx, plus 7 other repositories (695 threads) |
-| AWS Continuum | Verified against public repositories (open fix PRs only so far) | One thread per fix PR: severity from the PR description, type SAST. Resolved when the PR is merged | rohan-harness/user-service, rohan-harness/doc-ingest-service, StockPilotProject/StockPilotBackend (48 PRs, all open). None of the 48 sampled PRs is merged, so acceptance rate and time to merge are not meaningful yet |
+| AWS Continuum | Verified against public personal repositories, with outcomes | One thread per fix PR: severity from the PR description, type SAST. Resolved when the PR is merged | ashwin-pc/pi-web, joyanta79/miso-food-classifier-pipeline, zenttic-aws/sample-host-openclaw-on-amazon-bedrock-agentcore, StockPilotProject/StockPilotBackend, rohan-harness/doc-ingest-service, rohan-harness/user-service (226 PRs; see below) |
+
+AWS Continuum, read-only check of production on 2026-12-16: 226 threads, one per pull request, from six public repositories. All six are personal repositories with 0 stars, not customer teams.
+
+| Repository | PRs | Merged | Closed unmerged | Open |
+| --- | --- | --- | --- | --- |
+| zenttic-aws/sample-host-openclaw-on-amazon-bedrock-agentcore | 60 | 58 | 2 | 0 |
+| joyanta79/miso-food-classifier-pipeline | 68 | 19 | 0 | 49 |
+| ashwin-pc/pi-web | 50 | 0 | 49 | 1 |
+| StockPilotProject/StockPilotBackend | 39 | 0 | 0 | 39 |
+| rohan-harness/doc-ingest-service | 8 | 0 | 0 | 8 |
+| rohan-harness/user-service | 1 | 0 | 0 | 1 |
+| Total | 226 | 77 | 51 | 98 |
+
+How to read these numbers:
+- They show that FindingTrail can measure the outcome of Continuum fix pull requests with real data. They do not show how Continuum performs for teams, and they are not evidence of Continuum quality.
+- Outcomes came in batches. All 60 zenttic PRs were created on one day (2026-10-23) and 39 of them were merged within one clock hour. Of the 49 pi-web closures, 42 fall in one hour on 2026-10-28 and 6 in one hour on 2026-12-14. The median time to merge across the 77 merged PRs (about 11.6 hours) mostly reflects one person merging in a batch. It is not a review time and should not be quoted as one.
+- Severity from the PR description: critical 19, high 19, medium 33, low 146 and unknown 9. The 9 unknown PRs use the repository's own commit-style titles and a free-form body without the risk assessment block. The parser reads severity only from the `Severity:` line and does not guess.
+- The Insights AI report of 2026-12-16 rates Continuum "high", from zero false positives among 51 classified replies and a 60.2% merge rate among decided PRs. That rating rests on a few test repositories. It is shown only as an example of the report.
+- Not verified: Continuum in team or customer settings, and a Continuum PR in a repository with real review practice. The beta bot `continuum-beta-iad[bot]`, seen in one repository, is not parsed. Severity stays unknown for Continuum PRs without a risk block.
 
 The "Verified against" repositories are the public GitHub repositories tracked in production today. The same parsers read GitLab merge request comments. On GitLab, a scanner that comments as a normal user (Snyk posts as `snyk`, and as a project service account for Merge Risk) must be added by exact username under Admin → Advanced options → **GitLab scanner accounts**; see [GitLab](gitlab.md#scanners-that-comment-as-a-normal-user). Parsed on GitLab: the Snyk "checks have passed" and Merge Risk comments were run through the parser from real public comments; the Snyk "checks are incomplete" comment is read as `scan_error` (a non-finding) when no engine lists issues, and like a failed scan when one does (the second case is tested with synthetic text only). In production, after an admin listed two Snyk accounts as GitLab scanner accounts (`snyk`, and the project service account `service_account_project_2090…` that posts Merge Risk comments), the public project gitlab.com/ternandsparrow/paratoo-fdcp holds 401 Snyk threads: 307 `scan_passed`/`info`, 88 `upgrade_risk`/`info`, 3 `dependencies`/`critical` and 3 `dependencies`/`medium`. The public project gitlab.com/snyk-fixtures/scm-ingress-blackbox-testing holds 1 `scan_error`/`info` thread (14 comments). So 6 real findings with a severity were read from GitLab, all Snyk dependency findings in one public project; the other 396 threads are non-findings. Other tools were not checked on GitLab.
 

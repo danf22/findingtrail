@@ -2,7 +2,7 @@
 
 The full feature list of FindingTrail. The [README](../README.md#what-findingtrail-does) has the short version.
 
-- Multi-tool: Aikido, Wiz Code, Snyk, SonarQube Cloud, Dependabot and AWS Continuum fix pull requests (see [Supported tools](../README.md#supported-tools)).
+- Multi-tool: Aikido, Wiz Code, Snyk, SonarQube Cloud, Dependabot and AWS Continuum fix pull requests, tracked as merged, closed or left open (see [Supported tools](../README.md#supported-tools) and [Supported tools: details](supported-tools.md)).
 - Two code hosts: GitHub through a read-only GitHub App, and GitLab (gitlab.com or self-managed) through a `read_api` token (see [GitLab](gitlab.md#gitlab)). Both land in the same threads, metrics, AI analysis and dashboards.
 
 - Thread explorer with filters: source (GitHub or GitLab), repo, date range, tool, finding type, severity, resolved or not, with or without a developer reply, PR author, PR state, reply label, free text.
