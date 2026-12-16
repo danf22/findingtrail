@@ -18,6 +18,7 @@
     "@aws-sdk/client-bedrock-runtime": "^3.1187.0",
     "@aws-sdk/client-ssm": "^3.1189.0",
     "@aws-sdk/credential-providers": "^3.1187.0",
+    "@testing-library/dom": "^10.4.2",
     "@testing-library/jest-dom": "^6.9.1",
     "@testing-library/react": "^16.3.3",
     "@testing-library/user-event": "^14.6.15",
@@ -31,7 +32,7 @@
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
     "vite": "^8.4.2",
-    "vitest": "^3.2.7"
+    "vitest": "^4.1.12"
   },
   "dependencies": {
     "@aws-amplifygen3/backend-client-js": "1.0.0",
