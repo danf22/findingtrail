@@ -185,13 +185,14 @@ function Body({ data }: { data: DashboardData }) {
           label={(k) => SEVERITY_LABEL[k as keyof typeof SEVERITY_LABEL] ?? k}
           color={(k) => `var(--sev-${k in SEVERITY_LABEL ? k : 'unknown'})`}
         />
-        <BarList title="By repository" buckets={agg.byRepo} />
+        <BarList title="By repository" buckets={agg.byRepo} limit={8} />
         {outcomes.length > 0 ? (
           <DonutChart
             title="What developers answered"
             buckets={outcomes}
-            pie
             wide
+            showShare
+            centerLabel="replies"
             label={(k) => CLASSIFICATION_LABEL[k as keyof typeof CLASSIFICATION_LABEL] ?? k}
             color={(k) => REPLY_COLORS[k]}
           />

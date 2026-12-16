@@ -16,14 +16,19 @@ export function BarList({
   buckets,
   label = (k: string) => k,
   color,
+  limit,
 }: {
   title: string;
   buckets: Bucket[];
   label?: (key: string) => string;
   /** Optional CSS color (e.g. `var(--sev-high)`) per bucket key. */
   color?: (key: string) => string | undefined;
+  /** Shows only the first `limit` buckets and says how many more there are. */
+  limit?: number;
 }) {
   const max = Math.max(1, ...buckets.map((b) => b.count));
+  const shown = limit !== undefined && buckets.length > limit ? buckets.slice(0, limit) : buckets;
+  const hidden = buckets.length - shown.length;
   return (
     <section className="panel" aria-label={title}>
       <h3>{title}</h3>
@@ -31,7 +36,7 @@ export function BarList({
         <p className="panel-note">No data.</p>
       ) : (
         <ul className="bars">
-          {buckets.map((b) => (
+          {shown.map((b) => (
             <li key={b.key}>
               <a href={listHref(b.drillDown)} aria-label={`${label(b.key)}: ${b.count}`}>
                 <span>{breakAtSlash(label(b.key))}</span>
@@ -42,6 +47,7 @@ export function BarList({
               </a>
             </li>
           ))}
+          {hidden > 0 ? <li className="bars-more muted">+{hidden} more</li> : null}
         </ul>
       )}
     </section>
@@ -50,6 +56,45 @@ export function BarList({
 const W = 640;
 const H = 220;
 const M = { l: 34, r: 14, t: 16, b: 28 };
+/** Monotone cubic path through the points (no overshoot below zero or above the data). */
+function smoothPath(pts: [number, number][]): string {
+  const n = pts.length;
+  if (n < 3) return pts.map(([px, py], i) => `${i === 0 ? 'M' : 'L'}${px.toFixed(1)} ${py.toFixed(1)}`).join(' ');
+  const dx: number[] = [];
+  const m: number[] = [];
+  for (let i = 0; i < n - 1; i++) {
+    dx.push(pts[i + 1]![0] - pts[i]![0]);
+    m.push((pts[i + 1]![1] - pts[i]![1]) / (dx[i] || 1));
+  }
+  const t: number[] = [m[0]!];
+  for (let i = 1; i < n - 1; i++) t.push(m[i - 1]! * m[i]! <= 0 ? 0 : (m[i - 1]! + m[i]!) / 2);
+  t.push(m[n - 2]!);
+  for (let i = 0; i < n - 1; i++) {
+    if (m[i] === 0) {
+      t[i] = 0;
+      t[i + 1] = 0;
+      continue;
+    }
+    const a = t[i]! / m[i]!;
+    const b = t[i + 1]! / m[i]!;
+    const h = Math.hypot(a, b);
+    if (h > 3) {
+      t[i] = (3 * a * m[i]!) / h;
+      t[i + 1] = (3 * b * m[i]!) / h;
+    }
+  }
+  let d = `M${pts[0]![0].toFixed(1)} ${pts[0]![1].toFixed(1)}`;
+  for (let i = 0; i < n - 1; i++) {
+    const w = dx[i]! / 3;
+    d += ` C${(pts[i]![0] + w).toFixed(1)} ${(pts[i]![1] + t[i]! * w).toFixed(1)} ${(pts[i + 1]![0] - w).toFixed(1)} ${(pts[i + 1]![1] - t[i + 1]! * w).toFixed(1)} ${pts[i + 1]![0].toFixed(1)} ${pts[i + 1]![1].toFixed(1)}`;
+  }
+  return d;
+}
+/** "2025-W02" as "W02 ’25": the year keeps long ranges readable. */
+function weekLabel(key: string): string {
+  const m = /^(\d{4})-(W\d{2})$/.exec(key);
+  return m ? `${m[2]} ’${m[1]!.slice(2)}` : key.slice(-3);
+}
 /** Weekly trend as an SVG chart: area (default), line or columns. Every point is a link with an accessible name and a hover/focus tooltip. */
 export function TrendChart({ title, buckets, variant = 'area' }: { title: string; buckets: Bucket[]; variant?: 'area' | 'line' | 'columns' }) {
   const max = Math.max(1, ...buckets.map((b) => b.count));
@@ -60,9 +105,12 @@ export function TrendChart({ title, buckets, variant = 'area' }: { title: string
   const ih = H - M.t - M.b;
   const x = (i: number) => M.l + (buckets.length === 1 ? iw / 2 : (i / (buckets.length - 1)) * iw);
   const y = (v: number) => M.t + ih - (v / top) * ih;
-  const line = buckets.map((b, i) => `${i === 0 ? 'M' : 'L'}${x(i).toFixed(1)} ${y(b.count).toFixed(1)}`).join(' ');
+  const line = smoothPath(buckets.map((b, i) => [x(i), y(b.count)]));
   const area = buckets.length > 1 ? `${line} L${x(buckets.length - 1).toFixed(1)} ${y(0)} L${x(0).toFixed(1)} ${y(0)} Z` : '';
-  const every = Math.ceil(buckets.length / 8);
+  const every = Math.ceil(buckets.length / 6);
+  const dense = buckets.length > 24;
+  const hit = Math.max(3, Math.min(14, iw / Math.max(1, buckets.length) / 2));
+  const gid = `trend-fill-${title.replace(/\W+/g, '-')}`;
   return (
     <section className="panel panel-wide" aria-label={title}>
       <h3>{title}</h3>
@@ -70,7 +118,13 @@ export function TrendChart({ title, buckets, variant = 'area' }: { title: string
         <p className="panel-note">No data.</p>
       ) : (
         <>
-          <svg className={`trend-chart trend-${variant}`} viewBox={`0 0 ${W} ${H}`} focusable="false">
+          <svg className={`trend-chart trend-${variant}${dense ? ' trend-dense' : ''}`} viewBox={`0 0 ${W} ${H}`} focusable="false">
+            <defs>
+              <linearGradient id={gid} x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="var(--trend-fill, var(--chart-line))" stopOpacity="0.32" />
+                <stop offset="100%" stopColor="var(--trend-fill, var(--chart-line))" stopOpacity="0.02" />
+              </linearGradient>
+            </defs>
             {ticks.map((t) => (
               <g key={t}>
                 <line className="trend-grid" x1={M.l} x2={W - M.r} y1={y(t)} y2={y(t)} />
@@ -83,11 +137,11 @@ export function TrendChart({ title, buckets, variant = 'area' }: { title: string
                   return <rect key={`c-${b.key}`} className="trend-column" x={x(i) - bw / 2} y={y(b.count)} width={bw} height={Math.max(0, y(0) - y(b.count))} rx={3} />;
                 })
               : null}
-            {variant === 'area' && area ? <path className="trend-area" d={area} /> : null}
+            {variant === 'area' && area ? <path className="trend-area" d={area} style={{ fill: `url(#${gid})` }} /> : null}
             {variant !== 'columns' ? <path className="trend-line" d={line} /> : null}
             {buckets.map((b, i) =>
               i % every === 0 || i === buckets.length - 1 ? (
-                <text key={`l-${b.key}`} x={x(i)} y={H - 8} textAnchor="middle">{b.key.slice(-3)}</text>
+                <text key={`l-${b.key}`} x={x(i)} y={H - 8} textAnchor={i === buckets.length - 1 && buckets.length > 8 ? 'end' : 'middle'}>{weekLabel(b.key)}</text>
               ) : null,
             )}
             {buckets.map((b, i) => {
@@ -99,8 +153,8 @@ export function TrendChart({ title, buckets, variant = 'area' }: { title: string
                 <g key={b.key} className="trend-point">
                   <a href={listHref(b.drillDown)} aria-label={`Week ${b.key}: ${b.count}`}>
                     <title>{`Week ${b.key}: ${b.count} threads`}</title>
-                    <circle className="trend-hit" cx={x(i)} cy={y(b.count)} r={14} />
-                    <circle className="trend-dot" cx={x(i)} cy={y(b.count)} r={4} />
+                    <circle className="trend-hit" cx={x(i)} cy={y(b.count)} r={hit} />
+                    <circle className="trend-dot" cx={x(i)} cy={y(b.count)} r={dense ? 3.5 : 4} />
                   </a>
                   <g className="trend-tip" aria-hidden="true">
                     <rect x={tx} y={ty} width={tw} height={22} rx={5} />
@@ -140,6 +194,8 @@ export function DonutChart({
   color,
   pie = false,
   wide = false,
+  showShare = false,
+  centerLabel,
 }: {
   title: string;
   buckets: Bucket[];
@@ -148,6 +204,10 @@ export function DonutChart({
   pie?: boolean;
   /** Spans two columns of the metrics grid (large screens). */
   wide?: boolean;
+  /** Adds each slice's share of the total to the legend. */
+  showShare?: boolean;
+  /** Small caption under the total in the middle of a donut. */
+  centerLabel?: string;
 }) {
   const total = buckets.reduce((s, b) => s + b.count, 0);
   const R = 70;
@@ -176,16 +236,20 @@ export function DonutChart({
               );
             })}
             {pie ? null : (
-              <text x="80" y="86" textAnchor="middle" className="donut-total">{total}</text>
+              <>
+                <text x="80" y={centerLabel ? 80 : 86} textAnchor="middle" className="donut-total">{total}</text>
+                {centerLabel ? <text x="80" y="97" textAnchor="middle" className="donut-caption">{centerLabel}</text> : null}
+              </>
             )}
           </svg>
-          <ul className="donut-legend">
+          <ul className={`donut-legend${showShare ? ' has-share' : ''}`}>
             {buckets.map((b, i) => (
               <li key={b.key}>
                 <a href={listHref(b.drillDown)}>
                   <span className="swatch" aria-hidden="true" style={{ background: colorOf(b.key, i) }} />
                   <span>{breakAtSlash(label(b.key))}</span>
                   <span className="num">{b.count}</span>
+                  {showShare ? <span className="share">{Math.round((b.count / total) * 100)}%</span> : null}
                 </a>
               </li>
             ))}
