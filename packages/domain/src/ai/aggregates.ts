@@ -2,6 +2,8 @@ import { applyFilters } from '../query/filters';
 import type { ThreadFilters, ThreadRow } from '../query/types';
 import { isResolvable } from '../query/types';
 import { median } from '../metrics/aggregate';
+import { classifyAuthor } from '../authors';
+import { isGitlabReservedBot } from '../author-rules';
 import { isPullRequestRootId } from '../threads';
 import type { PrOutcomes, ToolAggregate } from './types';
 /** Bot notices that a newer PR replaced this one or that it is no longer needed (Dependabot, Aikido AutoFix). */
@@ -123,9 +125,14 @@ export function buildDevTracking(rows: ThreadRow[], filters: ThreadFilters = {},
   const base: ThreadFilters = { ...filters, findingsOnly: true };
   const scoped = applyFilters(rows, base);
   const logins = new Set<string>();
+  // Logins stored as other_bot on any comment (machine users an admin listed, GitLab reserved names) are not engineers
+  // even when they open the pull request.
+  const bots = new Set<string>();
+  for (const r of rows) for (const c of r.comments) if (c.role === 'other_bot') bots.add(c.author);
+  const isBot = (login: string) => bots.has(login) || classifyAuthor(login, 'User') !== 'dev' || isGitlabReservedBot(login);
   for (const r of scoped) {
     // The author of a pull_request thread is the tool's bot, not an engineer.
-    if (r.pr?.author && r.thread.kind !== 'pull_request') logins.add(r.pr.author);
+    if (r.pr?.author && r.thread.kind !== 'pull_request' && !isBot(r.pr.author)) logins.add(r.pr.author);
     for (const c of r.comments) if (c.role === 'dev' && !c.deleted) logins.add(c.author);
   }
   const out = [...logins].map((login): DevTrackingRow => {

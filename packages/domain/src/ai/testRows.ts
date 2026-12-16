@@ -10,6 +10,8 @@ export function row(o: {
   replyH?: number;
   resolvedH?: number;
   responders?: string[];
+  /** Authors of comments stored as other_bot (machine users). They are never developer replies. */
+  otherBots?: string[];
   scanner?: string;
   reply?: string;
   kind?: 'inline' | 'conversation' | 'pull_request';
@@ -60,6 +62,15 @@ export function row(o: {
         role: 'dev' as const,
         body: o.reply ?? 'we will fix it',
         createdAt: at(o.replyH ?? 1),
+        deleted: false,
+        url: '',
+      })),
+      ...(o.otherBots ?? []).map((a, i) => ({
+        githubId: n * 10 + 5 + i,
+        author: a,
+        role: 'other_bot' as const,
+        body: 'automated reply',
+        createdAt: at(1),
         deleted: false,
         url: '',
       })),

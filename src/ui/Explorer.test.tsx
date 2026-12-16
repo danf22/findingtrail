@@ -50,6 +50,24 @@ describe('Explorer', () => {
     await userEvent.click(quick('Source', 'GitHub'));
     expect(await screen.findByText(`${demoRows.length - gitlab} threads`)).toBeInTheDocument();
   });
+  it('the Responding dev filter lists developers and not other_bot authors', async () => {
+    const base = demoRows[0]!;
+    const rows: ThreadRow[] = [
+      {
+        ...base,
+        comments: [
+          ...base.comments.filter((c) => c.role === 'aikido').slice(0, 1),
+          { githubId: 9_001, author: 'zed-dev', role: 'dev', body: 'ok', createdAt: base.thread.createdAt, deleted: false, url: '' },
+          { githubId: 9_002, author: 'ci-helper', role: 'other_bot', body: 'ok', createdAt: base.thread.createdAt, deleted: false, url: '' },
+        ],
+      },
+    ];
+    renderApp(sourceFromRows(rows));
+    await screen.findByText('1 threads');
+    await userEvent.click(screen.getByRole('button', { name: /More filters/ }));
+    const select = screen.getByLabelText('Responding dev');
+    expect(within(select).getAllByRole('option').map((o) => o.textContent)).toEqual(['All', 'zed-dev']);
+  });
   const githubOnly = demoRows.filter((r) => repoHost(r.thread.repo) === 'github');
   it('explains an empty GitLab filter when the dataset has no GitLab threads', async () => {
     renderApp(sourceFromRows(githubOnly), '#/?host=gitlab');
