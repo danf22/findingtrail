@@ -127,6 +127,28 @@ describe('non developer accounts', () => {
     expect(m).not.toMatch(/create trigger/);
   });
 });
+describe('gitlab cursor reset only for scanner accounts', () => {
+  const file = '20260126000000_gitlab_reset_only_scanner_accounts.sql';
+  const m = readFileSync(join(dir, file), 'utf8');
+  const body = m.replace(/--[^\n]*/g, '');
+  it('resets cursors only when the scanner accounts list changes', () => {
+    expect(body).toMatch(/security definer set search_path = ''/);
+    expect(body).toMatch(/if new\.gitlab_scanner_accounts is distinct from old\.gitlab_scanner_accounts then\s+update public\.repos set cursor = null, sync_state = 'pending' where source = 'gitlab';/);
+    expect(body).not.toContain('non_developer_accounts');
+  });
+  it('keeps the function private and reuses the existing trigger', () => {
+    expect(body).toMatch(/revoke all on function public\.gitlab_accounts_reset_cursors\(\) from public/);
+    expect(body).not.toMatch(/create trigger/i);
+    expect(body).not.toMatch(/\bgrant\b/i);
+  });
+  it('sorts after the migration it replaces, so its definition is the last one applied', () => {
+    const files = readdirSync(dir).filter((f) => f.endsWith('.sql')).sort();
+    expect(files.indexOf(file)).toBeGreaterThan(files.indexOf('20260125000000_grant_list_validators.sql'));
+    expect(files.indexOf(file)).toBeGreaterThan(files.indexOf('20260124000000_non_developer_accounts.sql'));
+    const defs = [...sql.matchAll(/create or replace function public\.gitlab_accounts_reset_cursors\(\)[\s\S]*?\$\$;/g)];
+    expect(defs.at(-1)![0]).not.toContain('non_developer_accounts');
+  });
+});
 describe('functions used by CHECK constraints', () => {
   // A CHECK runs with the privileges of the writing role. New functions are executable by service_role only, so a
   // function called from a CHECK on a table that `authenticated` writes needs an explicit grant to authenticated.
