@@ -338,6 +338,19 @@ describe('GitLab author rules', () => {
     expect(unlisted.db.rows('comments').find((c) => c.github_id === 402)).toMatchObject({ role: 'dev' });
     expect(unlisted.db.rows('threads')[0]).toMatchObject({ resolved_by_kind: 'person' });
   });
+  it('re-reading from a reset cursor after the account leaves the non-developer list restores the developer role', async () => {
+    const s = setup(
+      { repos: [{ ...PROJECT }], app_config: app({ non_developer_accounts: ['ci-helper'] }) },
+      { '/projects/77/merge_requests?': () => jsonRes([mr(1, { user_notes_count: 2 })]), '/projects/77/merge_requests/1/discussions': () => jsonRes(thread(plain('ci-helper'), plain('ci-helper'))) },
+    );
+    await runSync(s.ctx, { type: 'backfill', deadline: NOW + 300_000 });
+    expect(s.db.rows('comments').find((c) => c.github_id === 402)).toMatchObject({ role: 'other_bot' });
+    s.db.rows('app_config')[0]!.non_developer_accounts = [];
+    s.db.rows('repos')[0]!.cursor = null;
+    await runSync(s.ctx, { type: 'reconcile', deadline: NOW + 300_000 });
+    expect(s.db.rows('comments').find((c) => c.github_id === 402)).toMatchObject({ role: 'dev' });
+    expect(s.db.rows('threads')[0]).toMatchObject({ resolved_by_kind: 'person' });
+  });
   it('an invalid stored list is read as empty', async () => {
     const s = await run({ non_developer_accounts: 'ci-helper' }, thread(plain('ci-helper')));
     expect(s.db.rows('comments').find((c) => c.github_id === 402)).toMatchObject({ role: 'dev' });
