@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { withGitlabAccounts } from '@findingtrail/domain';
 import type { Ctx } from '../context';
 import { GithubError, type GithubClient } from '../github/client';
-import type { SyncConfig, SyncEnv } from '../sync/config';
+import { authorRulesOf, type SyncConfig, type SyncEnv } from '../sync/config';
 import { ok } from '../sync/db';
 import { ingestComments } from '../sync/ingest';
 import type { RepoOutcome, RunOptions } from '../sync/repo';
@@ -76,6 +76,7 @@ export async function syncGitlabRepo(ctx: Ctx, row: Rec, cfg: SyncConfig, opts: 
     if (!Number.isSafeInteger(projectId) || projectId <= 0) throw new GitlabError('gitlab_no_project_id');
     const env: SyncEnv = {
       ...cfg,
+      gitlab: true,
       // The listed accounts apply to GitLab projects only: this list never reaches the GitHub sync paths.
       tools: withGitlabAccounts(cfg.tools, cfg.gitlabAccounts),
       // Advisory lookups for Dependabot threads go to GitHub's public advisory data when a GitHub client exists.
@@ -105,7 +106,7 @@ export async function syncGitlabRepo(ctx: Ctx, row: Rec, cfg: SyncConfig, opts: 
             for (const t of threads) {
               const rootId = Number(/:inline:(\d+)$/.exec(String(t.id))?.[1]);
               const s = states.get(rootId);
-              if (s) await applyResolution(ctx, t, s, env.tools);
+              if (s) await applyResolution(ctx, t, s, env.tools, authorRulesOf(env));
             }
             await savePullRequests(ctx, repo, new Map([[mr.iid, rowOf]]));
           }

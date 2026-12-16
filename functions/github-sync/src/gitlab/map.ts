@@ -1,4 +1,4 @@
-import type { GithubComment, GitlabScannerAccount } from '@findingtrail/domain';
+import { isGitlabReservedBot, type GithubComment, type GitlabScannerAccount } from '@findingtrail/domain';
 import { capBody, type ApiPull } from '../sync/map';
 import type { ThreadState } from '../sync/resolution';
 
@@ -79,7 +79,8 @@ const listed = (accounts: GitlabScannerAccount[]) => new Set(accounts.map((a) =>
 const isListed = (set: Set<string>, u: GlUser | null | undefined) => Boolean(u?.username) && set.has(u!.username!.toLowerCase());
 const user = (note: GlNote, accounts: Set<string>) => ({
   author: note.author?.username ?? '',
-  authorType: note.author?.bot || isListed(accounts, note.author) ? 'Bot' : 'User',
+  // GitLab does not flag project and group access token bots or service accounts as bots: their reserved names do.
+  authorType: note.author?.bot || isListed(accounts, note.author) || isGitlabReservedBot(note.author?.username ?? '') ? 'Bot' : 'User',
 });
 
 /**

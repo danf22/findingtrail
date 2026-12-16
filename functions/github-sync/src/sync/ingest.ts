@@ -14,7 +14,7 @@ import {
 import type { Ctx } from '../context';
 import { GithubError } from '../github/client';
 import { dependabotAdvisoryFinding } from './advisories';
-import type { SyncEnv } from './config';
+import { authorRulesOf, type SyncEnv } from './config';
 import { ok, upsertBatches } from './db';
 import {
   conversationThreadId,
@@ -167,8 +167,8 @@ export async function ingestComments(ctx: Ctx, repo: string, input: IngestInput,
     const hasPrThread = storedThreads.some((t) => t.kind === 'pull_request');
     const conversationInput = hasPrThread ? all.filter((c) => c.kind !== 'conversation' || matchTool(c.author, env.tools, c.authorType)) : all;
     const threads = [
-      ...buildInlineThreads(all, env.tools).filter((t) => t.prNumber === pr),
-      ...buildConversationThreads(conversationInput, env.tools).filter((t) => t.prNumber === pr),
+      ...buildInlineThreads(all, env.tools, authorRulesOf(env)).filter((t) => t.prNumber === pr),
+      ...buildConversationThreads(conversationInput, env.tools, authorRulesOf(env)).filter((t) => t.prNumber === pr),
     ].filter((t) => touched.has(t.id) || (t.kind === 'conversation' && hasConversation));
     if (!threads.length) {
       await done(null);

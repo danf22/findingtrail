@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_TOOLS } from '@findingtrail/domain';
+import { DEFAULT_TOOLS, authorRules } from '@findingtrail/domain';
 import type { Ctx } from '../context';
 import { fakeDb } from '../testing/fakeDb';
 import { applyResolution } from './resolution';
@@ -31,5 +31,24 @@ describe('applyResolution resolver kind', () => {
     expect(await applyResolution(s.ctx, s.db.rows('threads')[0]!, state('dev-one'), DEFAULT_TOOLS)).toBe(true);
     expect(s.db.rows('threads')[0]).toMatchObject({ resolved_by_kind: 'person', resolved_at: '2026-01-05T00:00:00Z' });
     expect(await applyResolution(s.ctx, s.db.rows('threads')[0]!, state('dev-one'), DEFAULT_TOOLS)).toBe(false);
+  });
+});
+
+describe('applyResolution with author rules', () => {
+  it('stores a listed resolver as aikido and an unlisted one as person', async () => {
+    const a = setup({ ...base });
+    await applyResolution(a.ctx, a.db.rows('threads')[0]!, state('ci-helper'), DEFAULT_TOOLS, authorRules(['CI-Helper'], false));
+    expect(a.db.rows('threads')[0]).toMatchObject({ resolved_by_kind: 'aikido' });
+    const b = setup({ ...base });
+    await applyResolution(b.ctx, b.db.rows('threads')[0]!, state('ci-helper'), DEFAULT_TOOLS, authorRules([], false));
+    expect(b.db.rows('threads')[0]).toMatchObject({ resolved_by_kind: 'person' });
+  });
+  it('treats a GitLab reserved name as aikido only for GitLab rules', async () => {
+    const a = setup({ ...base });
+    await applyResolution(a.ctx, a.db.rows('threads')[0]!, state('project_42_bot_a1b2c3'), DEFAULT_TOOLS, authorRules([], true));
+    expect(a.db.rows('threads')[0]).toMatchObject({ resolved_by_kind: 'aikido' });
+    const b = setup({ ...base });
+    await applyResolution(b.ctx, b.db.rows('threads')[0]!, state('project_42_bot_a1b2c3'), DEFAULT_TOOLS, authorRules([], false));
+    expect(b.db.rows('threads')[0]).toMatchObject({ resolved_by_kind: 'person' });
   });
 });

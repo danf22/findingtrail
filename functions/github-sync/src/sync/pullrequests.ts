@@ -6,12 +6,13 @@ import {
   parseToolComment,
   toResolverKind,
   toolById,
+  type AuthorRules,
   type GithubComment,
   type Thread,
   type ToolConfig,
 } from '@findingtrail/domain';
 import type { Ctx } from '../context';
-import type { SyncEnv } from './config';
+import { authorRulesOf, type SyncEnv } from './config';
 import { ok, upsertBatches } from './db';
 import { NEW_THREAD_DEFAULTS, getPull } from './ingest';
 import {
@@ -57,14 +58,14 @@ export async function listToolPulls(env: SyncEnv, repo: string, since: string | 
   return out;
 }
 /** A merged PR is resolved by its merge; an open or closed-unmerged PR is not resolved (the PR state says which). */
-export function pullRequestResolution(p: ApiPull, tools: ToolConfig[]): Rec {
+export function pullRequestResolution(p: ApiPull, tools: ToolConfig[], rules?: AuthorRules): Rec {
   if (!p.merged_at) return { resolved: false, resolved_state: 'open', resolved_by: null, resolved_by_kind: null, resolved_at: null };
   const by = p.merged_by?.login ?? null;
   return {
     resolved: true,
     resolved_state: 'resolved',
     resolved_by: by,
-    resolved_by_kind: by ? toResolverKind(classifyAuthor(by, p.merged_by?.type ?? 'User', tools)) : null,
+    resolved_by_kind: by ? toResolverKind(classifyAuthor(by, p.merged_by?.type ?? 'User', tools, rules)) : null,
     resolved_at: p.merged_at,
   };
 }
@@ -87,7 +88,7 @@ function threadRow(t: Thread, existing: Rec | undefined, p: ApiPull, env: SyncEn
     severity: finding.severity,
     first_dev_reply_at: t.firstDevReplyAt,
     created_at: root.createdAt,
-    ...pullRequestResolution(p, env.tools),
+    ...pullRequestResolution(p, env.tools, authorRulesOf(env)),
   };
 }
 /**
@@ -131,6 +132,7 @@ export async function syncPullRequestThreads(ctx: Ctx, env: SyncEnv, repo: strin
       ],
       comments,
       env.tools,
+      authorRulesOf(env),
     );
     if (!threads.length) continue;
     const byId = new Map(stored.map((t) => [String(t.id), t]));

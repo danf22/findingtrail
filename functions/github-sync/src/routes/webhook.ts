@@ -1,7 +1,7 @@
 import { isPullRequestTool, matchTool } from '@findingtrail/domain';
 import type { Ctx, Reply } from '../context';
 import { reply } from '../context';
-import { loadSyncConfig, type SyncEnv } from '../sync/config';
+import { authorRulesOf, loadSyncConfig, type SyncEnv } from '../sync/config';
 import { ok } from '../sync/db';
 import { getPull, ingestComments } from '../sync/ingest';
 import { inlineThreadId, prRow, type ApiInlineComment, type ApiIssueComment, type ApiPull } from '../sync/map';
@@ -123,7 +123,7 @@ async function dispatch(ctx: Ctx, event: string | undefined, p: Payload): Promis
   const thread = ((await ok(ctx.service.from('threads').select('*').eq('id', tid))) ?? [])[0];
   if (!thread) return ACCEPTED;
   const by = p.sender?.login ?? null;
-  await applyResolution(ctx, thread, { resolved: p.action === 'resolved', outdated: thread.outdated === true, resolvedBy: by }, env.tools);
+  await applyResolution(ctx, thread, { resolved: p.action === 'resolved', outdated: thread.outdated === true, resolvedBy: by }, env.tools, authorRulesOf(env));
   await savePullRequests(ctx, name, new Map([[pr.number, prRow(name, pr)]]));
   return HANDLED;
 }

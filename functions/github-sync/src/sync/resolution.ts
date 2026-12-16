@@ -1,6 +1,6 @@
-import { classifyAuthor, toResolverKind, type ToolConfig } from '@findingtrail/domain';
+import { classifyAuthor, toResolverKind, type AuthorRules, type ToolConfig } from '@findingtrail/domain';
 import type { Ctx } from '../context';
-import type { SyncEnv } from './config';
+import { authorRulesOf, type SyncEnv } from './config';
 import { ok, upsertBatches } from './db';
 type Rec = Record<string, unknown>;
 interface ReviewThreadsPage {
@@ -47,9 +47,10 @@ export async function applyResolution(
   row: Rec,
   s: ThreadState,
   tools: ToolConfig[],
+  rules?: AuthorRules,
 ): Promise<boolean> {
   // Stored as 'aikido' (any bot) or 'person': the only values the app reads. A legacy 'dev' differs, so it is corrected.
-  const kind = s.resolvedBy ? toResolverKind(classifyAuthor(s.resolvedBy, 'User', tools)) : null;
+  const kind = s.resolvedBy ? toResolverKind(classifyAuthor(s.resolvedBy, 'User', tools, rules)) : null;
   const want = {
     resolved: s.resolved,
     resolved_state: s.resolved ? 'resolved' : 'open',
@@ -76,7 +77,7 @@ export async function refreshResolution(ctx: Ctx, env: SyncEnv, repo: string, pr
       if (row.kind !== 'inline') continue;
       const rootId = Number(/:inline:(\d+)$/.exec(String(row.id))?.[1]);
       const s = states.get(rootId);
-      if (s) await applyResolution(ctx, row, s, env.tools);
+      if (s) await applyResolution(ctx, row, s, env.tools, authorRulesOf(env));
     }
   }
 }

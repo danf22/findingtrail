@@ -299,6 +299,50 @@ describe('GitLab scanner accounts', () => {
     });
   });
 });
+describe('GitLab author rules', () => {
+  const plain = (username: string) => ({ username, bot: false });
+  const thread = (reply: { username: string; bot: boolean }, resolvedBy: { username: string; bot: boolean } = plain('ana')): GlDiscussion[] => [
+    { id: 'd', notes: [diff(401, SECRET, BOT, { resolved: true, resolved_by: resolvedBy }), diff(402, 'Handled', reply)] },
+  ];
+  const app = (over: Rec = {}) => [{ id: 'singleton', history_start: '2026-01-01T00:00:00Z', gitlab_host: HOST, gitlab_account: 'reader', ...over }];
+  const run = async (config: Rec, ds: GlDiscussion[]) => {
+    const s = setup(
+      { repos: [{ ...PROJECT }], app_config: app(config) },
+      { '/projects/77/merge_requests?': () => jsonRes([mr(1)]), '/projects/77/merge_requests/1/discussions': () => jsonRes(ds) },
+    );
+    await runSync(s.ctx, { type: 'backfill', deadline: NOW + 300_000 });
+    return s;
+  };
+  it.each(['project_42_bot_a1b2c3', 'group_7_bot_z9y8', 'service_account_9_ab12'])('maps the reserved name %s to a bot', (name) => {
+    expect(discussionsToComments(REPO, mr(1), thread(plain(name)), []).map((c) => c.authorType)).toEqual(['Bot', 'Bot']);
+  });
+  it('keeps look-alike names and ordinary users as users', () => {
+    for (const name of ['project_42_botanist', 'xproject_42_bot_a', 'ana']) {
+      expect(discussionsToComments(REPO, mr(1), thread(plain(name)), []).map((c) => c.authorType)).toEqual(['Bot', 'User']);
+    }
+  });
+  it('stores a reserved-name reply as other_bot and does not count it as a developer reply', async () => {
+    const s = await run({}, thread(plain('project_42_bot_a1b2c3'), plain('group_7_bot_z9y8')));
+    expect(s.db.rows('comments').find((c) => c.github_id === 402)).toMatchObject({ role: 'other_bot' });
+    expect(s.db.rows('threads')[0]).toMatchObject({ first_dev_reply_at: null, resolved_by_kind: 'aikido' });
+  });
+  it('a listed scanner account named service_account_ stays a scanner of its tool', async () => {
+    const s = await run({ gitlab_scanner_accounts: [{ username: 'service_account_project_1_ab12', tool: 'snyk' }] }, thread(plain('service_account_project_1_ab12')));
+    expect(s.db.rows('comments').find((c) => c.github_id === 402)).toMatchObject({ role: 'aikido' });
+  });
+  it('a listed non-developer account is other_bot and an unlisted user is a developer', async () => {
+    const listed = await run({ non_developer_accounts: ['ci-helper'] }, thread(plain('CI-Helper'), plain('ci-helper')));
+    expect(listed.db.rows('comments').find((c) => c.github_id === 402)).toMatchObject({ role: 'other_bot' });
+    expect(listed.db.rows('threads')[0]).toMatchObject({ first_dev_reply_at: null, resolved_by_kind: 'aikido' });
+    const unlisted = await run({}, thread(plain('ci-helper')));
+    expect(unlisted.db.rows('comments').find((c) => c.github_id === 402)).toMatchObject({ role: 'dev' });
+    expect(unlisted.db.rows('threads')[0]).toMatchObject({ resolved_by_kind: 'person' });
+  });
+  it('an invalid stored list is read as empty', async () => {
+    const s = await run({ non_developer_accounts: 'ci-helper' }, thread(plain('ci-helper')));
+    expect(s.db.rows('comments').find((c) => c.github_id === 402)).toMatchObject({ role: 'dev' });
+  });
+});
 describe('GitLab sync checkpoints and time budget', () => {
   const day = (n: number) => `2026-01-${String(n).padStart(2, '0')}T00:00:00Z`;
   const withStamp = (iid: number, stamp: string) => mr(iid, { updated_at: stamp });

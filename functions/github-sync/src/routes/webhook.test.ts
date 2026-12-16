@@ -113,6 +113,14 @@ describe('webhook events', () => {
     expect(s.backend.rows('comments').find((c) => c.github_id === 102)).toMatchObject({ deleted: true });
     expect(s.backend.rows('threads')[0]).toMatchObject({ first_dev_reply_at: null });
   });
+  it('a comment by a listed account is stored as other_bot and sets no first dev reply', async () => {
+    const s = setup({ app_config: [{ id: 'singleton', non_developer_accounts: ['dev-one'] }] });
+    const base = { repository: { full_name: 'acme/a' }, pull_request: pull(7, 'open') };
+    await hook(s.handler, 'pull_request_review_comment', { ...base, action: 'created', comment: comment(101) });
+    await hook(s.handler, 'pull_request_review_comment', { ...base, action: 'created', comment: inlineReply(102, 7, 101, 'ok', '2026-01-11T00:00:00Z') });
+    expect(s.backend.rows('comments').find((c) => c.github_id === 102)).toMatchObject({ role: 'other_bot' });
+    expect(s.backend.rows('threads')[0]).toMatchObject({ first_dev_reply_at: null });
+  });
   it('an edited comment updates the stored body', async () => {
     const s = setup();
     const base = { repository: { full_name: 'acme/a' }, pull_request: pull(7, 'open') };

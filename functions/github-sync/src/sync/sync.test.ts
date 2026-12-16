@@ -527,3 +527,29 @@ describe('GitLab scanner accounts on GitHub', () => {
     expect(s.db.rows('threads')).toEqual([]);
   });
 });
+
+describe('accounts that are not developers on GitHub', () => {
+  const withList = (list: unknown) => setup({ seed: { app_config: [{ id: 'singleton', history_start: '2026-01-01T00:00:00Z', non_developer_accounts: list }] } });
+  it('stores a listed login as other_bot and leaves first_dev_reply_at empty; unlisted it is a developer', async () => {
+    const listed = withList(['DEV-one']);
+    await run(listed);
+    expect(listed.db.rows('comments').find((c) => c.github_id === 102)).toMatchObject({ role: 'other_bot' });
+    expect(listed.db.rows('threads').find((t) => t.id === 'acme/a#7:inline:101')).toMatchObject({ first_dev_reply_at: null });
+    const unlisted = withList([]);
+    await run(unlisted);
+    expect(unlisted.db.rows('comments').find((c) => c.github_id === 102)).toMatchObject({ role: 'dev' });
+    expect(unlisted.db.rows('threads').find((t) => t.id === 'acme/a#7:inline:101')).toMatchObject({ first_dev_reply_at: '2026-01-11T00:00:00Z' });
+  });
+  it('a GitHub login with a GitLab reserved name is still a developer', async () => {
+    const s = setup({
+      inline: () => jsonRes([]),
+      issue: () =>
+        jsonRes([
+          issueComment(401, 7, 'pull', BOT, 'Summary of findings', '2026-01-10T00:00:00Z'),
+          issueComment(402, 7, 'pull', { login: 'project_42_bot_a1b2c3', type: 'User' }, 'Reply', '2026-01-11T00:00:00Z'),
+        ]),
+    });
+    await run(s);
+    expect(s.db.rows('comments').find((c) => c.github_id === 402)).toMatchObject({ role: 'dev' });
+  });
+});
