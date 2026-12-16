@@ -43,6 +43,7 @@ function fakeAdmin(repos: RepoSetting[], over: Partial<AdminApi> = {}) {
     getAdminSettings: vi.fn(async () => ({ tools: DEFAULT_TOOLS.map((t) => ({ ...t })), demoMode: true })),
     setTools: vi.fn(async () => {}),
     setGitlabScannerAccounts: vi.fn(async () => {}),
+    setNonDeveloperAccounts: vi.fn(async () => {}),
     setDemoMode: vi.fn(async () => {}),
     listSyncRuns: vi.fn(async () => []),
     getAiSettings: vi.fn(async () => ({ modelId: 'us.amazon.ergo-1.0', maxTokens: 8192, scheduleEnabled: false })),
@@ -270,6 +271,12 @@ describe('Admin sync and settings', () => {
     expect(within(card).getByLabelText('Replace the access token')).toHaveValue('');
     await userEvent.click(within(card).getByRole('button', { name: 'Load GitLab projects' }));
     expect(await within(card).findByText(/3 accessible, 2 new/)).toBeInTheDocument();
+  });
+  it('renders the accounts that are not developers card in Advanced options', async () => {
+    renderAdmin(fakeAdmin([]));
+    const card = await screen.findByRole('region', { name: 'Accounts that are not developers' });
+    expect(card.closest('details.admin-advanced')).not.toBeNull();
+    expect(await within(card).findByText(/never counted as developer replies/)).toBeInTheDocument();
   });
   it('renders the Slack notifications panel in Advanced options', async () => {
     renderAdmin(fakeAdmin([]));

@@ -300,6 +300,18 @@ describe('AI data (backend source)', () => {
     });
     expect(await admin.getAiSettings()).toEqual({ modelId: 'us.amazon.nova-pro-v1:0', maxTokens: 4000, scheduleEnabled: true });
   });
+  it('reads and saves the accounts that are not developers with one update, and refuses an invalid list', async () => {
+    const fake = fakeBackendClient(ds);
+    fake.tables.app_config[0].non_developer_accounts = ['ci-helper', 'bad name'];
+    const admin = createBackendSource(fake.client).admin!;
+    expect((await admin.getAdminSettings()).nonDevelopers).toEqual([]);
+    await admin.setNonDeveloperAccounts(['ci-helper', 'Build.User']);
+    expect(fake.updates.at(-1)).toEqual({ table: 'app_config', values: { non_developer_accounts: ['ci-helper', 'Build.User'] }, eqs: [['id', 'singleton']] });
+    expect((await admin.getAdminSettings()).nonDevelopers).toEqual(['ci-helper', 'Build.User']);
+    const before = fake.updates.length;
+    await expect(admin.setNonDeveloperAccounts(['a', 'A'])).rejects.toThrow('Invalid accounts.');
+    expect(fake.updates).toHaveLength(before);
+  });
   it.each([
     [409, 'An analysis is already running. Try again in a few minutes.'],
     [424, 'Model access is not enabled for this model. Enable it in the Amazon Bedrock console.'],

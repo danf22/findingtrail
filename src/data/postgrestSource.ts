@@ -15,7 +15,9 @@ import {
   resolveModelId,
   resolveTools,
   checkGitlabScannerAccounts,
+  checkNonDeveloperAccounts,
   gitlabScannerAccountsOrEmpty,
+  nonDeveloperAccountsOrEmpty,
 } from '@findingtrail/domain';
 import type { InsightsReport, InsightsRun, MetricsSnapshot, ReplyClassification, RowComment, ThreadRow } from '@findingtrail/domain';
 
@@ -353,6 +355,7 @@ function createAdminApi(client: BackendClientLike, sync: SyncEndpoint): AdminApi
         demoMode: c.demo_mode === true,
         historyStart: strOrNull(c.history_start),
         gitlabAccounts: gitlabScannerAccountsOrEmpty(c.gitlab_scanner_accounts),
+        nonDevelopers: nonDeveloperAccountsOrEmpty(c.non_developer_accounts),
       };
     },
     setTools: (tools) => updateRow(client, 'app_config', { tools }, 'id', 'singleton'),
@@ -360,6 +363,11 @@ function createAdminApi(client: BackendClientLike, sync: SyncEndpoint): AdminApi
       const checked = checkGitlabScannerAccounts(accounts);
       if (!checked.ok) throw new Error('Invalid GitLab scanner accounts.');
       await updateRow(client, 'app_config', { gitlab_scanner_accounts: checked.accounts }, 'id', 'singleton');
+    },
+    async setNonDeveloperAccounts(accounts) {
+      const checked = checkNonDeveloperAccounts(accounts);
+      if (!checked.ok) throw new Error('Invalid accounts.');
+      await updateRow(client, 'app_config', { non_developer_accounts: checked.accounts }, 'id', 'singleton');
     },
     setDemoMode: (on) => updateRow(client, 'app_config', { demo_mode: on }, 'id', 'singleton'),
     setCostSettings: (cost) =>

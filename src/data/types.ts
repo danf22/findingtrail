@@ -86,6 +86,8 @@ export interface AdminSettings {
   historyStart?: string | null;
   /** GitLab usernames read as scanners although GitLab does not flag them as bots. */
   gitlabAccounts?: GitlabScannerAccount[];
+  /** Usernames (GitHub or GitLab) whose comments never count as developer replies. */
+  nonDevelopers?: string[];
 }
 export interface SyncRunInfo {
   id: string;
@@ -214,6 +216,8 @@ export interface AdminApi {
   setTools(tools: ToolConfig[]): Promise<void>;
   /** Replaces the list of GitLab scanner accounts. A changed list makes the next sync re-read the GitLab projects. */
   setGitlabScannerAccounts(accounts: GitlabScannerAccount[]): Promise<void>;
+  /** Replaces the list of accounts that are not developers. A changed list makes the next sync re-read the GitLab projects. */
+  setNonDeveloperAccounts(accounts: string[]): Promise<void>;
   setDemoMode(on: boolean): Promise<void>;
   listSyncRuns(): Promise<SyncRunInfo[]>;
   getAiSettings(): Promise<AiSettings>;
