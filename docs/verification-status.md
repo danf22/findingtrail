@@ -39,3 +39,13 @@ Production result, read-only query of `threads` and `sync_runs` on 2026-12-15, a
 | snyk-fixtures/scm-ingress-blackbox-testing | 1: `scan_error`/`info` | 14 comments, a non-finding |
 
 Listed accounts: `snyk` and the project service account `service_account_project_2090…`.
+## Author roles and the re-role
+Implemented and covered by unit and UI tests: the `other_bot` role for GitLab reserved names (`project_<id>_bot...`, `group_<id>_bot...`, `service_account_...`) and for logins in **Accounts that are not developers**, the `non_developer_accounts` migration, the `rerole` task and its idempotence, and the setup guide changes.
+Earlier numbers counted some bots as developers: comments by GitLab project and group access-token bots, and by GitHub machine users that are not flagged `Bot`, were stored as `dev`. Reply counts, "with developer reply" and the Developers list shown before the re-role include them, and they change after it.
+Not verified yet (pending steps, in order):
+1. Apply the migration and deploy the function.
+2. List the GitHub machine users in Admin → Advanced options → Accounts that are not developers.
+3. Invoke `rerole` until `status` is `ok` ([how](github-sync.md#re-role-stored-comments)), and wait for the GitLab re-read if a list changed.
+4. Run Classify replies until nothing is left, then Generate analysis.
+5. Check: no `dev` comments by reserved GitLab names, `first_dev_reply_at` null for threads without `dev` comments, no bots in the Developers screen, and a second `rerole` run reporting `changed: 0`.
+No new percentages are published here. They will be added after step 5, from the re-roled data. Limits: machine users on GitHub must be listed by an admin, the guardrail still blocks some text, and classification quality is unchanged.

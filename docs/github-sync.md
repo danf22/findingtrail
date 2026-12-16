@@ -72,3 +72,24 @@ aws lambda invoke --function-name "$FN" --cli-binary-format raw-in-base64-out --
 # then: "input":{"next":{"tool":"dependabot","offset":200}} with the cursor from the answer
 ```
 `input.tools` limits the run, for example `["dependabot"]`.
+## Re-role stored comments
+The role of a comment (`dev`, `aikido` for scanners, `other_bot`) is set when the comment is stored. After the rules change, the stored comments keep their old role until the `rerole` task runs. Run it:
+- after an admin changes **Accounts that are not developers** or **GitLab scanner accounts** (Admin → Advanced options), and
+- after deploying new GitLab bot patterns (`project_<id>_bot...`, `group_<id>_bot...`, `service_account_...`).
+Like `reparse`, it is a direct invocation (IAM only; the Function URL does not expose it). A run near the Lambda deadline answers `partial` with a `next` cursor; pass it back until `status` is `ok`:
+```bash
+FN=$(aws cloudformation describe-stacks --stack-name aikido-github-sync --query "Stacks[0].Outputs[?OutputKey=='FunctionName'].OutputValue" --output text)
+aws lambda invoke --function-name "$FN" --cli-binary-format raw-in-base64-out --cli-read-timeout 0 \
+  --payload '{"source":"findingtrail.admin","task":"rerole","input":{}}' /tmp/rerole.json && cat /tmp/rerole.json
+# while "status" is "partial": "input":{"next":<the next value from the answer>}
+```
+The answer is `{"status":"ok"|"partial","checked":N,"changed":N,"removed":N,"next":...}`. A bad `next` returns `400 invalid_request`. Three phases, each paged by key so a resumed run is stable:
+1. `comments`: recomputes the role from the author. Scanner roles stay. A `dev` comment by a reserved GitLab name or a listed login becomes `other_bot`. A GitHub `other_bot` comment whose login does not end in `[bot]` and is no longer listed goes back to `dev`.
+2. `threads`: recomputes `first_dev_reply_at` from the non-deleted `dev` comments (null when none) and moves `resolved_by_kind` from `person` to `aikido` for a resolver that is a bot or listed.
+3. `classifications`: deletes AI labels (`source = 'ai'`) of threads left without a developer reply. Labels an admin corrected (`source = 'admin'`) are never touched.
+It is idempotent: a second run reports `changed: 0` and `removed: 0`. After it, run **Classify replies** and then **Generate analysis** from the Admin guide so labels and Insights follow the new roles. Classify now repeats its passes until nothing is left or a pass makes no progress, and reports how many replies were skipped on purpose (the guardrail refused them); skipped threads are tried last on the next run.
+Limits:
+- GitLab `other_bot` comments are not demoted by the task (the bot flag is not stored); a removed list entry on GitLab is fixed by the re-read after the cursor reset.
+- `resolved_by_kind` is only promoted from `person` to `aikido`, never back, because the author type of a stored resolver is unknown.
+- Machine users on GitHub that are not flagged `Bot` and do not end in `[bot]` are only recognised after an admin lists them.
+- The task changes who counts as a developer. It does not change classification quality, and the guardrail still blocks some text.

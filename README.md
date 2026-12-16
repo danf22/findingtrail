@@ -132,6 +132,7 @@ This section describes what the code does today. Nothing here is a measurement o
 | Question | Answer today |
 | --- | --- |
 | What is a false positive? | A thread whose reply label is `false_positive`. Amazon Bedrock labels the masked developer replies (`false_positive`, `fixed`, `risk_accepted`, `question` or `other`) with a confidence, and an admin can overwrite a label. The AI never overwrites a correction. |
+| What is a developer reply? | A comment by an author who is not a scanner and not a bot. Bots are GitHub `[bot]` logins, GitLab bot-flagged users, GitLab reserved names (`project_<id>_bot...`, `group_<id>_bot...`, `service_account_...`) and any login an admin lists under Admin → Advanced options → **Accounts that are not developers**. Earlier numbers counted some bots as developers; metrics change after the `rerole` task is run on stored comments ([how](docs/github-sync.md#re-role-stored-comments)). New percentages are not published until verified. |
 | What if nobody replied? | A thread with no developer reply is never a false positive in the numbers, even if the finding is wrong. A developer who fixes the code without replying is not counted either. |
 | What is resolved? | Only inline review threads can be resolved. The state comes from the code host: GitHub `isResolved` and `resolvedBy` through GraphQL, GitLab `resolved` and `resolved_by`. Conversation threads, such as the single summary comments of Snyk or SonarQube Cloud, stay out of the resolution rate and the resolution time. |
 | How is time to resolve measured? | `resolved_at` minus the creation time of the thread's first comment; the dashboard shows the median. GitHub does not say when a thread was resolved, so `resolved_at` is the time of the sync or webhook that first saw it resolved, and the time is equal to or later than the real one. Time to first reply is measured the same way, up to the first developer reply. |
@@ -139,7 +140,8 @@ This section describes what the code does today. Nothing here is a measurement o
 
 **Known limits.**
 
-- Classification is based only on what developers wrote in the thread. The model can be wrong, especially on short replies; the confidence is stored, and admins correct individual threads.
+- Classification is based only on what developers wrote in the thread. The model can be wrong, especially on short replies; the confidence is stored, and admins correct individual threads. Classification quality is unchanged by the author rules.
+- Machine users on GitHub must be listed by an admin (Accounts that are not developers) unless GitHub flags them as bots. The Bedrock guardrail still blocks some reply text; the Classify guide repeats its passes and reports those replies as skipped.
 - The scanner side of the prompt is the first non-deleted scanner comment of the thread, cut to 600 characters. Later scanner comments in the thread are not read.
 - One minutes value applies to every false positive: a trivial one and a day of investigation cost the same in the estimate.
 - Several scanner comments about one underlying issue count as several findings; there is no deduplication across scanners.
