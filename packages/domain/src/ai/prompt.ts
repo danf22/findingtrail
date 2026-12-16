@@ -25,6 +25,10 @@ export function devReplyText(row: ThreadRow): string {
     .join('\n---\n');
 }
 
+/** True when a thread has developer reply text the classifier can read (not just a stored `first_dev_reply_at`). */
+export const hasClassifiableReply = (row: ThreadRow): boolean => devReplyText(row) !== '';
+/** The one definition of "needs classification": readable developer reply text and no usable label yet. */
+export const needsClassification = (row: ThreadRow): boolean => row.classification === null && hasClassifiableReply(row);
 const scannerText = (row: ThreadRow): string => {
   const c = row.comments.find((x) => x.role !== 'dev' && !x.deleted);
   return c ? clip(maskSecrets(c.body), SCANNER_EXCERPT) : '';

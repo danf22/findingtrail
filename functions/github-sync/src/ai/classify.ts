@@ -3,6 +3,7 @@ import {
   buildClassifyPrompt,
   addPolicies,
   devReplyText,
+  hasClassifiableReply,
   effectiveMaxTokens,
   emptyGuardrailStats,
   hasGuardrailActivity,
@@ -17,6 +18,10 @@ import { loadConfig, loadRows } from './load';
 import { errorCodeOf, finishRun, startRun, type RunStatus } from './runs';
 export const CLASSIFY_BATCH = 15;
 export const CLASSIFY_CAP = 150;
+/** How many recent classify runs tell which threads were skipped or blocked and should go last. */
+export const RECENT_RUNS = 5;
+/** Cap on skipped thread ids kept per run (blocked ones are listed separately). */
+export const MAX_SKIPPED_KEPT = 200;
 /** Stop starting new batches when less than this is left before the Lambda deadline. */
 export const DEADLINE_MARGIN_MS = 60_000;
 const CLASSIFY_MAX_TOKENS = 2000;
@@ -24,7 +29,7 @@ export interface ClassifyOutcome {
   runId: string;
   status: Exclude<RunStatus, 'running'>;
   errorCode: string | null;
-  stats: { classified: number; skipped: number; remaining: number; guardrail?: GuardrailStats; blocked?: BlockedThread[] };
+  stats: { classified: number; skipped: number; remaining: number; guardrail?: GuardrailStats; blocked?: BlockedThread[]; skippedIds?: string[] };
 }
 /** A thread the guardrail refused on its own: ids and policy names only, never text. */
 export interface BlockedThread {
@@ -40,6 +45,17 @@ export interface RunOptions {
   deadline: number;
 }
 const sha256 = (s: string) => createHash('sha256').update(s).digest('hex');
+/** Thread ids that the last few classify runs skipped or the guardrail blocked (never text). */
+async function recentlyUnclassifiable(ctx: Ctx, currentRunId: string): Promise<Set<string>> {
+  const runs = (await ok(ctx.service.from('ai_runs').select('*').eq('kind', 'classify').order('created_at', { ascending: false }).limit(RECENT_RUNS + 1))) ?? [];
+  const ids = new Set<string>();
+  for (const r of runs.filter((x) => x.id !== currentRunId).slice(0, RECENT_RUNS)) {
+    const stats = (r.stats ?? {}) as { blocked?: unknown; skippedIds?: unknown };
+    if (Array.isArray(stats.blocked)) for (const b of stats.blocked) if (typeof (b as { thread?: unknown })?.thread === 'string') ids.add((b as { thread: string }).thread);
+    if (Array.isArray(stats.skippedIds)) for (const id of stats.skippedIds) if (typeof id === 'string') ids.add(id);
+  }
+  return ids;
+}
 /**
  * Labels the developer replies of threads that have none yet, or whose replies changed since the AI last looked.
  * Rows an admin corrected (`source='admin'`) are never touched.
@@ -54,17 +70,22 @@ export async function runClassify(ctx: Ctx, bedrock: BedrockInvoker, opts: RunOp
   const stats: ClassifyOutcome['stats'] = { classified: 0, skipped: 0, remaining: 0 };
   const guardrail = emptyGuardrailStats();
   const blocked: BlockedThread[] = [];
+  /** Every thread skipped in this run (blocked ones included); the stats keep a capped subset. */
+  const skippedAll: string[] = [];
   try {
     const { rows, stored } = await loadRows(ctx, config);
     const candidates: { row: ThreadRow; hash: string }[] = [];
     for (const row of rows) {
-      const text = devReplyText(row);
-      if (!text) continue;
-      const hash = sha256(text);
+      if (!hasClassifiableReply(row)) continue;
+      const hash = sha256(devReplyText(row));
       const prev = stored.get(row.thread.id);
       if (!prev || (prev.hash !== hash && prev.source !== 'admin')) candidates.push({ row, hash });
     }
-    const work = candidates.slice(0, CLASSIFY_CAP);
+    // Threads skipped or blocked in recent runs go last, so ones that can never be classified do not use up the cap
+    // and starve the rest. Each group keeps the newest-first order.
+    const recent = await recentlyUnclassifiable(ctx, runId);
+    const ordered = [...candidates.filter((c) => !recent.has(c.row.thread.id)), ...candidates.filter((c) => recent.has(c.row.thread.id))];
+    const work = ordered.slice(0, CLASSIFY_CAP);
     const hashes = new Map(work.map((c) => [c.row.thread.id, c.hash]));
     const maxTokens = effectiveMaxTokens(config.modelId, Math.min(config.maxTokens, CLASSIFY_MAX_TOKENS));
     let done = 0;
@@ -79,6 +100,7 @@ export async function runClassify(ctx: Ctx, bedrock: BedrockInvoker, opts: RunOp
       if (prompt.ids.length === 0) {
         // A single thread larger than the prompt cap: skip it so the run cannot stall.
         stats.skipped++;
+        skippedAll.push(batch[0].thread.id);
         if (!fromRetry) done++;
         else if (batch.length > 1) retry.push(batch.slice(1));
         continue;
@@ -111,6 +133,7 @@ export async function runClassify(ctx: Ctx, bedrock: BedrockInvoker, opts: RunOp
             blocked.push({ thread: sent[0].thread.id, direction: e.direction, policies: e.policies.length > 0 ? [...e.policies] : ['unknown'] });
           }
           stats.skipped++;
+          skippedAll.push(sent[0].thread.id);
           errorCode ??= errorCodeOf(e);
           continue;
         }
@@ -139,9 +162,14 @@ export async function runClassify(ctx: Ctx, bedrock: BedrockInvoker, opts: RunOp
       await upsertBatches(ctx.service, 'reply_classifications', upserts, 'thread_id');
       stats.classified += upserts.length;
       stats.skipped += prompt.ids.length - upserts.length;
+      const written = new Set(upserts.map((u) => u.thread_id));
+      for (const id of prompt.ids) if (!written.has(id)) skippedAll.push(id);
     }
     if (hasGuardrailActivity(guardrail)) stats.guardrail = guardrail;
     if (blocked.length > 0) stats.blocked = blocked;
+    const listed = new Set(blocked.map((b) => b.thread));
+    const skippedIds = [...new Set(skippedAll)].filter((id) => !listed.has(id)).slice(0, MAX_SKIPPED_KEPT);
+    if (skippedIds.length > 0) stats.skippedIds = skippedIds;
     stats.remaining = candidates.length - stats.classified - stats.skipped;
     // Threads the guardrail refuses on their own are an expected outcome, not unfinished work: when they are the
     // only problem and nothing is left, the run succeeded and the stats still carry the blocked counts.

@@ -33,7 +33,7 @@ describe('runClassify', () => {
     expect(promptIds(user).sort()).toEqual(['t1', 't4']);
     expect(user).toContain('[REDACTED]');
     expect(user).not.toContain(SECRET);
-    expect(out.stats).toEqual({ classified: 1, skipped: 1, remaining: 0 });
+    expect(out.stats).toEqual({ classified: 1, skipped: 1, remaining: 0, skippedIds: ['t4'] });
     expect(out.status).toBe('succeeded');
     const rc = Object.fromEntries(backend.rows('reply_classifications').map((r) => [r.thread_id, r]));
     expect(rc.t1).toMatchObject({ label: 'false_positive', source: 'ai', model_id: 'us.amazon.ergo-1.0' });
@@ -78,6 +78,65 @@ describe('runClassify', () => {
     expect(out.stats).toEqual({ classified: 150, skipped: 0, remaining: 14 });
     expect(out.status).toBe('partial');
     expect(backend.rows('reply_classifications')).toHaveLength(150);
+  });
+  it('puts threads skipped or blocked in recent runs last, so 20 blocked threads never starve the other 180', async () => {
+    const seed = aiSeed();
+    seed.threads = [];
+    seed.comments = [];
+    const blockedIds = new Set<string>();
+    for (let i = 0; i < 200; i++) {
+      const id = `n${String(i).padStart(3, '0')}`;
+      // Blocked threads are the newest, so the old order would put all of them first in every run.
+      const stamp = `2026-01-10T00:${String(Math.floor(i / 60)).padStart(2, '0')}:${String(i % 60).padStart(2, '0')}Z`;
+      seed.threads.push({ ...thread(id), created_at: stamp });
+      const blockedThread = i >= 180;
+      seed.comments.push(comment(id, 'dev', blockedThread ? `BLOCKME ${id}` : `reply ${id}`));
+      if (blockedThread) blockedIds.add(id);
+    }
+    const model = fakeResponses((r) => (userText(r).includes('BLOCKME') ? intervened(GUARDRAIL_BLOCKED_INPUT_MESSAGE) : answer(userText(r))));
+    const { ctx, backend } = aiCtx(seed, model);
+    const first = await runClassify(ctx, ctx.bedrock!, opts);
+    // No history yet: the 150 newest are tried, the 20 blocked ones among them.
+    expect(first.stats.classified).toBe(130);
+    expect(first.stats.skipped).toBe(20);
+    expect(first.stats.blocked?.map((b) => b.thread).sort()).toEqual([...blockedIds].sort());
+    expect(first.stats.remaining).toBe(50);
+    const second = await runClassify(ctx, ctx.bedrock!, opts);
+    // The blocked ones go last now, so the 50 never-tried threads are classified first.
+    expect(second.stats.classified).toBe(50);
+    const stored = new Set(backend.rows('reply_classifications').map((r) => r.thread_id as string));
+    expect([...stored].filter((id) => !blockedIds.has(id))).toHaveLength(180);
+    for (const id of blockedIds) expect(stored.has(id)).toBe(false);
+    const third = await runClassify(ctx, ctx.bedrock!, opts);
+    expect(third.stats.classified).toBe(0);
+    expect(third.stats.skipped).toBe(20);
+  });
+  it('records skipped ids and orders them after fresh threads on the next run', async () => {
+    const seed = aiSeed();
+    seed.threads = [thread('a'), thread('b')];
+    seed.comments = [comment('a', 'dev', 'reply a'), comment('b', 'dev', 'reply b')];
+    // The model never labels thread a.
+    const model = fakeModel((r) => JSON.stringify({ classifications: promptIds(userText(r)).filter((id) => id !== 'a').map((id) => ({ id, label: 'fixed', confidence: 1 })) }));
+    const { ctx, backend } = aiCtx(seed, model);
+    const out = await runClassify(ctx, ctx.bedrock!, opts);
+    expect(out.stats.skippedIds).toEqual(['a']);
+    expect(backend.rows('ai_runs').find((r) => r.id === out.runId)?.stats).toMatchObject({ skippedIds: ['a'] });
+    backend.rows('threads').push(thread('c'));
+    backend.rows('comments').push(comment('c', 'dev', 'reply c'));
+    const next = fakeModel((r) => answer(userText(r)));
+    await runClassify(ctx, invokerFor(next), opts);
+    // One batch: c (never tried) comes before a (skipped last time).
+    expect(promptIds(userText(next.requests[0]))).toEqual(['c', 'a']);
+  });
+  it('ignores a thread whose stored first_dev_reply_at has no developer comment left', async () => {
+    const seed = aiSeed();
+    seed.threads = [thread('x')];
+    seed.comments = [{ ...comment('x', 'dev', 'ci helper text'), role: 'other_bot' }];
+    const model = fakeModel((r) => answer(userText(r)));
+    const { ctx } = aiCtx(seed, model);
+    const out = await runClassify(ctx, ctx.bedrock!, opts);
+    expect(model.requests).toHaveLength(0);
+    expect(out.stats).toEqual({ classified: 0, skipped: 0, remaining: 0 });
   });
   it('gives Ergo at least 8192 output tokens and other models at most 2000', async () => {
     const model = fakeModel((r) => answer(userText(r)));

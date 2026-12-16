@@ -58,12 +58,16 @@ describe('applyFilters', () => {
     expect(filtersFromSearch(filtersToSearch({ host: 'gitlab', tool: 'aikido' }))).toEqual({ host: 'gitlab', tool: 'aikido' });
     expect(filtersFromSearch('host=bitbucket')).toEqual({});
   });
-  it('unclassified keeps threads with a developer reply and no label', () => {
+  it('unclassified keeps threads with developer reply text and no label', () => {
     const base = rows[0];
-    const replied: ThreadRow = { ...base, thread: { ...base.thread, firstDevReplyAt: '2026-01-02T00:00:00Z' }, classification: null };
+    const dev = (id: number, over: Partial<ThreadRow['comments'][number]> = {}) => ({ ...base.comments[0], githubId: id, role: 'dev' as const, deleted: false, body: 'we will fix it', ...over });
+    const replied: ThreadRow = { ...base, thread: { ...base.thread, firstDevReplyAt: '2026-01-02T00:00:00Z' }, comments: [dev(1)], classification: null };
     const labelled: ThreadRow = { ...replied, classification: { label: 'fixed', confidence: 1, source: 'ai', modelId: 'm', classifiedAt: null, correctedBy: null, correctedAt: null } };
-    const silent: ThreadRow = { ...base, thread: { ...base.thread, firstDevReplyAt: null }, classification: null };
-    expect(applyFilters([replied, labelled, silent], { unclassified: true })).toEqual([replied]);
+    const silent: ThreadRow = { ...base, thread: { ...base.thread, firstDevReplyAt: null }, comments: [], classification: null };
+    // Stored first_dev_reply_at alone is not enough: no developer comment text means nothing to classify.
+    const staleDate: ThreadRow = { ...replied, comments: [dev(2, { role: 'other_bot' })] };
+    const deletedReply: ThreadRow = { ...replied, comments: [dev(3, { deleted: true })] };
+    expect(applyFilters([replied, labelled, silent, staleDate, deletedReply], { unclassified: true })).toEqual([replied]);
   });
   it('resolution filters exclude conversation threads', () => {
     const conv: ThreadRow = { ...rows[0], thread: { ...rows[0].thread, id: 'x#1:conversation', kind: 'conversation', resolved: false } };
