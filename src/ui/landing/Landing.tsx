@@ -287,7 +287,7 @@ function Showcase() {
           <p>{item.text}</p>
         </div>
         <div className="browser showcase-shot">
-          <div className="browser-bar" aria-hidden="true"><span /><span /><span /><em>findingtrail.amplify.app</em></div>
+          <div className="browser-bar" aria-hidden="true"><span /><span /><span /><em>findingtrail.app</em></div>
           <div className="showcase-frame">
             {SHOWCASE.map((s, i) => (
               <img key={s.id} src={s.image} alt={i === active ? s.alt : ''} aria-hidden={i !== active} className={i === active ? 'is-active' : undefined} loading={i === 0 ? 'eager' : 'lazy'} decoding="async" width={1800} height={834} />
@@ -561,7 +561,7 @@ export function Landing({ onSignIn, onDemo, onSignUp }: { onSignIn: () => void; 
           </div>
           <div className="hero-visual reveal" onFocus={() => setStoryPaused(true)} onBlur={() => setStoryPaused(false)}>
             <div className="browser hero-shot">
-              <div className="browser-bar" aria-hidden="true"><span /><span /><span /><em>findingtrail.amplify.app</em></div>
+              <div className="browser-bar" aria-hidden="true"><span /><span /><span /><em>findingtrail.app</em></div>
               <img src="/landing/explorer.webp" alt="FindingTrail thread explorer with live data from several scanners" width={1800} height={834} decoding="async" />
             </div>
             <FindingStory index={story} onPick={setStory} />
