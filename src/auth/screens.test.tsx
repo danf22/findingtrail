@@ -90,10 +90,10 @@ describe('AuthGate', () => {
       expect(shown()).toHaveTextContent('every AWS Continuum finding');
       expect(screen.getByText('aws-continuum[bot]')).toBeInTheDocument();
     });
-    it('says that AWS Continuum fix pull requests are tracked', async () => {
+    it('says that AWS Continuum fix pull requests are tracked as merged, closed or left open', async () => {
       renderGate(createFakeAuthClient(users()).client, '');
       await screen.findByRole('heading', { level: 1, name: /Know what your team did/ });
-      expect(screen.getByText(/AWS Continuum fix pull requests are parsed/)).toBeInTheDocument();
+      expect(screen.getByText(/AWS Continuum fix pull requests are tracked too: you see whether each one is merged, closed or left open/)).toBeInTheDocument();
     });
     it('describes the optional Slack alerts and shows a synthetic example', async () => {
       renderGate(createFakeAuthClient(users()).client, '');

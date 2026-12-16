@@ -204,6 +204,7 @@ function FindingStory({ index, onPick }: { index: number; onPick: (i: number) =>
           />
         ))}
       </div>
+      <p className="muted">Example threads, synthetic data</p>
     </div>
   );
 }
@@ -299,7 +300,7 @@ function Showcase() {
 }
 
 const FEATURES: { icon: ReactNode; title: string; text: string }[] = [
-  { icon: <LayersIcon size={20} />, title: 'Six scanners, one model', text: 'Aikido, Snyk, Wiz Code, SonarQube Cloud, Dependabot comments and AWS Continuum fix pull requests are parsed into one severity scale and one finding type list.' },
+  { icon: <LayersIcon size={20} />, title: 'Six scanners, one model', text: 'Aikido, Snyk, Wiz Code, SonarQube Cloud and Dependabot comments are parsed into one severity scale and one finding type list. AWS Continuum fix pull requests are tracked too: you see whether each one is merged, closed or left open.' },
   { icon: <ClockIcon size={20} />, title: 'Accountability without blame', text: 'See who answers findings, how fast, and which pull requests were merged with findings still open.' },
   { icon: <SparkIcon size={20} />, title: 'AI that explains, not guesses', text: 'Amazon Bedrock classifies developer replies as fixed, false positive, accepted risk or question, and writes a scanner comparison grounded in your numbers.' },
   { icon: <WandIcon size={20} />, title: 'Dashboards on request', text: 'Describe the view you need. The assistant drafts the widgets; you decide what to save and what to publish.' },
