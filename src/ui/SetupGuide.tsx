@@ -26,8 +26,8 @@ interface SetupInput {
   /** Replies that still need a label, not counting ones recent runs skipped or refused. `null` while it is loading. */
   unclassified?: number | null;
 }
-/** Repositories the backfill reads: GitHub repos that are included and still accessible. */
-export const syncableRepos = (repos: RepoSetting[]) => repos.filter((r) => (r.source === 'github' || r.source === 'gitlab') && r.included && r.accessState === 'ok');
+/** Repositories the backfill reads: GitHub and GitLab repos that are included, still accessible and not archived (the sync skips archived ones). */
+export const syncableRepos = (repos: RepoSetting[]) => repos.filter((r) => (r.source === 'github' || r.source === 'gitlab') && r.included && r.accessState === 'ok' && !r.archived);
 /** A classify run that left nothing to do. Partial passes do not make an analysis stale. */
 const finishedClassify = (r: InsightsRun) => !(Number(r.stats?.remaining) > 0);
 const okRuns = (runs: InsightsRun[], kind: InsightsRun['kind']) => runs.filter((r) => r.kind === kind && (r.status === 'succeeded' || r.status === 'partial'));

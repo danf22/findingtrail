@@ -237,6 +237,11 @@ describe('SetupGuide', () => {
       expect(step.detail).toContain('oldest merge requests are read first');
       expect(setupSteps({ status: connected, repos: [repo({ syncState: 'done' })], runs: [] }).find((x) => x.id === 'backfill')!.detail).not.toMatch(/Still reading/);
     });
+    it('does not wait for archived repositories, which the sync skips', () => {
+      const repos = [repo({ syncState: 'done' }), repo({ fullName: 'a/old', archived: true })];
+      expect(importCounts(repos)).toEqual({ total: 1, done: 1, failed: 0, reading: 0 });
+      expect(setupSteps({ status: connected, repos, runs: [] }).find((x) => x.id === 'backfill')!.done).toBe(true);
+    });
     it('importCounts separates done, failed and still reading', () => {
       expect(importCounts([repo({ syncState: 'done' }), repo({ fullName: 'a/b', syncState: 'error' }), repo({ fullName: 'a/c', syncState: 'running' }), repo({ fullName: 'a/d' })])).toEqual({ total: 4, done: 1, failed: 1, reading: 2 });
     });
