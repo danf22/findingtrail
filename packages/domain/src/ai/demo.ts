@@ -20,7 +20,7 @@ const MIX: Record<string, number[]> = {
   snyk: [35, 35, 10, 10, 10],
   wiz: [25, 40, 15, 10, 10],
   sonar: [40, 30, 10, 10, 10],
-  dependabot: [10, 60, 15, 5, 10],
+  dependabot: [30, 40, 15, 5, 10],
   continuum: [20, 45, 15, 10, 10],
 };
 const DEFAULT_MIX = [25, 40, 10, 15, 10];

@@ -491,7 +491,13 @@ function appendOtherToolThreads(
   }
 
   // Conversation threads: one bot comment per (PR, tool), sometimes followed by a dev reply.
-  const conversation = (login: string, tool: string, count: number, body: (n: number) => string) => {
+  const conversation = (
+    login: string,
+    tool: string,
+    count: number,
+    body: (n: number) => string,
+    replies: [string, string] = ['Looking into it.', 'Known issue, tracked separately.'],
+  ) => {
     for (let i = 0; i < count; i++) {
       const pr = pickPr(tool);
       if (!pr) continue;
@@ -519,7 +525,7 @@ function appendOtherToolThreads(
           prNumber: pr.number,
           author: devLogin(pr),
           authorType: 'User',
-          body: rng.pick(['Looking into it.', 'Known issue, tracked separately.']),
+          body: rng.pick(replies),
           createdAt: iso(devMs),
           updatedAt: iso(devMs),
           url: `${pr.url}#issuecomment-${devId}`,
@@ -533,7 +539,10 @@ function appendOtherToolThreads(
   conversation(DEMO_SONAR_LOGIN, 'sonarqube', 50, (i) =>
     i % 3 === 2 ? sonarBody(true, []) : sonarBody(false, rng.pick(SONAR_FAILURES)),
   );
-  conversation(DEMO_DEPENDABOT_LOGIN, 'dependabot', 44, () => `Superseded by #${rng.int(10, 99)}.`);
+  conversation(DEMO_DEPENDABOT_LOGIN, 'dependabot', 44, () => `Superseded by #${rng.int(10, 99)}.`, [
+    'Dev-only dependency, not reachable in production. Closing.',
+    'Will bump it with the next batch of updates.',
+  ]);
 
   const tools = DEMO_TOOLS;
   const byId = new Map(tools.map((t) => [t.id, t]));

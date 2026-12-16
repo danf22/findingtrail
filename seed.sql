@@ -1691,7 +1691,7 @@ Failed conditions
 | :white_check_mark: | Licenses| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
 | :white_check_mark: | Code Security| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
 | :white_check_mark: | Secrets| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |', '2024-10-30T08:00:00.000Z', '2024-10-30T08:00:00.000Z', false, 'https://github.example/demo-org/web-portal/pull/123#issuecomment-50124'),
-  (50286, 'demo-org/web-portal#123:conversation:snyk', 'ana-demo', 'dev', 'Looking into it.', '2024-10-31T03:00:00.000Z', '2024-10-31T03:00:00.000Z', false, 'https://github.example/demo-org/web-portal/pull/123#issuecomment-50286'),
+  (50286, 'demo-org/web-portal#123:conversation:snyk', 'ana-demo', 'dev', 'Dev-only dependency, not reachable in production. Closing.', '2024-10-31T03:00:00.000Z', '2024-10-31T03:00:00.000Z', false, 'https://github.example/demo-org/web-portal/pull/123#issuecomment-50286'),
   (50281, 'demo-org/web-portal#114:conversation:dependabot', 'dependabot[bot]', 'aikido', 'Superseded by #38.', '2024-10-31T04:00:00.000Z', '2024-10-31T04:00:00.000Z', false, 'https://github.example/demo-org/web-portal/pull/114#issuecomment-50281'),
   (50125, 'demo-org/web-portal#114:conversation:snyk', 'snyk-io[bot]', 'aikido', '### :no_entry: **Snyk checks have failed. 1 issues have been found so far.**
 
@@ -1726,7 +1726,7 @@ Failed conditions
 
 ', '2024-11-11T13:00:00.000Z', '2024-11-11T13:00:00.000Z', false, 'https://github.example/demo-org/mobile-app/pull/126#issuecomment-50188'),
   (50127, 'demo-org/mobile-app#126:conversation:sonarqube', 'sofia-demo', 'dev', 'Known issue, tracked separately.', '2024-11-12T00:00:00.000Z', '2024-11-12T00:00:00.000Z', false, 'https://github.example/demo-org/mobile-app/pull/126#issuecomment-50127'),
-  (50246, 'demo-org/mobile-app#126:conversation:sonarqube', 'marta-demo', 'dev', 'Known issue, tracked separately.', '2024-11-12T08:00:00.000Z', '2024-11-12T08:00:00.000Z', false, 'https://github.example/demo-org/mobile-app/pull/126#issuecomment-50246'),
+  (50246, 'demo-org/mobile-app#126:conversation:sonarqube', 'marta-demo', 'dev', 'Will bump it with the next batch of updates.', '2024-11-12T08:00:00.000Z', '2024-11-12T08:00:00.000Z', false, 'https://github.example/demo-org/mobile-app/pull/126#issuecomment-50246'),
   (50240, 'demo-org/payments-api#127:conversation:sonarqube', 'sonarqubecloud[bot]', 'aikido', '## [![Quality Gate Failed]()](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1) **Quality Gate failed**  
 Failed conditions  
 [1 Security Hotspot](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1) (required ≤ 0)  
@@ -1761,7 +1761,7 @@ Failed conditions
 
 ', '2024-12-06T19:00:00.000Z', '2024-12-06T19:00:00.000Z', false, 'https://github.example/demo-org/payments-api/pull/113#issuecomment-50208'),
   (50260, 'demo-org/payments-api#113:conversation:dependabot', 'dependabot[bot]', 'aikido', 'Superseded by #47.', '2024-12-06T22:00:00.000Z', '2024-12-06T22:00:00.000Z', false, 'https://github.example/demo-org/payments-api/pull/113#issuecomment-50260'),
-  (50261, 'demo-org/payments-api#113:conversation:dependabot', 'marta-demo', 'dev', 'Known issue, tracked separately.', '2024-12-07T04:00:00.000Z', '2024-12-07T04:00:00.000Z', false, 'https://github.example/demo-org/payments-api/pull/113#issuecomment-50261'),
+  (50261, 'demo-org/payments-api#113:conversation:dependabot', 'marta-demo', 'dev', 'Will bump it with the next batch of updates.', '2024-12-07T04:00:00.000Z', '2024-12-07T04:00:00.000Z', false, 'https://github.example/demo-org/payments-api/pull/113#issuecomment-50261'),
   (50130, 'demo-org/payments-api#113:conversation:dependabot', 'pablo-demo', 'dev', 'Known issue, tracked separately.', '2024-12-07T08:00:00.000Z', '2024-12-07T08:00:00.000Z', false, 'https://github.example/demo-org/payments-api/pull/113#issuecomment-50130'),
   (50131, 'demo-org/mobile-app#113:conversation:snyk', 'snyk-io[bot]', 'aikido', '### :no_entry: **Snyk checks have failed. 9 issues have been found so far.**
 
@@ -1779,7 +1779,7 @@ Failed conditions
 [See analysis details on SonarQube Cloud](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1)
 
 ', '2024-11-27T14:00:00.000Z', '2024-11-27T14:00:00.000Z', false, 'https://github.example/demo-org/mobile-app/pull/113#issuecomment-50202'),
-  (50268, 'demo-org/mobile-app#113:conversation:sonarqube', 'luis-demo', 'dev', 'Looking into it.', '2024-11-28T16:00:00.000Z', '2024-11-28T16:00:00.000Z', false, 'https://github.example/demo-org/mobile-app/pull/113#issuecomment-50268'),
+  (50268, 'demo-org/mobile-app#113:conversation:sonarqube', 'luis-demo', 'dev', 'Dev-only dependency, not reachable in production. Closing.', '2024-11-28T16:00:00.000Z', '2024-11-28T16:00:00.000Z', false, 'https://github.example/demo-org/mobile-app/pull/113#issuecomment-50268'),
   (50132, 'demo-org/mobile-app#113:conversation:sonarqube', 'marta-demo', 'dev', 'Known issue, tracked separately.', '2024-11-28T18:00:00.000Z', '2024-11-28T18:00:00.000Z', false, 'https://github.example/demo-org/mobile-app/pull/113#issuecomment-50132'),
   (50133, 'demo-org/infra-terraform#103:conversation:snyk', 'snyk-io[bot]', 'aikido', '### :white_check_mark: **Snyk checks have passed. No issues have been found so far.**
 
@@ -1798,7 +1798,7 @@ Failed conditions
 
 ', '2024-11-19T17:00:00.000Z', '2024-11-19T17:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/103#issuecomment-50227'),
   (50242, 'demo-org/infra-terraform#103:conversation:dependabot', 'dependabot[bot]', 'aikido', 'Superseded by #88.', '2024-11-19T18:00:00.000Z', '2024-11-19T18:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/103#issuecomment-50242'),
-  (50243, 'demo-org/infra-terraform#103:conversation:dependabot', 'marta-demo', 'dev', 'Known issue, tracked separately.', '2024-11-19T19:00:00.000Z', '2024-11-19T19:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/103#issuecomment-50243'),
+  (50243, 'demo-org/infra-terraform#103:conversation:dependabot', 'marta-demo', 'dev', 'Will bump it with the next batch of updates.', '2024-11-19T19:00:00.000Z', '2024-11-19T19:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/103#issuecomment-50243'),
   (50250, 'demo-org/mobile-app#107:conversation:dependabot', 'dependabot[bot]', 'aikido', 'Superseded by #39.', '2024-11-15T05:00:00.000Z', '2024-11-15T05:00:00.000Z', false, 'https://github.example/demo-org/mobile-app/pull/107#issuecomment-50250'),
   (50234, 'demo-org/mobile-app#107:conversation:sonarqube', 'sonarqubecloud[bot]', 'aikido', '## [![Quality Gate Passed]()](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1) **Quality Gate passed**  
 Issues  
@@ -1879,7 +1879,7 @@ Failed conditions
 | :no_entry: | Secrets| 0 | 0 | 0 | 8 | [ 8 issues](https://app.snyk.io/org/demo/pr-checks/demo) |', '2024-10-17T06:00:00.000Z', '2024-10-17T06:00:00.000Z', false, 'https://github.example/demo-org/web-portal/pull/119#issuecomment-50138'),
   (50269, 'demo-org/web-portal#119:conversation:dependabot', 'dependabot[bot]', 'aikido', 'Superseded by #38.', '2024-10-17T08:00:00.000Z', '2024-10-17T08:00:00.000Z', false, 'https://github.example/demo-org/web-portal/pull/119#issuecomment-50269'),
   (50223, 'demo-org/web-portal#119:conversation:dependabot', 'marta-demo', 'dev', 'Looking into it.', '2024-10-18T06:00:00.000Z', '2024-10-18T06:00:00.000Z', false, 'https://github.example/demo-org/web-portal/pull/119#issuecomment-50223'),
-  (50270, 'demo-org/web-portal#119:conversation:dependabot', 'luis-demo', 'dev', 'Looking into it.', '2024-10-18T10:00:00.000Z', '2024-10-18T10:00:00.000Z', false, 'https://github.example/demo-org/web-portal/pull/119#issuecomment-50270'),
+  (50270, 'demo-org/web-portal#119:conversation:dependabot', 'luis-demo', 'dev', 'Dev-only dependency, not reachable in production. Closing.', '2024-10-18T10:00:00.000Z', '2024-10-18T10:00:00.000Z', false, 'https://github.example/demo-org/web-portal/pull/119#issuecomment-50270'),
   (50215, 'demo-org/infra-terraform#112:conversation:sonarqube', 'sonarqubecloud[bot]', 'aikido', '## [![Quality Gate Passed]()](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1) **Quality Gate passed**  
 Issues  
 [0 New issues](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1)  
@@ -1986,7 +1986,7 @@ Failed conditions
 [See analysis details on SonarQube Cloud](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1)
 
 ', '2024-12-04T01:00:00.000Z', '2024-12-04T01:00:00.000Z', false, 'https://github.example/demo-org/payments-api/pull/123#issuecomment-50217'),
-  (50266, 'demo-org/payments-api#123:conversation:sonarqube', 'ana-demo', 'dev', 'Looking into it.', '2024-12-04T19:00:00.000Z', '2024-12-04T19:00:00.000Z', false, 'https://github.example/demo-org/payments-api/pull/123#issuecomment-50266'),
+  (50266, 'demo-org/payments-api#123:conversation:sonarqube', 'ana-demo', 'dev', 'Dev-only dependency, not reachable in production. Closing.', '2024-12-04T19:00:00.000Z', '2024-12-04T19:00:00.000Z', false, 'https://github.example/demo-org/payments-api/pull/123#issuecomment-50266'),
   (50146, 'demo-org/payments-api#123:conversation:sonarqube', 'pablo-demo', 'dev', 'Looking into it.', '2024-12-05T00:00:00.000Z', '2024-12-05T00:00:00.000Z', false, 'https://github.example/demo-org/payments-api/pull/123#issuecomment-50146'),
   (50272, 'demo-org/web-portal#120:conversation:dependabot', 'dependabot[bot]', 'aikido', 'Superseded by #62.', '2024-12-14T02:00:00.000Z', '2024-12-14T02:00:00.000Z', false, 'https://github.example/demo-org/web-portal/pull/120#issuecomment-50272'),
   (50147, 'demo-org/web-portal#120:conversation:snyk', 'snyk-io[bot]', 'aikido', '### :no_entry: **Snyk checks have failed. 5 issues have been found so far.**
@@ -2160,7 +2160,7 @@ Measures
 ', '2024-11-06T11:00:00.000Z', '2024-11-06T11:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/108#issuecomment-50186'),
   (50254, 'demo-org/infra-terraform#108:conversation:dependabot', 'dependabot[bot]', 'aikido', 'Superseded by #66.', '2024-11-06T11:00:00.000Z', '2024-11-06T11:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/108#issuecomment-50254'),
   (50162, 'demo-org/infra-terraform#108:conversation:dependabot', 'sofia-demo', 'dev', 'Known issue, tracked separately.', '2024-11-07T04:00:00.000Z', '2024-11-07T04:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/108#issuecomment-50162'),
-  (50255, 'demo-org/infra-terraform#108:conversation:dependabot', 'sofia-demo', 'dev', 'Looking into it.', '2024-11-07T09:00:00.000Z', '2024-11-07T09:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/108#issuecomment-50255'),
+  (50255, 'demo-org/infra-terraform#108:conversation:dependabot', 'sofia-demo', 'dev', 'Dev-only dependency, not reachable in production. Closing.', '2024-11-07T09:00:00.000Z', '2024-11-07T09:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/108#issuecomment-50255'),
   (50163, 'demo-org/infra-terraform#125:conversation:snyk', 'snyk-io[bot]', 'aikido', '### :no_entry: **Snyk checks have failed. 4 issues have been found so far.**
 
 | Status | Scan Engine | Critical | High | Medium | Low | Total (4) |
@@ -2179,7 +2179,7 @@ Failed conditions
 
 ', '2024-10-16T08:00:00.000Z', '2024-10-16T08:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/125#issuecomment-50196'),
   (50197, 'demo-org/infra-terraform#125:conversation:sonarqube', 'sofia-demo', 'dev', 'Known issue, tracked separately.', '2024-10-16T18:00:00.000Z', '2024-10-16T18:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/125#issuecomment-50197'),
-  (50275, 'demo-org/infra-terraform#125:conversation:sonarqube', 'luis-demo', 'dev', 'Known issue, tracked separately.', '2024-10-17T09:00:00.000Z', '2024-10-17T09:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/125#issuecomment-50275'),
+  (50275, 'demo-org/infra-terraform#125:conversation:sonarqube', 'luis-demo', 'dev', 'Will bump it with the next batch of updates.', '2024-10-17T09:00:00.000Z', '2024-10-17T09:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/125#issuecomment-50275'),
   (50229, 'demo-org/mobile-app#105:conversation:sonarqube', 'sonarqubecloud[bot]', 'aikido', '## [![Quality Gate Passed]()](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1) **Quality Gate passed**  
 Issues  
 [0 New issues](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1)  
@@ -2202,7 +2202,7 @@ Measures
 | :white_check_mark: | Licenses| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
 | :white_check_mark: | Code Security| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
 | :no_entry: | Secrets| 4 | 0 | 0 | 0 | [ 4 issues](https://app.snyk.io/org/demo/pr-checks/demo) |', '2024-12-15T21:00:00.000Z', '2024-12-15T21:00:00.000Z', false, 'https://github.example/demo-org/mobile-app/pull/105#issuecomment-50164'),
-  (50291, 'demo-org/mobile-app#105:conversation:snyk', 'sofia-demo', 'dev', 'Known issue, tracked separately.', '2024-12-16T14:00:00.000Z', '2024-12-16T14:00:00.000Z', false, 'https://github.example/demo-org/mobile-app/pull/105#issuecomment-50291'),
+  (50291, 'demo-org/mobile-app#105:conversation:snyk', 'sofia-demo', 'dev', 'Will bump it with the next batch of updates.', '2024-12-16T14:00:00.000Z', '2024-12-16T14:00:00.000Z', false, 'https://github.example/demo-org/mobile-app/pull/105#issuecomment-50291'),
   (50165, 'demo-org/mobile-app#105:conversation:snyk', 'sofia-demo', 'dev', 'Known issue, tracked separately.', '2024-12-16T18:00:00.000Z', '2024-12-16T18:00:00.000Z', false, 'https://github.example/demo-org/mobile-app/pull/105#issuecomment-50165'),
   (50230, 'demo-org/mobile-app#105:conversation:snyk', 'sofia-demo', 'dev', 'Looking into it.', '2024-12-16T21:00:00.000Z', '2024-12-16T21:00:00.000Z', false, 'https://github.example/demo-org/mobile-app/pull/105#issuecomment-50230'),
   (50192, 'demo-org/payments-api#120:conversation:sonarqube', 'sonarqubecloud[bot]', 'aikido', '## [![Quality Gate Failed]()](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1) **Quality Gate failed**  
@@ -2222,7 +2222,7 @@ Failed conditions
 | :white_check_mark: | Licenses| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
 | :white_check_mark: | Code Security| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
 | :white_check_mark: | Secrets| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |', '2024-10-17T00:00:00.000Z', '2024-10-17T00:00:00.000Z', false, 'https://github.example/demo-org/payments-api/pull/120#issuecomment-50166'),
-  (50280, 'demo-org/payments-api#120:conversation:snyk', 'luis-demo', 'dev', 'Looking into it.', '2024-10-17T18:00:00.000Z', '2024-10-17T18:00:00.000Z', false, 'https://github.example/demo-org/payments-api/pull/120#issuecomment-50280'),
+  (50280, 'demo-org/payments-api#120:conversation:snyk', 'luis-demo', 'dev', 'Dev-only dependency, not reachable in production. Closing.', '2024-10-17T18:00:00.000Z', '2024-10-17T18:00:00.000Z', false, 'https://github.example/demo-org/payments-api/pull/120#issuecomment-50280'),
   (50167, 'demo-org/payments-api#120:conversation:snyk', 'sofia-demo', 'dev', 'Known issue, tracked separately.', '2024-10-18T02:00:00.000Z', '2024-10-18T02:00:00.000Z', false, 'https://github.example/demo-org/payments-api/pull/120#issuecomment-50167'),
   (50193, 'demo-org/payments-api#120:conversation:snyk', 'pablo-demo', 'dev', 'Looking into it.', '2024-10-18T02:00:00.000Z', '2024-10-18T02:00:00.000Z', false, 'https://github.example/demo-org/payments-api/pull/120#issuecomment-50193'),
   (50184, 'demo-org/mobile-app#116:conversation:sonarqube', 'sonarqubecloud[bot]', 'aikido', '## [![Quality Gate Failed]()](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1) **Quality Gate failed**  
@@ -2318,7 +2318,7 @@ Failed conditions
 [See analysis details on SonarQube Cloud](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1)
 
 ', '2024-10-14T07:00:00.000Z', '2024-10-14T07:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/117#issuecomment-50187'),
-  (50288, 'demo-org/infra-terraform#117:conversation:sonarqube', 'pablo-demo', 'dev', 'Looking into it.', '2024-10-14T16:00:00.000Z', '2024-10-14T16:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/117#issuecomment-50288'),
+  (50288, 'demo-org/infra-terraform#117:conversation:sonarqube', 'pablo-demo', 'dev', 'Dev-only dependency, not reachable in production. Closing.', '2024-10-14T16:00:00.000Z', '2024-10-14T16:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/117#issuecomment-50288'),
   (50175, 'demo-org/infra-terraform#117:conversation:sonarqube', 'pablo-demo', 'dev', 'Known issue, tracked separately.', '2024-10-14T18:00:00.000Z', '2024-10-14T18:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/117#issuecomment-50175'),
   (50200, 'demo-org/mobile-app#121:conversation:sonarqube', 'sonarqubecloud[bot]', 'aikido', '## [![Quality Gate Passed]()](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1) **Quality Gate passed**  
 Issues  
@@ -2382,7 +2382,7 @@ Failed conditions
 | :white_check_mark: | Licenses| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
 | :no_entry: | Code Security| 2 | 0 | 0 | 0 | [ 2 issues](https://app.snyk.io/org/demo/pr-checks/demo) |
 | :white_check_mark: | Secrets| 0 | 0 | 0 | 0 | [ 0 issues](https://app.snyk.io/org/demo/pr-checks/demo) |', '2024-11-18T22:00:00.000Z', '2024-11-18T22:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/119#issuecomment-50179'),
-  (50257, 'demo-org/infra-terraform#119:conversation:snyk', 'ana-demo', 'dev', 'Looking into it.', '2024-11-19T07:00:00.000Z', '2024-11-19T07:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/119#issuecomment-50257'),
+  (50257, 'demo-org/infra-terraform#119:conversation:snyk', 'ana-demo', 'dev', 'Dev-only dependency, not reachable in production. Closing.', '2024-11-19T07:00:00.000Z', '2024-11-19T07:00:00.000Z', false, 'https://github.example/demo-org/infra-terraform/pull/119#issuecomment-50257'),
   (50183, 'demo-org/mobile-app#111:conversation:sonarqube', 'sonarqubecloud[bot]', 'aikido', '## [![Quality Gate Failed]()](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1) **Quality Gate failed**  
 Failed conditions  
 [2 New Minor Issues](https://sonarcloud.io/dashboard?id=demo-org_demo&pullRequest=1) (required ≤ 0)  
