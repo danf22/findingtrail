@@ -10,6 +10,7 @@ import {
   reviewCommentId,
   type PullRequestInput,
 } from './threads';
+import { authorRules } from './author-rules';
 import type { GithubComment } from './types';
 import inline from '../tests/fixtures/inline-with-replies.json';
 import otherBot from '../tests/fixtures/other-bot.json';
@@ -181,5 +182,27 @@ describe('buildPullRequestThreads', () => {
     const threads = buildConversationThreads(withAikido);
     expect(threads).toHaveLength(1);
     expect(threads[0]!.tool).toBe('aikido');
+  });
+});
+
+describe('author rules in threads', () => {
+  const base = { kind: 'inline' as const, repo: 'o/r', prNumber: 1, body: 'x', authorType: 'User' };
+  const comments: GithubComment[] = [
+    { ...base, id: 1, author: 'aikido-security[bot]', authorType: 'Bot', createdAt: '2025-01-01T10:00:00Z' },
+    { ...base, id: 2, author: 'ci-helper', createdAt: '2025-01-01T11:00:00Z', inReplyToId: 1 },
+    { ...base, id: 3, author: 'alice', createdAt: '2025-01-01T12:00:00Z', inReplyToId: 1 },
+  ];
+  it('a listed account is other_bot and does not set firstDevReplyAt', () => {
+    const [t] = buildInlineThreads(comments.slice(0, 2), undefined, authorRules(['ci-helper'], false));
+    expect(t.comments[1].role).toBe('other_bot');
+    expect(t.firstDevReplyAt).toBeNull();
+  });
+  it('the first real developer reply still counts', () => {
+    const [t] = buildInlineThreads(comments, undefined, authorRules(['ci-helper'], false));
+    expect(t.firstDevReplyAt).toBe('2025-01-01T12:00:00Z');
+  });
+  it('without rules the same account is a developer', () => {
+    const [t] = buildInlineThreads(comments.slice(0, 2));
+    expect(t.firstDevReplyAt).toBe('2025-01-01T11:00:00Z');
   });
 });

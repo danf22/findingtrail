@@ -1,3 +1,4 @@
+import type { AuthorRules } from './author-rules';
 import { classifyAuthor } from './authors';
 import { continuumTitle } from './continuum';
 import { DEFAULT_TOOLS, isPullRequestTool, legacyTools, matchTool, type ToolConfig } from './tools';
@@ -9,8 +10,8 @@ const byDate = (a: GithubComment, b: GithubComment) =>
 /** `tools` is the tool list, or (legacy) a single Aikido bot pattern. */
 const toToolList = (tools: ToolConfig[] | string): ToolConfig[] => (typeof tools === 'string' ? legacyTools(tools) : tools);
 
-function withRole(c: GithubComment, tools: ToolConfig[]): ThreadComment {
-  return { ...c, role: classifyAuthor(c.author, c.authorType, tools) };
+function withRole(c: GithubComment, tools: ToolConfig[], rules?: AuthorRules): ThreadComment {
+  return { ...c, role: classifyAuthor(c.author, c.authorType, tools, rules) };
 }
 
 function firstDevReply(comments: ThreadComment[]): string | null {
@@ -33,13 +34,13 @@ export function conversationThreadId(repo: string, prNumber: number, tool: strin
 }
 
 /** One thread per scanner-tool root comment, with the comments whose in_reply_to_id points to that root. */
-export function buildInlineThreads(comments: GithubComment[], tools: ToolConfig[] | string = DEFAULT_TOOLS): Thread[] {
+export function buildInlineThreads(comments: GithubComment[], tools: ToolConfig[] | string = DEFAULT_TOOLS, rules?: AuthorRules): Thread[] {
   const list = toToolList(tools);
   const inline = comments.filter((c) => c.kind === 'inline');
   const roots = inline.filter((c) => !c.inReplyToId && matchTool(c.author, list, c.authorType));
   return roots.sort(byDate).map((root) => {
     const replies = inline.filter((c) => c.inReplyToId === root.id && c.repo === root.repo);
-    const all = [root, ...replies].sort(byDate).map((c) => withRole(c, list));
+    const all = [root, ...replies].sort(byDate).map((c) => withRole(c, list, rules));
     return {
       id: `${root.repo}#${root.prNumber}:inline:${root.id}`,
       repo: root.repo,
@@ -60,7 +61,7 @@ export function buildInlineThreads(comments: GithubComment[], tools: ToolConfig[
  * tool's latest comment and before another tool speaks. A comment lands in exactly one thread (`comments.github_id`
  * is a primary key); comments before any tool comment are dropped.
  */
-export function buildConversationThreads(comments: GithubComment[], tools: ToolConfig[] | string = DEFAULT_TOOLS): Thread[] {
+export function buildConversationThreads(comments: GithubComment[], tools: ToolConfig[] | string = DEFAULT_TOOLS, rules?: AuthorRules): Thread[] {
   const list = toToolList(tools);
   const prs = new Map<string, GithubComment[]>();
   for (const c of comments.filter((x) => x.kind === 'conversation')) {
@@ -80,7 +81,7 @@ export function buildConversationThreads(comments: GithubComment[], tools: ToolC
       groups.set(current, [...(groups.get(current) ?? []), c]);
     }
     for (const [toolId, group] of groups) {
-      const included = group.map((c) => withRole(c, list));
+      const included = group.map((c) => withRole(c, list, rules));
       const first = group[0]!;
       threads.push({
         id: conversationThreadId(first.repo, first.prNumber, toolId),
@@ -121,6 +122,7 @@ export function buildPullRequestThreads(
   pulls: PullRequestInput[],
   comments: GithubComment[],
   tools: ToolConfig[] | string = DEFAULT_TOOLS,
+  rules?: AuthorRules,
 ): Thread[] {
   const list = toToolList(tools);
   const out: Thread[] = [];
@@ -139,7 +141,7 @@ export function buildPullRequestThreads(
       url: pr.url,
     };
     const rest = comments.filter((c) => c.repo === pr.repo && c.prNumber === pr.number && c.id !== root.id).sort(byDate);
-    const all = [root, ...rest].map((c) => withRole(c, list));
+    const all = [root, ...rest].map((c) => withRole(c, list, rules));
     out.push({
       id: pullRequestThreadId(pr.repo, pr.number, tool.id),
       repo: pr.repo,

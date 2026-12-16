@@ -1,4 +1,5 @@
 import { DEFAULT_TOOLS, legacyTools, matchTool, type ToolConfig } from './tools';
+import { isGitlabReservedBot, type AuthorRules } from './author-rules';
 import type { AuthorRole } from './types';
 
 export const DEFAULT_BOT_PATTERN = DEFAULT_TOOLS[0]!.botPattern;
@@ -11,10 +12,13 @@ export function classifyAuthor(
   login: string,
   type: string,
   tools: ToolConfig[] | string = DEFAULT_TOOLS,
+  rules?: AuthorRules,
 ): AuthorRole {
   const list = typeof tools === 'string' ? legacyTools(tools) : tools;
   if (matchTool(login, list, type)) return 'aikido';
   if (type === 'Bot' || login.toLowerCase().endsWith('[bot]')) return 'other_bot';
+  if (rules?.nonDevelopers?.has(login.toLowerCase())) return 'other_bot';
+  if (rules?.gitlabReserved && isGitlabReservedBot(login)) return 'other_bot';
   return 'dev';
 }
 
