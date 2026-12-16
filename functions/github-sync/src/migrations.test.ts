@@ -103,3 +103,27 @@ describe('gitlab scanner accounts', () => {
     expect(m).toMatch(/create trigger app_config_gitlab_accounts_reset after update on public\.app_config\s+for each row/);
   });
 });
+describe('non developer accounts', () => {
+  const m = readFileSync(join(dir, '20260124000000_non_developer_accounts.sql'), 'utf8');
+  it('adds a jsonb column that defaults to an empty list and is checked by the shape function', () => {
+    expect(m).toMatch(/add column non_developer_accounts jsonb not null default '\[\]'::jsonb\s+constraint app_config_non_developer_accounts_valid check \(public\.is_non_developer_accounts\(non_developer_accounts\)\)/);
+  });
+  it('limits the size and the username alphabet, and refuses duplicates and non-strings', () => {
+    expect(m).toMatch(/jsonb_array_length\(v\) > 50 then false/);
+    expect(m).toContain("'^[A-Za-z0-9_][A-Za-z0-9_.-]{0,254}$'");
+    expect(m).toMatch(/jsonb_typeof\(e\) is distinct from 'string'/);
+    expect(m).toMatch(/count\(distinct lower\(e #>> '\{\}'\)\) from jsonb_array_elements\(v\) e\) = jsonb_array_length\(v\)/);
+  });
+  it('grants admins only this column and keeps the function pinned to an empty search path', () => {
+    const grants = [...m.matchAll(/grant update \(([^)]*)\)\s+on public\.app_config to authenticated/g)];
+    expect(grants.map((g) => g[1])).toEqual(['non_developer_accounts']);
+    expect(m).not.toMatch(/grant (all|update|select|insert|delete)\s+on (table )?public\.app_config/i);
+    expect(m).toMatch(/function public\.is_non_developer_accounts\(v jsonb\) returns boolean\s+language sql immutable set search_path = ''/);
+  });
+  it('resets GitLab cursors when either list changes, and keeps the function private', () => {
+    expect(m).toMatch(/security definer set search_path = ''/);
+    expect(m).toMatch(/new\.gitlab_scanner_accounts is distinct from old\.gitlab_scanner_accounts\s+or new\.non_developer_accounts is distinct from old\.non_developer_accounts then\s+update public\.repos set cursor = null, sync_state = 'pending' where source = 'gitlab';/);
+    expect(m).toMatch(/revoke all on function public\.gitlab_accounts_reset_cursors\(\) from public/);
+    expect(m).not.toMatch(/create trigger/);
+  });
+});
