@@ -139,12 +139,15 @@ export function DonutChart({
   label = (k: string) => k,
   color,
   pie = false,
+  wide = false,
 }: {
   title: string;
   buckets: Bucket[];
   label?: (key: string) => string;
   color?: (key: string) => string | undefined;
   pie?: boolean;
+  /** Spans two columns of the metrics grid (large screens). */
+  wide?: boolean;
 }) {
   const total = buckets.reduce((s, b) => s + b.count, 0);
   const R = 70;
@@ -152,7 +155,7 @@ export function DonutChart({
   let a = -Math.PI / 2;
   const colorOf = (k: string, i: number) => color?.(k) ?? SLICE_COLORS[i % SLICE_COLORS.length]!;
   return (
-    <section className="panel donut-panel" aria-label={title}>
+    <section className={`panel donut-panel${wide ? ' panel-span2' : ''}`} aria-label={title}>
       <h3>{title}</h3>
       {total === 0 ? (
         <p className="panel-note">No data.</p>

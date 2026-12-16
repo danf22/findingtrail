@@ -1,5 +1,6 @@
 import { applyFilters } from '../query/filters';
 import type { ThreadFilters, ThreadRow } from '../query/types';
+import { REPLY_LABELS } from '../ai/types';
 import type { Bucket } from './aggregate';
 const SEVERITY_RANK: Record<string, number> = { critical: 0, high: 1, medium: 2, low: 3, info: 4, unknown: 5 };
 export interface BacklogList {
@@ -76,4 +77,20 @@ export function topRepos(rows: ThreadRow[], base: ThreadFilters = {}, limit = 5)
     .map(([key, count]) => ({ key, count, drillDown: { ...base, findingsOnly: true, repo: key, resolved: false } }))
     .sort((a, b) => b.count - a.count || a.key.localeCompare(b.key))
     .slice(0, limit);
+}
+/**
+ * What developers answered: findings whose reply has a label (AI or admin), counted per label in the fixed label
+ * order. Labels without threads are left out; each bucket drills down to the threads behind it.
+ */
+export function replyOutcomes(rows: ThreadRow[], base: ThreadFilters = {}): Bucket[] {
+  const counts = new Map<string, number>();
+  for (const r of applyFilters(rows, { ...base, findingsOnly: true })) {
+    const label = r.classification?.label;
+    if (label) counts.set(label, (counts.get(label) ?? 0) + 1);
+  }
+  return REPLY_LABELS.filter((l) => counts.has(l)).map((l) => ({
+    key: l,
+    count: counts.get(l)!,
+    drillDown: { ...base, findingsOnly: true, classification: l },
+  }));
 }

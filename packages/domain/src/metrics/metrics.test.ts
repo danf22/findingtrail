@@ -4,7 +4,7 @@ import { generateDemoDataset } from '../demo/generate';
 import { applyFilters } from '../query/filters';
 import type { RowThread, ThreadFilters, ThreadRow } from '../query/types';
 import { aggregateSnapshots, effectiveFilters, median } from './aggregate';
-import { buildBacklog, buildMergedWithOpenFinding, topDevs, topRepos } from './lists';
+import { buildBacklog, buildMergedWithOpenFinding, replyOutcomes, topDevs, topRepos } from './lists';
 import { buildSnapshots } from './snapshots';
 import { isoWeekKey, weekRange } from './weeks';
 const HOUR = 3_600_000;
@@ -198,5 +198,20 @@ describe('Continuum pull_request threads in snapshots', () => {
     const withC = buildSnapshots([...base, t({ id: 'z' })]);
     for (const tool of ['aikido', 'snyk', 'wiz', 'sonarqube']) expect(sum(withC, tool)).toBe(sum(snapshots, tool));
     expect(sum(withC, 'continuum')).toBe(sum(snapshots, 'continuum') + 1);
+  });
+});
+describe('replyOutcomes', () => {
+  const labelled = rows.map((r, i) => ({
+    ...r,
+    classification: i % 3 === 0 ? null : { label: (['fixed', 'false_positive', 'fixed', 'question'] as const)[i % 4]!, confidence: 1, source: 'ai' as const, modelId: 'm', classifiedAt: '', correctedBy: null, correctedAt: null },
+  }));
+  it('counts findings per reply label, in label order, and every bucket drills down to its count', () => {
+    const out = replyOutcomes(labelled, {});
+    expect(out.map((b) => b.key)).toEqual(['false_positive', 'fixed', 'question']);
+    for (const b of out) expect(applyFilters(labelled, b.drillDown)).toHaveLength(b.count);
+    expect(out.reduce((n, b) => n + b.count, 0)).toBe(applyFilters(labelled, { findingsOnly: true }).filter((r) => r.classification).length);
+  });
+  it('is empty when nothing is classified', () => {
+    expect(replyOutcomes(rows, {})).toEqual([]);
   });
 });

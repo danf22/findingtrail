@@ -7,6 +7,7 @@ import {
   type MergedOpenList,
   buildBacklog,
   buildMergedWithOpenFinding,
+  replyOutcomes,
   topDevs,
   topRepos,
   type ThreadFilters,
@@ -14,9 +15,9 @@ import {
 } from '@findingtrail/domain';
 import { openInEditMode, readStartPage } from './dashboards/startPage';
 import { useDataSource } from '../data/DataProvider';
-import { BarList, Sparkline, TrendChart } from './charts';
+import { BarList, DonutChart, Sparkline, TrendChart } from './charts';
 import { formatDuration } from './format';
-import { formatDate, SEVERITIES, SEVERITY_LABEL, toolLabel, typeLabel } from './labels';
+import { CLASSIFICATION_LABEL, formatDate, SEVERITIES, SEVERITY_LABEL, toolLabel, typeLabel } from './labels';
 import type { Role } from '../auth/authClient';
 import { Boards } from './dashboards/Boards';
 import { boardHref, listHref, metricsHref, navigate, threadHref, type Board } from './router';
@@ -30,6 +31,7 @@ interface DashboardData {
   merged: MergedOpenList;
   devs: Bucket[];
   repoTop: Bucket[];
+  outcomes: Bucket[];
 }
 const TABS: { board: Board; label: string }[] = [
   { board: 'overview', label: 'Overview' },
@@ -81,6 +83,14 @@ export function Dashboard({ filters, board = 'overview', dash, role, plain = fal
     </section>
   );
 }
+/** One colour per reply label: green fixed, amber false positive, violet risk accepted, blue question, grey other. */
+const REPLY_COLORS: Record<string, string> = {
+  fixed: '#16a34a',
+  false_positive: '#f59e0b',
+  risk_accepted: '#7c5cff',
+  question: '#2563eb',
+  other: '#94a3b8',
+};
 function Overview({ filters, customizable }: { filters: ThreadFilters; customizable: boolean }) {
   const source = useDataSource();
   const [copyError, setCopyError] = useState<string | null>(null);
@@ -110,6 +120,7 @@ function Overview({ filters, customizable }: { filters: ThreadFilters; customiza
       merged: buildMergedWithOpenFinding(rows, agg.filters),
       devs: topDevs(rows, agg.filters),
       repoTop: topRepos(rows, { ...agg.filters, repo: undefined }),
+      outcomes: replyOutcomes(rows, agg.filters),
     };
   }, JSON.stringify(range));
   const set = (patch: Partial<ThreadFilters>) => {
@@ -154,7 +165,7 @@ function Overview({ filters, customizable }: { filters: ThreadFilters; customiza
   );
 }
 function Body({ data }: { data: DashboardData }) {
-  const { agg, backlog, merged, devs, repoTop } = data;
+  const { agg, backlog, merged, devs, repoTop, outcomes } = data;
   if (agg.total.count === 0) return <EmptyState message="No data for the selected range." />;
   return (
     <>
@@ -175,6 +186,16 @@ function Body({ data }: { data: DashboardData }) {
           color={(k) => `var(--sev-${k in SEVERITY_LABEL ? k : 'unknown'})`}
         />
         <BarList title="By repository" buckets={agg.byRepo} />
+        {outcomes.length > 0 ? (
+          <DonutChart
+            title="What developers answered"
+            buckets={outcomes}
+            pie
+            wide
+            label={(k) => CLASSIFICATION_LABEL[k as keyof typeof CLASSIFICATION_LABEL] ?? k}
+            color={(k) => REPLY_COLORS[k]}
+          />
+        ) : null}
         <TrendChart title="Weekly trend" buckets={agg.trend} />
         <BarList title="Top devs (threads they replied in)" buckets={devs} />
         <BarList title="Top repositories (open threads)" buckets={repoTop} />
