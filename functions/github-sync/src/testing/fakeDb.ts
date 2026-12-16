@@ -16,10 +16,20 @@ export function fakeDb(seed: Record<string, Rec[]> = {}, opts: { whoami?: unknow
   function query<T>(run: (eqs: [string, unknown][]) => DbResult<T>): DbQuery<T> {
     const eqs: [string, unknown][] = [];
     const orders: [string, boolean][] = [];
+    const gts: [string, string | number][] = [];
+    let max: number | null = null;
     let window: [number, number] | null = null;
     const q: DbQuery<T> = {
       eq(c, v) {
         eqs.push([c, v]);
+        return q;
+      },
+      gt(c, v) {
+        gts.push([c, v]);
+        return q;
+      },
+      limit(n) {
+        max = n;
         return q;
       },
       order(c, o) {
@@ -33,8 +43,9 @@ export function fakeDb(seed: Record<string, Rec[]> = {}, opts: { whoami?: unknow
       then: (ok, bad) => {
         const res = run(eqs);
         if (Array.isArray(res.data)) {
-          let list = res.data as Rec[];
+          let list = (res.data as Rec[]).filter((r) => gts.every(([c, v]) => cmp(r[c], v) > 0));
           if (orders.length) list = [...list].sort((a, b) => orders.reduce((d, [c, asc]) => d || (asc ? 1 : -1) * cmp(a[c], b[c]), 0));
+          if (max !== null) list = list.slice(0, max);
           if (window) list = list.slice(window[0], window[1] + 1);
           res.data = list as unknown as T;
         }

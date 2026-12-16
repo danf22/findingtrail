@@ -235,6 +235,13 @@ describe('scheduler and logging', () => {
     expect(parse(r)).toMatchObject({ status: 'ok', checked: 0, next: null });
     expect((await call(s.handler, 'POST', '/reparse', jwtFor('u1'), {})).statusCode).toBe(404);
   });
+  it('runs the rerole only on a direct invocation, never through the function URL', async () => {
+    const s = setup({ seed: { app_config: [{ id: 'singleton' }], repos: [], threads: [], comments: [], reply_classifications: [] } });
+    const r = await s.handler({ source: 'findingtrail.admin', task: 'rerole', input: {} });
+    expect(r.statusCode).toBe(200);
+    expect(parse(r)).toMatchObject({ status: 'ok', checked: 0, changed: 0, removed: 0, next: null });
+    expect((await call(s.handler, 'POST', '/rerole', jwtFor('u1'), {})).statusCode).toBe(404);
+  });
   it('returns a generic 500 and never logs secrets or bodies', async () => {
     const s = setup({ seed: { github_installations: [{ installation_id: 42 }] } });
     s.gh.calls.length = 0;

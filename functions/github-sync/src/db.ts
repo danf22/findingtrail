@@ -7,6 +7,8 @@ export interface DbResult<T = unknown> {
 export interface DbQuery<T = Rec[]> extends PromiseLike<DbResult<T>> {
   eq(column: string, value: string | number | boolean): DbQuery<T>;
   order(column: string, opts?: { ascending?: boolean }): DbQuery<T>;
+  gt(column: string, value: string | number): DbQuery<T>;
+  limit(count: number): DbQuery<T>;
   /** Inclusive row window, like PostgREST `range`. */
   range(from: number, to: number): DbQuery<T>;
 }

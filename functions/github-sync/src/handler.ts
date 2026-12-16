@@ -14,6 +14,7 @@ import { gitlabAddProject, gitlabConnect, gitlabProjectsSync, gitlabStatus } fro
 import { addPublicRepo, listInstallationIds, removePublicRepo, reposSync, syncInstallationRepos } from './routes/repos';
 import { slackConnect, slackDisconnect, slackStatus, slackTest } from './routes/slack';
 import { reparseThreads } from './routes/reparse';
+import { reroleComments } from './routes/rerole';
 import { syncBackfill, syncReconcile } from './routes/sync';
 import { handleWebhook } from './routes/webhook';
 import { verifySignature } from './signature';
@@ -117,6 +118,9 @@ async function route(event: FunctionUrlEvent, deps: Deps, deadline: number): Pro
   // Only an IAM principal allowed to invoke the function can set top-level event fields; function URL requests cannot.
   if (event.source === 'findingtrail.admin' && event.task === 'reparse') {
     return reparseThreads(buildCtx(deps, await deps.secrets(), await deps.service()), event.input ?? {}, deadline);
+  }
+  if (event.source === 'findingtrail.admin' && event.task === 'rerole') {
+    return reroleComments(buildCtx(deps, await deps.secrets(), await deps.service()), event.input ?? {}, deadline);
   }
   if (event.source === 'aws.scheduler' && event.task === 'insights') {
     return aiScheduled(buildCtx(deps, await deps.secrets(), await deps.service()), deadline);
