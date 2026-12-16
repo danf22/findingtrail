@@ -5,7 +5,7 @@ import { fakeDb } from '../testing/fakeDb';
 import { jsonRes } from '../testing/fakeGithub';
 import { loadSyncConfig } from '../sync/config';
 import { runSync } from '../sync/repo';
-import { CHECKPOINT_MRS } from './sync';
+import { CHECKPOINT_MRS, hasNoUserNotes } from './sync';
 import { gitlabAddProject, gitlabConnect, gitlabProjectsSync, gitlabStatus, parseGitlabProject } from '../routes/gitlab';
 import { createGitlabClient, normalizeGitlabHost, type GitlabClient } from './client';
 import { discussionStates, discussionsToComments, gitlabRepoName, mergeRequestToPull, type GlDiscussion, type GlMergeRequest } from './map';
@@ -453,6 +453,108 @@ describe('GitLab sync checkpoints and time budget', () => {
     expect(out.repos[0]).toMatchObject({ status: 'ok', mergeRequests: 2, retries: 1, waitedMs: 1000 });
     expect(h.s.db.rows('sync_runs')[0]!.progress).toMatchObject({ mergeRequests: 2, retries: 1, waitedMs: 1000 });
     expect(h.s.logs.find((l) => l.event === 'repo_synced')).toMatchObject({ retries: 1, waitedMs: 1000 });
+  });
+});
+describe('GitLab skip of merge requests without notes', () => {
+  const day = (n: number) => `2026-01-${String(n).padStart(2, '0')}T00:00:00Z`;
+  const counted = (iid: number, count: unknown, stamp = day(iid)) => mr(iid, { updated_at: stamp, user_notes_count: count });
+  const hit = (iid: number) => ({ id: `d${iid}`, notes: [diff(1000 + iid, SECRET)] });
+  const listOf = (all: GlMergeRequest[]) => (u: URL) => {
+    const after = u.searchParams.get('updated_after') ?? '';
+    return jsonRes(all.filter((m) => m.updated_at >= after));
+  };
+  function harness(all: GlMergeRequest[], stepMs = 1000) {
+    let clock = NOW;
+    const read: number[] = [];
+    const seen: Record<number, unknown> = {};
+    const discussionsOf = (u: URL) => {
+      const iid = Number(/merge_requests\/(\d+)\/discussions/.exec(u.pathname)![1]);
+      read.push(iid);
+      seen[iid] = s.db.rows('repos')[0]!.cursor ?? null;
+      clock += stepMs;
+      return jsonRes([hit(iid)]);
+    };
+    const perMr = Object.fromEntries(all.map((m) => [`/projects/77/merge_requests/${m.iid}/discussions`, discussionsOf]));
+    const s = setup({ repos: [{ ...PROJECT }] }, { '/projects/77/merge_requests?': listOf(all), ...perMr });
+    s.ctx.now = () => clock;
+    s.ctx.gitlab = async () => createGitlabClient({ fetch: s.gl.fetch, baseUrl: HOST, token: TOKEN, sleep: async () => undefined, now: () => clock });
+    const run = () => runSync(s.ctx, { type: 'backfill', deadline: clock + 300_000 });
+    const lastProgress = () => s.db.rows('sync_runs').at(-1)!.progress as Rec;
+    return { s, read, seen, run, lastProgress, cursor: () => s.db.rows('repos')[0]!.cursor };
+  }
+
+  it('skips the discussions request when the count is 0, and still advances the cursor', async () => {
+    const h = harness([counted(1, 0)]);
+    const out = (await h.run()).repos[0]!;
+    expect(h.read).toEqual([]);
+    expect(out).toMatchObject({ status: 'ok', mergeRequests: 1, skippedEmpty: 1 });
+    expect(h.s.db.rows('repos')[0]).toMatchObject({ sync_state: 'done', cursor: day(1) });
+    expect(h.s.db.rows('pull_requests')).toEqual([]);
+    expect(h.lastProgress()).toMatchObject({ mergeRequests: 1, skippedEmpty: 1 });
+  });
+  it('fetches the discussions when the count is above 0', async () => {
+    const h = harness([counted(1, 3)]);
+    const out = (await h.run()).repos[0]!;
+    expect(h.read).toEqual([1]);
+    expect(out).toMatchObject({ mergeRequests: 1, skippedEmpty: 0 });
+    expect(h.s.db.rows('comments')).toHaveLength(1);
+  });
+  it.each([
+    ['missing', undefined],
+    ['null', null],
+    ['a string', '0'],
+    ['negative', -1],
+    ['a fraction', 1.5],
+    ['NaN', Number.NaN],
+    ['an object', {}],
+  ])('fetches the discussions when the count is %s', async (_name, value) => {
+    expect(hasNoUserNotes(counted(1, value))).toBe(false);
+    const h = harness([counted(1, value)]);
+    const out = (await h.run()).repos[0]!;
+    expect(h.read).toEqual([1]);
+    expect(out).toMatchObject({ skippedEmpty: 0 });
+  });
+  it('handles a mixed page: only merge requests that may have notes are fetched', async () => {
+    const all = [counted(1, 0), counted(2, 2), counted(3, undefined), counted(4, 0), counted(5, 1), counted(6, 0)];
+    const h = harness(all);
+    const out = (await h.run()).repos[0]!;
+    expect(h.read).toEqual([2, 3, 5]);
+    expect(out).toMatchObject({ status: 'ok', mergeRequests: 6, skippedEmpty: 3 });
+    expect(h.cursor()).toBe(day(6));
+    expect(h.s.db.rows('pull_requests').map((p) => p.number).sort()).toEqual([2, 3, 5]);
+  });
+  it('saves the cursor every CHECKPOINT_MRS merge requests when most are skipped', async () => {
+    const all = Array.from({ length: 11 }, (_, i) => counted(i + 1, i + 1 === 6 || i + 1 === 11 ? 1 : 0));
+    const h = harness(all);
+    await h.run();
+    expect(h.read).toEqual([6, 11]);
+    expect(h.seen[6]).toBe(day(5));
+    expect(h.seen[11]).toBe(day(10));
+    expect(h.cursor()).toBe(day(11));
+  });
+  it('reads again the merge requests that share the boundary updated_at, skipped or not', async () => {
+    const all = [counted(1, 0), counted(2, 1), counted(3, 0, day(4)), counted(4, 2, day(4))];
+    const h = harness(all);
+    await h.run();
+    expect(h.cursor()).toBe(day(4));
+    h.read.length = 0;
+    await h.run();
+    expect(h.read).toEqual([4]);
+    expect(h.lastProgress()).toMatchObject({ mergeRequests: 2, skippedEmpty: 1 });
+    expect(h.cursor()).toBe(day(4));
+  });
+  it('keeps the last stored cursor when the time budget stops a run with skipped merge requests', async () => {
+    const all = [counted(1, 0), counted(2, 0), ...[3, 4, 5, 6, 7, 8, 9].map((i) => counted(i, 1))];
+    const h = harness(all, 14_000);
+    const out = (await h.run()).repos[0]!;
+    expect(out).toMatchObject({ status: 'partial', error: { code: 'time_budget' }, skippedEmpty: 2 });
+    expect(h.read).toEqual([3, 4, 5, 6, 7]);
+    expect(h.cursor()).toBe(day(6));
+  });
+  it('logs skippedEmpty', async () => {
+    const h = harness([counted(1, 0), counted(2, 0)]);
+    await h.run();
+    expect(h.s.logs.find((l) => l.event === 'repo_synced')).toMatchObject({ mergeRequests: 2, skippedEmpty: 2 });
   });
 });
 describe('GitLab client deadline and timeout', () => {

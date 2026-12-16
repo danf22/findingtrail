@@ -20,6 +20,8 @@ export interface GlMergeRequest {
   web_url?: string | null;
   target_branch?: string | null;
   source_branch?: string | null;
+  /** Number of non-system notes, present in the list response. Read as untrusted: see hasNoUserNotes. */
+  user_notes_count?: unknown;
 }
 export interface GlNote {
   id: number;

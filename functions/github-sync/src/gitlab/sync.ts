@@ -18,6 +18,16 @@ const MAX_DISCUSSION_PAGES = 20;
 /** Merge requests stored between two saved cursors inside a page. */
 export const CHECKPOINT_MRS = 5;
 
+/**
+ * True only when GitLab reports exactly zero user notes for the merge request. user_notes_count excludes system
+ * notes and includes bot and scanner notes (and internal notes, so it can only over-fetch). Anything else (missing,
+ * null, string, float, NaN, negative) is not trusted and the discussions are fetched as before.
+ */
+export function hasNoUserNotes(mr: GlMergeRequest): boolean {
+  const n = mr.user_notes_count;
+  return typeof n === 'number' && Number.isInteger(n) && n === 0;
+}
+
 /** The ingest and Dependabot paths call GitHub only for PRs and roots they lack; GitLab passes both in. */
 const noGithub: GithubClient = {
   request: async () => {
@@ -56,6 +66,8 @@ const errorInfo = (e: unknown): { code: string; message: string } =>
  * resolution. The cursor (the last stored merge request's updated_at) is saved every CHECKPOINT_MRS merge requests
  * and when the run stops, so a run cut by the time budget resumes there. updated_after includes the boundary, so
  * merge requests that share the cursor's updated_at are read again, never skipped; the writes are idempotent.
+ * Merge requests that GitLab reports with zero user notes skip the discussions request; they still count and move
+ * the cursor like any other, and (as for a merge request without stored comments) get no pull request row.
  */
 export async function syncGitlabRepo(ctx: Ctx, row: Rec, cfg: SyncConfig, opts: RunOptions, shared: GitlabClient, advisories?: GithubClient): Promise<RepoOutcome> {
   const repo = String(row.full_name);
@@ -70,6 +82,7 @@ export async function syncGitlabRepo(ctx: Ctx, row: Rec, cfg: SyncConfig, opts: 
   let cursor = (row.cursor as string | null) ?? null;
   let savedCursor = cursor;
   let mergeRequests = 0;
+  let skippedEmpty = 0;
   let sinceCheckpoint = 0;
   let gone = false;
   try {
@@ -93,7 +106,9 @@ export async function syncGitlabRepo(ctx: Ctx, row: Rec, cfg: SyncConfig, opts: 
       let progressed = false;
       for (const mr of mrs) {
         env.guard();
-        const { items: discussions } = await gl.pages<GlDiscussion>(`/projects/${projectId}/merge_requests/${mr.iid}/discussions?per_page=100`, MAX_DISCUSSION_PAGES);
+        const empty = hasNoUserNotes(mr);
+        if (empty) skippedEmpty++;
+        const discussions: GlDiscussion[] = empty ? [] : (await gl.pages<GlDiscussion>(`/projects/${projectId}/merge_requests/${mr.iid}/discussions?per_page=100`, MAX_DISCUSSION_PAGES)).items;
         const comments = discussionsToComments(repo, mr, discussions, cfg.gitlabAccounts);
         if (comments.length) {
           const pull = mergeRequestToPull(mr);
@@ -140,8 +155,8 @@ export async function syncGitlabRepo(ctx: Ctx, row: Rec, cfg: SyncConfig, opts: 
   }
   const finished = new Date(ctx.now()).toISOString();
   const { retries, waitedMs } = gl.stats();
-  outcome = { ...outcome, mergeRequests, retries, waitedMs };
-  const progress = { comments: outcome.comments, threads: outcome.threads, mergeRequests, retries, waitedMs };
+  outcome = { ...outcome, mergeRequests, skippedEmpty, retries, waitedMs };
+  const progress = { comments: outcome.comments, threads: outcome.threads, mergeRequests, skippedEmpty, retries, waitedMs };
   try {
     if (gone) {
       await ok(ctx.service.from('repos').update({ access_state: 'no_access', sync_state: 'done', last_error: 'gitlab_not_found' }).eq('full_name', repo));

@@ -46,6 +46,8 @@ export interface RepoOutcome {
   threads: number;
   /** GitLab only: merge requests stored in the run. */
   mergeRequests?: number;
+  /** GitLab only: merge requests whose discussions were not fetched because GitLab reports no notes. */
+  skippedEmpty?: number;
   /** GitLab only: client retries and total milliseconds waited in the run. */
   retries?: number;
   waitedMs?: number;
