@@ -46,6 +46,12 @@ describe('classifyAuthor', () => {
     expect(classifyAuthor('my-aws-continuum-bot', 'User')).toBe('dev');
     expect(classifyAuthor('x-aws-continuum[bot]', 'Bot')).toBe('other_bot');
   });
+  it('classifies the Continuum beta bot as a scanner and nothing that only resembles it', () => {
+    expect(classifyAuthor('continuum-beta-iad[bot]', 'Bot')).toBe('aikido');
+    expect(classifyAuthor('continuum-beta-iad', 'User')).toBe('dev');
+    expect(classifyAuthor('x-continuum-beta-iad[bot]', 'Bot')).toBe('other_bot');
+    expect(classifyAuthor('continuum-beta-[bot]', 'Bot')).toBe('other_bot');
+  });
 });
 
 describe('toResolverKind', () => {

@@ -7,7 +7,7 @@ import { applyFilters, buildToolAggregates, type InsightsRun } from '@findingtra
 import { DataProvider } from '../data/DataProvider';
 import { createDemoSource } from '../data/demoSource';
 import type { DataSource } from '../data/types';
-import { Insights } from './Insights';
+import { FEW_REPOS, Insights, repoCountsByTool } from './Insights';
 import { demoRows, renderApp, setupUi, sourceFromRows } from './testUtils';
 setupUi();
 afterEach(() => cleanup());
@@ -90,6 +90,24 @@ describe('Insights', () => {
     await userEvent.click(within(report).getByText('What the ratings mean'));
     const legend = within(report).getByRole('list', { name: 'Effectiveness ratings' });
     for (const label of ['High', 'Medium', 'Low', 'Insufficient data']) expect(within(legend).getByText(label)).toBeInTheDocument();
+  });
+  it('says how many repositories each rating is based on and warns when there are few', async () => {
+    renderInsights(sourceFromRows(demoRows, { listInsightsRuns: async () => [run()] }));
+    const report = await screen.findByRole('region', { name: 'AI report' });
+    const card = within(report).getByRole('article', { name: 'Snyk analysis' });
+    expect(card).toHaveTextContent(/Based on \d+ repositor(y|ies)\./);
+    const counts = repoCountsByTool(demoRows, {});
+    expect(card).toHaveTextContent(counts.snyk! < FEW_REPOS ? /read this rating as an example/ : /Based on/);
+  });
+  it('counts distinct repositories per tool, within the selected repository', () => {
+    const rows = [
+      { thread: { tool: 'snyk', repo: 'a/x' } },
+      { thread: { tool: 'snyk', repo: 'a/x' } },
+      { thread: { tool: 'snyk', repo: 'a/y' } },
+      { thread: { tool: 'wiz', repo: 'a/y' } },
+    ];
+    expect(repoCountsByTool(rows, {})).toEqual({ snyk: 2, wiz: 1 });
+    expect(repoCountsByTool(rows, { repo: 'a/y' })).toEqual({ snyk: 1, wiz: 1 });
   });
   it('shows the run history with tokens and error codes', async () => {
     const runs = [run({ id: 'f', status: 'failed', errorCode: 'throttled', report: null }), run()];

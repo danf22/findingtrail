@@ -27,9 +27,23 @@ function pickRun(runs: InsightsRun[], scope: InsightsScope): InsightsRun | null 
   const ok = runs.filter((r) => r.kind === 'insights' && (r.status === 'succeeded' || r.status === 'partial') && r.report);
   return ok.find((r) => sameScope(r.filters, scope)) ?? ok[0] ?? null;
 }
+/** Ratings built on few repositories are examples, not a verdict on a product. */
+export const FEW_REPOS = 5;
+export function repoCountsByTool(rows: { thread: { tool: string; repo: string } }[], range: ThreadFilters): Record<string, number> {
+  const seen = new Map<string, Set<string>>();
+  for (const { thread } of rows) {
+    if (range.repo && thread.repo !== range.repo) continue;
+    const set = seen.get(thread.tool) ?? new Set<string>();
+    set.add(thread.repo);
+    seen.set(thread.tool, set);
+  }
+  return Object.fromEntries([...seen].map(([tool, set]) => [tool, set.size]));
+}
 interface InsightsData {
   repos: string[];
   aggregates: ToolAggregate[];
+  /** Distinct repositories with at least one thread of each tool, within the selected repository. */
+  repoCounts: Record<string, number>;
   runs: InsightsRun[];
   cost: CostSummary;
 }
@@ -46,6 +60,7 @@ export function Insights({ filters, role }: { filters: ThreadFilters; role?: Rol
     return {
       repos: [...new Set(rows.map((r) => r.thread.repo))].sort(),
       aggregates: buildToolAggregates(rows, range),
+      repoCounts: repoCountsByTool(rows, range),
       runs,
       cost: falsePositiveCost(rows, config.cost ?? DEFAULT_COST, range),
     };
@@ -135,7 +150,7 @@ function Body({ data, range }: { data: InsightsData; range: ThreadFilters }) {
     <>
       <CostPanel cost={data.cost} />
       <ToolTable aggregates={data.aggregates} range={range} cost={data.cost} />
-      <ReportPanel run={run} scope={scope} />
+      <ReportPanel run={run} scope={scope} repoCounts={data.repoCounts} />
       <RunHistory runs={data.runs} />
     </>
   );
@@ -224,11 +239,16 @@ function List({ title, items }: { title: string; items: string[] }) {
 }
 const EFFECT_LABEL = new Map(EFFECTIVENESS_GUIDE.map((g) => [g.value as string, g.label]));
 const EFFECT_MEANING = new Map(EFFECTIVENESS_GUIDE.map((g) => [g.value as string, g.meaning]));
-function ToolCard({ insight, metric }: { insight: ToolInsight; metric?: ToolAggregate }) {
+function ToolCard({ insight, metric, repos }: { insight: ToolInsight; metric?: ToolAggregate; repos?: number }) {
   return (
     <article className="panel insight-card" aria-label={`${toolLabel(insight.tool)} analysis`}>
       <h4><ToolBadge tool={insight.tool} /> <span className={`pill eff-${insight.effectiveness}`} title={EFFECT_MEANING.get(insight.effectiveness)}>{EFFECT_LABEL.get(insight.effectiveness) ?? insight.effectiveness}</span></h4>
       {metric ? <p className="muted">{metric.threads} threads, false positives {pct(metric.falsePositiveRate)}</p> : null}
+      {repos !== undefined ? (
+        <p className="muted">
+          Based on {repos} {repos === 1 ? 'repository' : 'repositories'}.{repos < FEW_REPOS ? ' With so few repositories, read this rating as an example, not as a verdict on the tool.' : ''}
+        </p>
+      ) : null}
       <p>{insight.noise}</p>
       {insight.autofixAcceptance ? <p><strong>AutoFix:</strong> {insight.autofixAcceptance}</p> : null}
       <List title="False positive signals" items={insight.falsePositiveSignals} />
@@ -238,7 +258,7 @@ function ToolCard({ insight, metric }: { insight: ToolInsight; metric?: ToolAggr
     </article>
   );
 }
-function ReportPanel({ run, scope }: { run: InsightsRun | null; scope: InsightsScope }) {
+function ReportPanel({ run, scope, repoCounts }: { run: InsightsRun | null; scope: InsightsScope; repoCounts: Record<string, number> }) {
   if (!run || !run.report) {
     return (
       <section className="panel" aria-label="AI report">
@@ -267,7 +287,7 @@ function ReportPanel({ run, scope }: { run: InsightsRun | null; scope: InsightsS
         </ul>
       </details>
       <div className="cards insight-cards">
-        {report.tools.map((t) => <ToolCard key={t.tool} insight={t} metric={metrics.get(t.tool)} />)}
+        {report.tools.map((t) => <ToolCard key={t.tool} insight={t} metric={metrics.get(t.tool)} repos={repoCounts[t.tool]} />)}
       </div>
       <h4>Comparison</h4>
       {report.comparison.ranking.length > 0 ? (

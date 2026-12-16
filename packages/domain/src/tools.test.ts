@@ -65,6 +65,7 @@ describe('AWS Continuum tool', () => {
     expect(DEFAULT_TOOLS).toHaveLength(6);
     expect(DEFAULT_TOOLS[5]).toMatchObject({ id: 'continuum', name: 'AWS Continuum', enabled: true });
     expect(matchTool('aws-continuum[bot]', DEFAULT_TOOLS, 'Bot')?.id).toBe('continuum');
+    expect(matchTool('continuum-beta-iad[bot]', DEFAULT_TOOLS, 'Bot')?.id).toBe('continuum');
     expect(matchTool('aws-continuum', DEFAULT_TOOLS, 'User')).toBeUndefined();
     expect(matchTool('my-aws-continuum-bot[bot]', DEFAULT_TOOLS, 'Bot')).toBeUndefined();
     expect(matchTool('x-aws-continuum[bot]', DEFAULT_TOOLS, 'Bot')).toBeUndefined();
