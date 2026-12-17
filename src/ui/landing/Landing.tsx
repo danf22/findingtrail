@@ -569,7 +569,7 @@ export function Landing({ onSignIn, onDemo, onSignUp }: { onSignIn: () => void; 
         </section>
 
         <section className="stats reveal" aria-label="At a glance">
-          <div><strong><CountUp to={5} /></strong><span>scanners parsed into one model</span></div>
+          <div><strong><CountUp to={6} /></strong><span>scanners parsed into one model</span></div>
           <div><strong><CountUp to={6} /></strong><span>severity levels, normalized</span></div>
           <div><strong><CountUp to={5} /></strong><span>reply labels from Amazon Bedrock</span></div>
           <div><strong><CountUp to={30} suffix=" days" /></strong><span>of assistant history per user</span></div>
