@@ -94,3 +94,29 @@ export function replyOutcomes(rows: ThreadRow[], base: ThreadFilters = {}): Buck
     drillDown: { ...base, findingsOnly: true, classification: l },
   }));
 }
+const DAY_MS = 86_400_000;
+const dayOf = (iso: string) => iso.slice(0, 10);
+const addDays = (day: string, n: number) => new Date(Date.parse(`${day}T00:00:00Z`) + n * DAY_MS).toISOString().slice(0, 10);
+/**
+ * Findings created per day (UTC), with a bucket for every day of the range, zero days included, so the chart has a
+ * true time axis. The range is `from` to `to` of the filters; when `from` is missing it is the last `defaultDays`
+ * days up to `to`, or up to the newest thread. Each bucket drills down to that single day.
+ */
+export function dailyTrend(rows: ThreadRow[], base: ThreadFilters = {}, defaultDays = 90): Bucket[] {
+  const findings = applyFilters(rows, { ...base, from: undefined, to: undefined, findingsOnly: true });
+  if (findings.length === 0) return [];
+  const newest = findings.reduce((m, r) => (dayOf(r.thread.createdAt) > m ? dayOf(r.thread.createdAt) : m), '');
+  const to = base.to ?? newest;
+  const from = base.from ?? addDays(to, -(defaultDays - 1));
+  if (from > to) return [];
+  const counts = new Map<string, number>();
+  for (const r of findings) {
+    const day = dayOf(r.thread.createdAt);
+    if (day >= from && day <= to) counts.set(day, (counts.get(day) ?? 0) + 1);
+  }
+  const out: Bucket[] = [];
+  for (let day = from; day <= to; day = addDays(day, 1)) {
+    out.push({ key: day, count: counts.get(day) ?? 0, drillDown: { ...base, findingsOnly: true, from: day, to: day } });
+  }
+  return out;
+}

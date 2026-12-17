@@ -4,7 +4,7 @@ import { generateDemoDataset } from '../demo/generate';
 import { applyFilters } from '../query/filters';
 import type { RowThread, ThreadFilters, ThreadRow } from '../query/types';
 import { aggregateSnapshots, effectiveFilters, median } from './aggregate';
-import { buildBacklog, buildMergedWithOpenFinding, replyOutcomes, topDevs, topRepos } from './lists';
+import { buildBacklog, buildMergedWithOpenFinding, dailyTrend, replyOutcomes, topDevs, topRepos } from './lists';
 import { buildSnapshots } from './snapshots';
 import { isoWeekKey, weekRange } from './weeks';
 const HOUR = 3_600_000;
@@ -213,5 +213,25 @@ describe('replyOutcomes', () => {
   });
   it('is empty when nothing is classified', () => {
     expect(replyOutcomes(rows, {})).toEqual([]);
+  });
+});
+describe('dailyTrend', () => {
+  it('has one bucket per day of the range, zero days included, and each bucket drills down to its day', () => {
+    const out = dailyTrend(rows, { from: '2025-01-01', to: '2025-01-20' });
+    expect(out).toHaveLength(20);
+    expect(out[0]!.key).toBe('2025-01-01');
+    expect(out[19]!.key).toBe('2025-01-20');
+    for (const b of out) expect(count(b.drillDown)).toBe(b.count);
+    expect(out.reduce((n, b) => n + b.count, 0)).toBe(count({ from: '2025-01-01', to: '2025-01-20', findingsOnly: true }));
+  });
+  it('defaults to the last 90 days up to the newest finding', () => {
+    const out = dailyTrend(rows, {});
+    expect(out).toHaveLength(90);
+    const newest = rows.filter((r) => applyFilters([r], { findingsOnly: true }).length).map((r) => r.thread.createdAt.slice(0, 10)).sort().pop();
+    expect(out[89]!.key).toBe(newest);
+  });
+  it('is empty without findings or with an inverted range', () => {
+    expect(dailyTrend([], {})).toEqual([]);
+    expect(dailyTrend(rows, { from: '2025-02-01', to: '2025-01-01' })).toEqual([]);
   });
 });

@@ -13,7 +13,7 @@ describe('Dashboard', () => {
     renderApp(createDemoSource(), '#/metrics');
     expect(await screen.findByRole('link', { name: new RegExp(`^Threads: ${agg.total.count}`) })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: new RegExp(`With dev reply: ${agg.withReply.pct}%`) })).toBeInTheDocument();
-    for (const t of ['By tool', 'By finding type', 'By severity', 'By repository', 'Weekly trend', 'Backlog without reply', 'Merged PRs with open finding']) {
+    for (const t of ['By tool', 'By finding type', 'By severity', 'By repository', 'Daily trend', 'Backlog without reply', 'Merged PRs with open finding']) {
       expect(screen.getByRole('region', { name: t })).toBeInTheDocument();
     }
   });

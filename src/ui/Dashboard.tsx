@@ -7,6 +7,7 @@ import {
   type MergedOpenList,
   buildBacklog,
   buildMergedWithOpenFinding,
+  dailyTrend,
   replyOutcomes,
   topDevs,
   topRepos,
@@ -32,6 +33,9 @@ interface DashboardData {
   devs: Bucket[];
   repoTop: Bucket[];
   outcomes: Bucket[];
+  daily: Bucket[];
+  /** True when no From date is set, so the daily chart shows its default window. */
+  dailyDefault: boolean;
 }
 const TABS: { board: Board; label: string }[] = [
   { board: 'overview', label: 'Overview' },
@@ -121,6 +125,8 @@ function Overview({ filters, customizable }: { filters: ThreadFilters; customiza
       devs: topDevs(rows, agg.filters),
       repoTop: topRepos(rows, { ...agg.filters, repo: undefined }),
       outcomes: replyOutcomes(rows, agg.filters),
+      daily: dailyTrend(rows, range),
+      dailyDefault: !range.from,
     };
   }, JSON.stringify(range));
   const set = (patch: Partial<ThreadFilters>) => {
@@ -165,7 +171,7 @@ function Overview({ filters, customizable }: { filters: ThreadFilters; customiza
   );
 }
 function Body({ data }: { data: DashboardData }) {
-  const { agg, backlog, merged, devs, repoTop, outcomes } = data;
+  const { agg, backlog, merged, devs, repoTop, outcomes, daily, dailyDefault } = data;
   if (agg.total.count === 0) return <EmptyState message="No data for the selected range." />;
   return (
     <>
@@ -197,7 +203,7 @@ function Body({ data }: { data: DashboardData }) {
             color={(k) => REPLY_COLORS[k]}
           />
         ) : null}
-        <TrendChart title="Weekly trend" buckets={agg.trend} />
+        <TrendChart title="Daily trend" buckets={daily} note={dailyDefault ? `Last ${daily.length} days. Set From and To above to see another range.` : undefined} />
         <BarList title="Top devs (threads they replied in)" buckets={devs} />
         <BarList title="Top repositories (open threads)" buckets={repoTop} />
         <section className="panel" aria-label="Backlog without reply">

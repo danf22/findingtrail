@@ -90,13 +90,24 @@ function smoothPath(pts: [number, number][]): string {
   }
   return d;
 }
-/** "2025-W02" as "W02 ’25": the year keeps long ranges readable. */
-function weekLabel(key: string): string {
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const DAY_KEY = /^(\d{4})-(\d{2})-(\d{2})$/;
+/** "2026-12-09" as "Dec 9" (axis) or "Dec 9, 2026" (tooltip). */
+function dayText(key: string, withYear: boolean): string | null {
+  const m = DAY_KEY.exec(key);
+  if (!m) return null;
+  const text = `${MONTHS[Number(m[2]) - 1]} ${Number(m[3])}`;
+  return withYear ? `${text}, ${m[1]}` : text;
+}
+/** "2025-W02" as "W02 ’25", or a day as "Dec 9": the year keeps long ranges readable. */
+function axisLabel(key: string, spansYears: boolean): string {
+  const day = dayText(key, false);
+  if (day) return spansYears ? `${day} ’${key.slice(2, 4)}` : day;
   const m = /^(\d{4})-(W\d{2})$/.exec(key);
   return m ? `${m[2]} ’${m[1]!.slice(2)}` : key.slice(-3);
 }
 /** Weekly trend as an SVG chart: area (default), line or columns. Every point is a link with an accessible name and a hover/focus tooltip. */
-export function TrendChart({ title, buckets, variant = 'area' }: { title: string; buckets: Bucket[]; variant?: 'area' | 'line' | 'columns' }) {
+export function TrendChart({ title, buckets, variant = 'area', note }: { title: string; buckets: Bucket[]; variant?: 'area' | 'line' | 'columns'; note?: string }) {
   const max = Math.max(1, ...buckets.map((b) => b.count));
   const step = max <= 4 ? 1 : Math.ceil(max / 4);
   const top = Math.ceil(max / step) * step;
@@ -110,10 +121,14 @@ export function TrendChart({ title, buckets, variant = 'area' }: { title: string
   const every = Math.ceil(buckets.length / 6);
   const dense = buckets.length > 24;
   const hit = Math.max(3, Math.min(14, iw / Math.max(1, buckets.length) / 2));
+  const daily = buckets.length > 0 && DAY_KEY.test(buckets[0]!.key);
+  const spansYears = buckets.length > 0 && buckets[0]!.key.slice(0, 4) !== buckets[buckets.length - 1]!.key.slice(0, 4);
+  const nameOf = (key: string) => (daily ? dayText(key, true)! : `Week ${key}`);
   const gid = `trend-fill-${title.replace(/\W+/g, '-')}`;
   return (
     <section className="panel panel-wide" aria-label={title}>
       <h3>{title}</h3>
+      {note ? <p className="panel-note">{note}</p> : null}
       {buckets.length === 0 ? (
         <p className="panel-note">No data.</p>
       ) : (
@@ -141,18 +156,18 @@ export function TrendChart({ title, buckets, variant = 'area' }: { title: string
             {variant !== 'columns' ? <path className="trend-line" d={line} /> : null}
             {buckets.map((b, i) =>
               i % every === 0 || i === buckets.length - 1 ? (
-                <text key={`l-${b.key}`} x={x(i)} y={H - 8} textAnchor={i === buckets.length - 1 && buckets.length > 8 ? 'end' : 'middle'}>{weekLabel(b.key)}</text>
+                <text key={`l-${b.key}`} x={x(i)} y={H - 8} textAnchor={i === buckets.length - 1 && buckets.length > 8 ? 'end' : 'middle'}>{axisLabel(b.key, spansYears)}</text>
               ) : null,
             )}
             {buckets.map((b, i) => {
-              const text = `${b.key}: ${b.count}`;
+              const text = `${daily ? dayText(b.key, true) : b.key}: ${b.count}`;
               const tw = text.length * 6.6 + 14;
               const tx = Math.min(Math.max(x(i) - tw / 2, 0), W - tw);
               const ty = Math.max(y(b.count) - 34, 0);
               return (
                 <g key={b.key} className="trend-point">
-                  <a href={listHref(b.drillDown)} aria-label={`Week ${b.key}: ${b.count}`}>
-                    <title>{`Week ${b.key}: ${b.count} threads`}</title>
+                  <a href={listHref(b.drillDown)} aria-label={`${nameOf(b.key)}: ${b.count}`}>
+                    <title>{`${nameOf(b.key)}: ${b.count} threads`}</title>
                     <circle className="trend-hit" cx={x(i)} cy={y(b.count)} r={hit} />
                     <circle className="trend-dot" cx={x(i)} cy={y(b.count)} r={dense ? 3.5 : 4} />
                   </a>
@@ -165,7 +180,7 @@ export function TrendChart({ title, buckets, variant = 'area' }: { title: string
             })}
           </svg>
           <ul className="legend" aria-label="Legend">
-            <li><span className="swatch" aria-hidden="true" /> Threads per week</li>
+            <li><span className="swatch" aria-hidden="true" /> Threads per {daily ? 'day' : 'week'}</li>
           </ul>
         </>
       )}
