@@ -5,7 +5,7 @@ import type { ChatApi, ChatConversation } from '../../data/types';
 import { AlertIcon, CheckIcon, ClipboardIcon, ClockIcon, CloseIcon, CopyIcon, FolderIcon, HistoryIcon, InfoIcon, LayersIcon, PlugIcon, PlusIcon, RadarIcon, SendIcon, ShieldIcon, SparkIcon, StopIcon, TrashIcon, TrendIcon, WandIcon } from '../icons';
 import { ChatMarkdown } from './ChatMarkdown';
 import { DashboardPreview } from './DashboardPreview';
-import { trialHref } from '../../config/contact';
+import { LINKEDIN_URL } from '../../config/contact';
 
 /** Sent by the "Create a dashboard from this" chip under a data answer. */
 export const DASHBOARD_FROM_ANSWER = 'Create a dashboard from your last answer, with widgets for the figures it showed.';
@@ -96,11 +96,10 @@ const narrow = () => typeof window.matchMedia === 'function' && window.matchMedi
 let localCounter = 0;
 const localId = () => `local-${++localCounter}`;
 
-export { CONTACT_EMAIL, trialHref } from '../../config/contact';
+export { CONTACT_EMAIL, LINKEDIN_URL, trialHref } from '../../config/contact';
 
 /** What the public demo shows instead of a working assistant: a blurred preview behind a trial offer. */
 function LockedAssistant({ onSignIn }: { onSignIn?: () => void }) {
-  const href = trialHref();
   return (
     <div className="chat-lock">
       <div className="chat-lock-preview" aria-hidden="true" inert>
@@ -138,7 +137,7 @@ function LockedAssistant({ onSignIn }: { onSignIn?: () => void }) {
           <li>Dashboards drafted from a question</li>
           <li>Reads only what each user is allowed to see</li>
         </ul>
-        {href ? <a className="btn-primary chat-lock-cta" href={href}>Request a trial</a> : null}
+        <a className="btn-primary chat-lock-cta" href={LINKEDIN_URL} target="_blank" rel="noopener noreferrer">Request a trial</a>
         {onSignIn ? (
           <button type="button" className="chat-lock-secondary" onClick={onSignIn}>
             Already a customer? Sign in

@@ -404,6 +404,10 @@ describe('assistant in the public demo', () => {
     expect(within(panel).queryByLabelText('Ask the assistant')).not.toBeInTheDocument();
     expect(within(panel).queryByRole('button', { name: 'New chat' })).not.toBeInTheDocument();
     expect(panel.querySelector('.chat-lock-preview')).toHaveAttribute('inert');
+    const trial = within(panel).getByRole('link', { name: 'Request a trial' });
+    expect(trial).toHaveAttribute('href', 'https://www.linkedin.com/in/daniel-morales-yusty/');
+    expect(trial).toHaveAttribute('target', '_blank');
+    expect(trial).toHaveAttribute('rel', expect.stringContaining('noopener'));
     await userEvent.click(within(panel).getByRole('button', { name: 'Already a customer? Sign in' }));
     expect(window.location.hash).toBe('#/signin');
     expect(sendMessage).not.toHaveBeenCalled();

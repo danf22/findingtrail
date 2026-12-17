@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { BrandMark } from '../BrandMark';
 import { BellIcon, ClipboardIcon, ClockIcon, LayersIcon, PlugIcon, ShieldIcon, SparkIcon, TrendIcon, WandIcon } from '../icons';
-import { CONTACT_EMAIL } from '../../config/contact';
+import { CONTACT_EMAIL, LINKEDIN_URL } from '../../config/contact';
 import { ThemeToggle } from '../theme/ThemeToggle';
 
 export const SIGN_IN_HASH = '#/signin';
-export const LINKEDIN_URL = 'https://www.linkedin.com/in/daniel-morales-yusty/';
+export { LINKEDIN_URL };
 const SCANNERS = ['Aikido', 'Snyk', 'Wiz Code', 'SonarQube Cloud', 'Dependabot', 'AWS Continuum'] as const;
 const SCANNER_CLASS: Record<(typeof SCANNERS)[number], string> = {
   Aikido: 'aikido',

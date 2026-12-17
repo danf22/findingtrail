@@ -8,3 +8,5 @@ export const trialHref = (email = CONTACT_EMAIL) =>
         'Hi, I explored the FindingTrail demo and would like a trial of the AI assistant.\n\nCompany:\nRole:\nScanners we use:\n',
       )}`
     : '';
+/** Author's LinkedIn profile: where the public demo sends people who ask for a trial. */
+export const LINKEDIN_URL = 'https://www.linkedin.com/in/daniel-morales-yusty/';
