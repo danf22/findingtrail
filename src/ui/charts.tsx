@@ -99,10 +99,10 @@ function dayText(key: string, withYear: boolean): string | null {
   const text = `${MONTHS[Number(m[2]) - 1]} ${Number(m[3])}`;
   return withYear ? `${text}, ${m[1]}` : text;
 }
-/** "2025-W02" as "W02 ’25", or a day as "Dec 9": the year keeps long ranges readable. */
+/** "2025-W02" as "W02 ’25", or a day in US style: "12/9", with the year ("12/9/26") when the range spans years. */
 function axisLabel(key: string, spansYears: boolean): string {
-  const day = dayText(key, false);
-  if (day) return spansYears ? `${day} ’${key.slice(2, 4)}` : day;
+  const d = DAY_KEY.exec(key);
+  if (d) return `${Number(d[2])}/${Number(d[3])}${spansYears ? `/${d[1]!.slice(2)}` : ''}`;
   const m = /^(\d{4})-(W\d{2})$/.exec(key);
   return m ? `${m[2]} ’${m[1]!.slice(2)}` : key.slice(-3);
 }

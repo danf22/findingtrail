@@ -46,7 +46,7 @@ const message = (e: unknown) => (e instanceof Error ? e.message : 'Something wen
 /** ", read N merge requests, M without notes skipped" for a run that reported them; empty otherwise. */
 const runCounts = (run: { progress?: { mergeRequests?: number; skippedEmpty?: number } }) =>
   run.progress?.mergeRequests === undefined ? '' : `, read ${run.progress.mergeRequests} merge requests${run.progress.skippedEmpty ? `, ${run.progress.skippedEmpty} without notes skipped` : ''}`;
-const formatDate = (iso: string | null) => (iso ? new Date(iso).toLocaleString() : 'Never');
+const formatDate = (iso: string | null) => (iso ? new Date(iso).toLocaleString('en-US') : 'Never');
 const ACCESS_LABEL: Record<RepoSetting['accessState'], string> = { ok: 'OK', no_access: 'No access', not_public: 'No longer public' };
 
 interface Completion {

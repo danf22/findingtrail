@@ -162,7 +162,7 @@ function RunItem({ run, maxTokens }: { run: InsightsRun; maxTokens: number }) {
           {run.trigger === 'schedule' ? <span className="pill pill-muted">Scheduled</span> : null}
         </div>
         <div className="run-meta">
-          <time dateTime={run.createdAt} title={new Date(run.createdAt).toLocaleString()}>{relativeTime(run.createdAt)}</time>
+          <time dateTime={run.createdAt} title={new Date(run.createdAt).toLocaleString('en-US')}>{relativeTime(run.createdAt)}</time>
           <span>{demo ? 'Sample data (no model called)' : run.modelId}</span>
           {dur ? <span>{dur}</span> : null}
           {run.kind === 'classify' && classified !== null ? (

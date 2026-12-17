@@ -88,7 +88,7 @@ function relativeTime(iso: string, now = Date.now()): string {
   if (min < 60) return `${min}m ago`;
   if (min < 1440) return `${Math.floor(min / 60)}h ago`;
   if (min < 10080) return `${Math.floor(min / 1440)}d ago`;
-  return new Date(t).toLocaleDateString();
+  return new Date(t).toLocaleDateString('en-US');
 }
 const isAbort = (e: unknown) => e instanceof DOMException && e.name === 'AbortError';
 const narrow = () => typeof window.matchMedia === 'function' && window.matchMedia('(max-width: 720px)').matches;
@@ -439,7 +439,7 @@ export function ChatPanel({
                 <li key={c.id} className={c.id === conversationId ? 'is-current' : undefined}>
                   <button type="button" className="chat-history-open" onClick={() => void openConversation(c.id)} disabled={busy}>
                     <span className="chat-history-title">{c.title}</span>
-                    <span className="chat-history-date" title={new Date(c.updatedAt).toLocaleString()}>{relativeTime(c.updatedAt)}</span>
+                    <span className="chat-history-date" title={new Date(c.updatedAt).toLocaleString('en-US')}>{relativeTime(c.updatedAt)}</span>
                   </button>
                   {confirmDelete === c.id ? (
                     <span className="chat-confirm">

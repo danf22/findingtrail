@@ -16,7 +16,7 @@ export interface BackfillPassesResult {
 /** Date of a checkpoint for display, for example "Nov 3, 2026". */
 export const formatCursorDate = (iso: string): string => {
   const t = Date.parse(iso);
-  return Number.isFinite(t) ? new Date(t).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) : iso;
+  return Number.isFinite(t) ? new Date(t).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' }) : iso;
 };
 
 /** Sorted state and checkpoint of the given repositories: it changes whenever a pass moves any of them. */
