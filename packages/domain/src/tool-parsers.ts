@@ -23,8 +23,11 @@ const SNYK_ENGINE_TYPES: Record<string, string> = {
   secrets: 'secrets',
 };
 
-/** `| :no_entry: | Open Source Security| 0 | 3 | 2 | 0 | [ 5 issues](...) |` (Critical, High, Medium, Low). */
-const SNYK_ROW = /^\|[^|]*\|\s*([^|]+?)\s*\|\s*(\d+)\s*\|\s*(\d+)\s*\|\s*(\d+)\s*\|\s*(\d+)\s*\|/gm;
+/**
+ * `| :no_entry: | Open Source Security| 0 | 3 | 2 | 0 | [ 5 issues](...) |` (Critical, High, Medium, Low). The engine cell is
+ * captured whole and trimmed in code: a lazy group between two `\s*` backtracks quadratically (ReDoS) on a row of spaces.
+ */
+const SNYK_ROW = /^\|[^|\n]*\|([^|\n]*)\|\s*(\d+)\s*\|\s*(\d+)\s*\|\s*(\d+)\s*\|\s*(\d+)\s*\|/gm;
 
 /** Badge of Snyk's AI review of an upgrade PR: `![Merge Risk: High](https://img.shields.io/badge/Merge%20Risk...)`. */
 const SNYK_MERGE_RISK = /!\[Merge Risk:\s*(High|Medium|Low)\]/i;
@@ -38,7 +41,7 @@ function parseSnyk(body: string): ParsedFinding | null {
   if (!incomplete && !/Snyk checks have failed/i.test(body)) return null;
   let best: ParsedFinding | null = null;
   for (const m of body.matchAll(SNYK_ROW)) {
-    const type = SNYK_ENGINE_TYPES[m[1]!.toLowerCase()];
+    const type = SNYK_ENGINE_TYPES[m[1]!.trim().toLowerCase()];
     if (!type) continue;
     const counts = [m[2], m[3], m[4], m[5]].map(Number);
     const idx = counts.findIndex((n) => n > 0);

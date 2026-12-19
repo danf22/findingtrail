@@ -115,3 +115,18 @@ describe('Continuum', () => {
     expect(parseToolComment('continuum', 'no section')).toEqual({ type: 'sast', severity: 'unknown' });
   });
 });
+describe('Snyk table rows', () => {
+  const snykRules = DEFAULT_TOOLS.find((t) => t.id === 'snyk')!.rules;
+  it('reads an engine cell with extra spaces around its name', () => {
+    const body = 'Snyk checks have failed.\n| :no_entry: |    Open Source Security   | 0 | 3 | 2 | 0 | [ 5 issues](x) |';
+    expect(parseToolComment('snyk', body, snykRules)).toEqual({ type: 'dependencies', severity: 'high' });
+  });
+  it('stays fast on a long row of spaces that is not a table row (no catastrophic backtracking)', () => {
+    for (const filler of [' '.repeat(200_000), '|'.repeat(50_000), '| '.repeat(50_000)]) {
+      const body = `Snyk checks have failed.\n||${filler}x`;
+      const t0 = Date.now();
+      parseToolComment('snyk', body, snykRules);
+      expect(Date.now() - t0).toBeLessThan(500);
+    }
+  });
+});
