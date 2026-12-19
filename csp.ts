@@ -12,7 +12,8 @@ export function originOf(url: string | undefined): string | null {
   }
 }
 
-const INLINE_SCRIPT = /<script>([\s\S]*?)<\/script>/g;
+/** Inline scripts of the page: any case, any attributes, closing tag with optional spaces. Scripts with `src` have no body to hash. */
+const INLINE_SCRIPT = /<script\b(?![^>]*\bsrc\s*=)[^>]*>([\s\S]*?)<\/script\s*>/gi;
 const hashOf = (code: string) => `'sha256-${createHash('sha256').update(code, 'utf8').digest('base64')}'`;
 
 /**
