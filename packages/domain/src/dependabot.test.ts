@@ -145,3 +145,21 @@ describe('dependabotEcosystem', () => {
     expect(dependabotEcosystem(null)).toBeNull();
   });
 });
+describe('linear-time parsing of hostile text', () => {
+  const fast = (run: () => void) => {
+    const t0 = Date.now();
+    run();
+    expect(Date.now() - t0).toBeLessThan(500);
+  };
+  it('strips trailing punctuation from versions, and only from the end', () => {
+    expect(dependabotBumps(null, 'Bumps django from 5.1.8 to 5.1.9.')).toEqual([{ name: 'django', from: '5.1.8', to: '5.1.9' }]);
+    expect(dependabotBumps(null, 'Bumps django from 5.1.8. to 5.1.9..')).toEqual([{ name: 'django', from: '5.1.8', to: '5.1.9' }]);
+  });
+  it('stays fast on a version that is a very long run of dots', () => {
+    fast(() => dependabotBumps(null, `Bumps django from 1${'.'.repeat(60_000)} to 2${'.'.repeat(60_000)}x`));
+  });
+  it('stays fast when comparing odd versions', () => {
+    fast(() => compareVersions(`1${'.a'.repeat(30_000)}`, `1.${'1a'.repeat(30_000)}`));
+    expect(compareVersions('6.0\na1', '6.0')).toBeLessThanOrEqual(0);
+  });
+});

@@ -31,7 +31,12 @@ const TABLE_ROW = new RegExp(String.raw`^\|\s*\[?${NAME}\]?(?:\([^)]*\))?\s*\|\s
 /** Title: `chore(deps): bump nanoid from 3.3.11 to 3.3.20 in /src`. */
 const TITLE = new RegExp(String.raw`\bbump ${NAME} from ${VERSION} to ${VERSION}`, 'i');
 
-const clean = (v: string) => v.replace(/[.,;:)]+$/, '');
+/** Strips trailing punctuation by hand: `/[.,;:)]+$/` retries from every position and is quadratic on a long run of dots. */
+const clean = (v: string) => {
+  let end = v.length;
+  while (end > 0 && '.,;:)'.includes(v[end - 1]!)) end--;
+  return v.slice(0, end);
+};
 /** Packages and versions a Dependabot PR changes, read from its body (single, grouped or table form) and title. */
 export function dependabotBumps(title: string | null | undefined, body: string | null | undefined): Bump[] {
   const out = new Map<string, Bump>();
@@ -56,7 +61,7 @@ export function compareVersions(a: string, b: string): number {
   const parts = (v: string) => {
     const [core, pre] = v.replace(/^v/i, '').split(/[+]/)[0]!.split(/-(.*)/s) as [string, string | undefined];
     // PyPI pre-releases have no dash: 6.0a1, 6.0rc2.
-    const py = /^([\d.]+)([a-z]+\d*.*)$/i.exec(core);
+    const py = /^([\d.]+)([a-z][\s\S]*)$/i.exec(core);
     return { nums: (py ? py[1]! : core).split('.').filter(Boolean).map((x) => (/^\d+$/.test(x) ? Number(x) : NaN)), pre: py ? py[2]! : pre ?? '' };
   };
   const pa = parts(a);
