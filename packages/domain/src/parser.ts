@@ -60,7 +60,19 @@ const HAS_TITLE = /^\s*\*\*[^*]+\*\*/;
  * Aikido AI code review comments never carry a severity badge. They either have an "AI Reasoning" section
  * or a plain sentence followed by a "Feedback" block that explains the `@AikidoSec feedback:` command.
  */
-const AI_REVIEW = /\*\*:sparkles:\s*AI Reasoning\*\*|<summary>\s*Feedback\s*<\/summary>[\s\S]*@AikidoSec feedback:/i;
+const AI_REASONING = /\*\*:sparkles:\s*AI Reasoning\*\*/i;
+const FEEDBACK_SUMMARY = /<summary>\s*Feedback\s*<\/summary>/i;
+const FEEDBACK_COMMAND = '@aikidosec feedback:';
+/**
+ * True for an Aikido AI code review comment. The "Feedback" case needs the summary and, after it, the command text.
+ * It is checked in two steps because a single pattern with `[\s\S]*` between them backtracks quadratically (ReDoS)
+ * on a comment that repeats the summary many times and never has the command.
+ */
+function isAiReview(text: string): boolean {
+  if (AI_REASONING.test(text)) return true;
+  const m = FEEDBACK_SUMMARY.exec(text);
+  return m !== null && text.slice(m.index + m[0].length).toLowerCase().includes(FEEDBACK_COMMAND);
+}
 function firstMatch<T extends string>(body: string, rules: { value: T; pattern: string }[]): T | null {
   for (const r of rules) {
     try {
@@ -90,7 +102,7 @@ export function parseFinding(
   let type = firstMatch(text, rules.types);
   if (aikido && !type && path && IAC_PATH.test(path)) type = 'iac';
   if (aikido && !type && text.trim() !== '' && !HAS_TITLE.test(text)) type = 'code_quality';
-  const aiReview = aikido && !HAS_TITLE.test(text) && AI_REVIEW.test(text);
+  const aiReview = aikido && !HAS_TITLE.test(text) && isAiReview(text);
   return {
     type: type ?? 'unknown',
     severity: label ?? (aiReview ? 'info' : ((firstMatch(text, rules.severities) ?? 'unknown') as Severity)),

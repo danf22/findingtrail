@@ -196,3 +196,16 @@ describe('parseFinding for other tools', () => {
     expect(parseFinding('Closed by Aikido: a new AutoFix has been created', DEFAULT_PARSER_RULES, null, 'snyk').type).not.toBe('status_update');
   });
 });
+describe('Aikido AI review detection', () => {
+  const plain = 'Looks like scaffolding.\n';
+  it('needs the command text after the Feedback summary, in any letter case', () => {
+    expect(parseFinding(`${plain}<SUMMARY> Feedback </SUMMARY>\n@AIKIDOSEC FEEDBACK: [x]`).severity).toBe('info');
+    expect(parseFinding(`${plain}@AikidoSec feedback: [x]\n<summary>Feedback</summary>`).severity).not.toBe('info');
+    expect(parseFinding(`${plain}<summary>Feedback</summary>\nno command here`).severity).not.toBe('info');
+  });
+  it('stays fast on a comment that repeats the Feedback summary and never has the command', () => {
+    const t0 = Date.now();
+    parseFinding(`${plain}${'<summary>Feedback</summary>'.repeat(20_000)}`);
+    expect(Date.now() - t0).toBeLessThan(500);
+  });
+});
