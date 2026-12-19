@@ -299,3 +299,7 @@ Not built yet, in no particular order:
 | Security assessment, OWASP API review, code metrics | [docs/security/assessment.md](docs/security/assessment.md), [docs/security/owasp-api-review.md](docs/security/owasp-api-review.md), [docs/security/code-metrics.md](docs/security/code-metrics.md) |
 | Performance | [docs/performance.md](docs/performance.md) |
 | Agent Toolkit and the Amplify skill | [docs/agent-toolkit.md](docs/agent-toolkit.md) |
+
+## License
+
+FindingTrail is released under the [MIT License](LICENSE).
